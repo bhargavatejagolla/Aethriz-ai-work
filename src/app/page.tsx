@@ -279,7 +279,7 @@ export default function LandingPage() {
         className="relative max-w-[1240px] mx-auto px-6 pt-6 sm:pt-10 pb-12 sm:pb-20 flex flex-wrap items-center gap-8 scroll-mt-24"
       >
         {/* Left Column: Headline & Value Proposition */}
-        <div className="flex-[1.25_1_520px] min-w-0 relative z-10">
+        <div className="w-full lg:flex-[1.25_1_520px] min-w-0 relative z-10">
           <div className="ae-in inline-flex items-center gap-2.5 py-1.5 px-3.5 rounded-full bg-white shadow-xs text-[13px] text-[#545B61]">
             <span className="ae-pulse w-2 h-2 rounded-full bg-[#E3202B]" />
             AI Health Intelligence — Active
@@ -293,21 +293,39 @@ export default function LandingPage() {
           </p>
 
           <h1
-            className="ae-in m-0 font-light text-[clamp(40px,5.3vw,78px)] leading-[1] tracking-[-0.04em] text-[#1D1F22]"
+            className="ae-in m-0 font-light text-[clamp(40px,5.3vw,78px)] leading-[1.02] tracking-[-0.04em] text-[#1D1F22]"
             style={{ fontFamily: "'Inter Tight', sans-serif", animationDelay: ".14s" }}
           >
-            Intelligent health,
+            <span className="font-medium text-[#1D1F22]">Intelligent</span>{" "}
+            <span className="font-semibold bg-gradient-to-r from-[#E3202B] via-[#C8161F] to-[#FF4A51] bg-clip-text text-transparent">
+              health
+            </span>
+            ,
             <br />
-            personalized.
+            <span className="font-medium text-[#1D1F22]">personal</span>
+            <span className="font-semibold text-[#E3202B]">i</span>
+            <span className="font-medium text-[#1D1F22]">zed.</span>
           </h1>
 
           <p
             className="ae-in mt-7 max-w-[500px] text-lg leading-relaxed text-[#545B61]"
             style={{ animationDelay: ".22s" }}
           >
-            AETHRIZ turns your health data into personalized diet and lifestyle
-            guidance — so you can make smarter daily choices, whatever your age,
-            diet, language or location.
+            AETHRIZ turns your{" "}
+            <span className="font-semibold text-[#1D1F22] underline decoration-[#E3202B]/40 decoration-2 underline-offset-4">
+              health data
+            </span>{" "}
+            into{" "}
+            <span className="font-semibold text-[#1D1F22]">
+              personalized diet
+            </span>{" "}
+            and{" "}
+            <span className="font-semibold text-[#1D1F22]">
+              lifestyle guidance
+            </span>{" "}
+            — so you can make smarter daily choices, whatever your age, diet,{" "}
+            <span className="font-semibold text-[#C8161F]">language</span> or
+            location.
           </p>
 
           <div
@@ -417,25 +435,25 @@ export default function LandingPage() {
 
         {/* Right Column: Hero 3D Anatomy Visual */}
         <div
-          className="flex-1 basis-[460px] min-w-0 relative h-[640px] flex items-center justify-center [perspective:1200px]"
+          className="w-full lg:flex-1 lg:basis-[460px] min-w-0 relative h-[420px] sm:h-[540px] lg:h-[640px] flex items-center justify-center [perspective:1200px]"
         >
           {/* Radial Ambient Backing */}
           <div
-            className="ae-glow absolute w-[560px] h-[560px] rounded-full pointer-events-none"
+            className="ae-glow absolute w-[280px] sm:w-[440px] lg:w-[560px] h-[280px] sm:h-[440px] lg:h-[560px] rounded-full pointer-events-none"
             style={{
               background:
                 "radial-gradient(circle at 50% 45%, rgba(255,196,190,0.7) 0%, rgba(233,228,245,0.5) 40%, rgba(241,245,249,0) 70%)",
             }}
           />
           <div
-            className="ae-ring absolute w-[540px] h-[540px] rounded-full border border-[rgba(29,31,34,0.10)] shadow-[0_0_0_18px_rgba(255,255,255,0.16)] pointer-events-none"
+            className="ae-ring absolute w-[270px] sm:w-[420px] lg:w-[540px] h-[270px] sm:h-[420px] lg:h-[540px] rounded-full border border-[rgba(29,31,34,0.10)] shadow-[0_0_0_18px_rgba(255,255,255,0.16)] pointer-events-none"
           />
           <div
-            className="ae-ring2 absolute w-[450px] h-[450px] rounded-full border border-dashed border-[rgba(227,32,43,0.30)] pointer-events-none"
+            className="ae-ring2 absolute w-[220px] sm:w-[350px] lg:w-[450px] h-[220px] sm:h-[350px] lg:h-[450px] rounded-full border border-dashed border-[rgba(227,32,43,0.30)] pointer-events-none"
           />
 
           {/* Interactive 3D Anatomy Scene (Zero Buffering, Instant Mount) */}
-          <div className="relative w-full h-[620px] z-10 flex items-center justify-center">
+          <div className="relative w-full h-[400px] sm:h-[520px] lg:h-[620px] z-10 flex items-center justify-center">
             <Hero3DAtlas />
           </div>
 
@@ -1114,9 +1132,9 @@ export default function LandingPage() {
             }}
           />
 
-          <div className="relative flex flex-wrap gap-12 items-center justify-between">
+          <div className="relative flex flex-wrap gap-8 sm:gap-12 items-center justify-between">
             {/* Left Content */}
-            <div className="flex-1 basis-[420px] min-w-0">
+            <div className="w-full lg:flex-1 lg:basis-[420px] min-w-0">
               <p className="m-0 mb-4 inline-flex items-center gap-2 text-sm text-[#A9AEB4]">
                 <span className="ae-pulse w-2 h-2 rounded-full bg-[#FF4A51]" />
                 Precise by design
@@ -1125,9 +1143,11 @@ export default function LandingPage() {
                 className="m-0 font-light text-[clamp(34px,4vw,54px)] leading-tight tracking-tight"
                 style={{ fontFamily: "'Inter Tight', sans-serif" }}
               >
-                Deep learning, built for
+                <span className="font-medium text-white">Deep learning</span>, built for
                 <br />
-                real-world health data.
+                <span className="font-semibold bg-gradient-to-r from-[#FF6B71] to-[#FF4A51] bg-clip-text text-transparent">
+                  real-world health data.
+                </span>
               </h2>
               <p className="mt-6 max-w-[460px] text-base text-[#C3C7CC]">
                 Our models are designed for high-performance health-data analysis —
@@ -1139,17 +1159,17 @@ export default function LandingPage() {
             {/* Right: 3D Rotating Neural Globe */}
             <div
               aria-hidden="true"
-              className="flex-none basis-[380px] h-[380px] relative flex items-center justify-center [perspective:900px]"
+              className="flex-none w-[260px] sm:w-[340px] lg:w-[380px] h-[260px] sm:h-[340px] lg:h-[380px] mx-auto relative flex items-center justify-center [perspective:900px]"
             >
               <div
-                className="ae-glow absolute w-[360px] h-[360px] rounded-full"
+                className="ae-glow absolute w-[250px] sm:w-[320px] lg:w-[360px] h-[250px] sm:h-[320px] lg:h-[360px] rounded-full"
                 style={{
                   background:
                     "radial-gradient(circle, rgba(227,32,43,0.35) 0%, rgba(227,32,43,0) 62%)",
                 }}
               />
               <div
-                className="ae-globe relative w-[280px] h-[280px]"
+                className="ae-globe relative w-[200px] sm:w-[250px] lg:w-[280px] h-[200px] sm:h-[250px] lg:h-[280px]"
                 style={{ transformStyle: "preserve-3d" }}
               >
                 {/* Longitude / Latitude Rings */}
@@ -1325,10 +1345,10 @@ export default function LandingPage() {
 
       {/* ============ BEYOND STANDARD HEALTHCARE & TELEMETRY ============ */}
       <div id="doctors" className="scroll-mt-24" />
-      <section id="telemetry" className="ae-rv max-w-[1240px] mx-auto px-6 mt-20 sm:mt-28 flex flex-wrap gap-14 sm:gap-16 items-center scroll-mt-24">
+      <section id="telemetry" className="ae-rv max-w-[1240px] mx-auto px-4 sm:px-6 mt-16 sm:mt-28 flex flex-wrap gap-10 sm:gap-16 items-center scroll-mt-24">
         {/* Left Telemetry Card Stack */}
         <div
-          className="flex-1 basis-[480px] min-w-0 relative rounded-[40px] p-8 sm:p-10 flex flex-col gap-3.5 overflow-hidden"
+          className="w-full lg:flex-1 lg:basis-[480px] min-w-0 relative rounded-[32px] sm:rounded-[40px] p-6 sm:p-10 flex flex-col gap-3.5 overflow-hidden"
           style={{
             background: "linear-gradient(160deg, #FFFFFF 0%, #F6E6EA 100%)",
           }}
@@ -1494,7 +1514,7 @@ export default function LandingPage() {
         </div>
 
         {/* Right Explanations Checklist */}
-        <div className="flex-1 basis-[440px] min-w-0">
+        <div className="w-full lg:flex-1 lg:basis-[440px] min-w-0">
           <p className="m-0 mb-4 text-sm text-[#545B61] font-semibold">
             Why we are unique
           </p>
@@ -1502,7 +1522,8 @@ export default function LandingPage() {
             className="m-0 font-light text-[clamp(36px,4vw,54px)] leading-tight tracking-tight text-[#1D1F22]"
             style={{ fontFamily: "'Inter Tight', sans-serif" }}
           >
-            Beyond standard healthcare.
+            Beyond <span className="font-semibold text-[#E3202B]">standard</span>{" "}
+            healthcare.
           </h2>
           <p className="mt-6 text-[17px] leading-relaxed text-[#545B61]">
             Traditional healthcare often tells you what is wrong after a problem
@@ -1622,9 +1643,9 @@ export default function LandingPage() {
               className="m-0 max-w-[560px] font-light text-[clamp(36px,4vw,54px)] leading-tight tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              No jargon.
+              No <span className="font-semibold text-[#E3202B]">jargon</span>.
               <br />
-              Just clarity you can act on.
+              Just <span className="font-semibold text-[#1D1F22]">clarity</span> you can act on.
             </h2>
             <p className="m-0 max-w-[400px] text-base text-[#545B61]">
               AETHRIZ translates complex medical data into simple, understandable
@@ -2039,8 +2060,9 @@ export default function LandingPage() {
             className="m-0 font-light text-[clamp(34px,4.2vw,54px)] leading-tight tracking-tight text-[#1D1F22]"
             style={{ fontFamily: "'Inter Tight', sans-serif" }}
           >
-            From <span className="font-bold">h</span>ealth data to{" "}
-            <span className="font-bold">h</span>ealth action.
+            From <span className="font-bold text-[#E3202B]">h</span>ealth data to{" "}
+            <span className="font-bold text-[#E3202B]">h</span>ealth{" "}
+            <span className="font-medium text-[#1D1F22]">action</span>.
           </h2>
           <p className="mt-3 mx-auto max-w-[560px] text-[16px] text-[#545B61]">
             A seamless progression that turns complex medical data into practical,
@@ -2311,7 +2333,7 @@ export default function LandingPage() {
         <div className="flex flex-wrap gap-4">
           {/* Mission Card */}
           <div
-            className="ae-lift relative overflow-hidden flex-1 basis-[440px] min-w-0 rounded-[40px] p-9 sm:p-14 min-h-[420px] flex flex-col justify-between gap-10 shadow-xs"
+            className="ae-lift relative overflow-hidden w-full lg:flex-1 lg:basis-[440px] min-w-0 rounded-[32px] sm:rounded-[40px] p-6 sm:p-9 lg:p-14 min-h-[340px] sm:min-h-[420px] flex flex-col justify-between gap-8 sm:gap-10 shadow-xs"
             style={{
               background:
                 "linear-gradient(150deg, #FFE1DE 0%, #F7E6EE 100%)",
@@ -2319,7 +2341,7 @@ export default function LandingPage() {
           >
             <div
               aria-hidden="true"
-              className="absolute right-10 top-10 w-[150px] h-[150px] [perspective:500px]"
+              className="absolute right-4 sm:right-10 top-4 sm:top-10 w-[100px] sm:w-[150px] h-[100px] sm:h-[150px] [perspective:500px]"
             >
               <div className="ae-ring absolute -inset-5 rounded-full border border-[#C8161F]/30" />
               <div
@@ -2364,10 +2386,10 @@ export default function LandingPage() {
           </div>
 
           {/* Vision Card */}
-          <div className="ae-lift relative overflow-hidden flex-1 basis-[440px] min-w-0 rounded-[40px] p-9 sm:p-14 bg-white min-h-[420px] flex flex-col justify-between gap-10 shadow-xs">
+          <div className="ae-lift relative overflow-hidden w-full lg:flex-1 lg:basis-[440px] min-w-0 rounded-[32px] sm:rounded-[40px] p-6 sm:p-9 lg:p-14 bg-white min-h-[340px] sm:min-h-[420px] flex flex-col justify-between gap-8 sm:gap-10 shadow-xs">
             <div
               aria-hidden="true"
-              className="absolute right-10 top-10 w-[150px] h-[150px] [perspective:500px]"
+              className="absolute right-4 sm:right-10 top-4 sm:top-10 w-[100px] sm:w-[150px] h-[100px] sm:h-[150px] [perspective:500px]"
             >
               <div className="ae-ring2 absolute -inset-5 rounded-full border border-dashed border-[#1D1F22]/25" />
               <div

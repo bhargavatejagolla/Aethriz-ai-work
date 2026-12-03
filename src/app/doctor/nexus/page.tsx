@@ -333,7 +333,7 @@ export default function DoctorNexusPage() {
             </div>
 
             {/* Bottom 3 Clinical Gauges */}
-            <div className="pt-4 border-t border-slate-100 grid grid-cols-3 gap-3">
+            <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <span className="text-[10px] font-mono uppercase text-[#94A3B8] font-bold block">
                   AVERAGE HR

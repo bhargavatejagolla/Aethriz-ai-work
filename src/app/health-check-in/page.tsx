@@ -218,7 +218,7 @@ export default function HealthCheckInPage() {
               </div>
 
               {/* Age, Height, Weight Row */}
-              <div className="grid grid-cols-3 gap-3 mb-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                 <div>
                   <label className="block text-[11px] font-medium text-[#64748B] mb-1">
                     Age
@@ -324,7 +324,7 @@ export default function HealthCheckInPage() {
                 <label className="block text-xs font-semibold text-[#1D1F22] mb-2">
                   Daily activity
                 </label>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(["Sedentary", "Light", "Moderate", "Active"] as ActivityLevel[]).map((level) => {
                     const isActive = activity === level;
                     return (
@@ -528,7 +528,7 @@ export default function HealthCheckInPage() {
                   </p>
 
                   {/* 3 Summary Preview Boxes */}
-                  <div className="grid grid-cols-3 gap-3 w-full">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.04] text-left">
                       <span className="text-[11px] font-bold text-[#E11D48] block">
                         Vitality

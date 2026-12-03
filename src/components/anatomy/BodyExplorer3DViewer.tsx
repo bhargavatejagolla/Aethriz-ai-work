@@ -287,7 +287,7 @@ export default function BodyExplorer3DViewer({
   }, [systemLayer]);
 
   return (
-    <div className="relative w-full h-[600px] flex items-center justify-center">
+    <div className="relative w-full h-[380px] sm:h-[500px] lg:h-[600px] flex items-center justify-center">
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
       {/* Floating Target Node Callout */}

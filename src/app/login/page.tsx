@@ -215,6 +215,34 @@ export default function LoginPage() {
           return;
         }
 
+        // 2b. Allow built-in quick-test role accounts (patient/doctor/admin@aethriz.com)
+        const mockEntry = MOCK_USERS[cleanEmail];
+        if (mockEntry) {
+          if (mockEntry.password !== password) {
+            setErrorMsg("Incorrect password. Please check your credentials and try again.");
+            setIsLoading(false);
+            return;
+          }
+          saveSession(mockEntry.user);
+          if (mockEntry.user.language) {
+            setStoredLanguage(mockEntry.user.language);
+          }
+          const targetPath =
+            mockEntry.user.role === "doctor"
+              ? "/doctor-portal"
+              : mockEntry.user.role === "admin"
+                ? "/admin"
+                : "/dashboard";
+          setSuccessRole(mockEntry.user.role);
+          router.replace(targetPath);
+          setTimeout(() => {
+            if (typeof window !== "undefined" && window.location.pathname === "/login") {
+              window.location.assign(targetPath);
+            }
+          }, 300);
+          return;
+        }
+
         // 3. Verify whether the email exists in our database so we give a clear prompt
         try {
           const checkRes = await fetch("/api/auth/check-email", {

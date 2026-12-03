@@ -1065,13 +1065,13 @@ export default function BodyExplorerPage() {
           </div>
 
           {/* ============ CENTER COLUMN: REAL 3D ANATOMY ATLAS SCENE (6 COLS) ============ */}
-          <div className="lg:col-span-6 bg-white rounded-[32px] p-6 border border-slate-200/80 shadow-[0_12px_36px_rgba(29,31,34,0.04)] relative flex flex-col justify-between min-h-[640px]">
+          <div className="lg:col-span-6 bg-white rounded-[28px] sm:rounded-[32px] p-4 sm:p-6 border border-slate-200/80 shadow-[0_12px_36px_rgba(29,31,34,0.04)] relative flex flex-col justify-between min-h-[440px] sm:min-h-[560px] lg:min-h-[640px]">
             
             {/* Top Toolbar: System Layers & Node Indicator */}
             <div className="space-y-3 z-10 pb-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {/* System layer switchers */}
-                <div className="flex items-center bg-slate-100/80 p-1 rounded-full text-xs font-medium">
+                <div className="flex flex-wrap items-center bg-slate-100/80 p-1 rounded-2xl sm:rounded-full text-xs font-medium gap-1">
                   {(["Surface", "Muscle", "Skeletal", "Organ", "All"] as const).map((layer) => (
                     <button
                       key={layer}
@@ -1247,7 +1247,7 @@ export default function BodyExplorerPage() {
             </div>
 
             {/* Real 3D Anatomy WebGL Scene */}
-            <div className="relative my-auto w-full h-[600px] sm:h-[660px] flex items-center justify-center rounded-2xl overflow-hidden bg-radial from-slate-50/60 to-transparent">
+            <div className="relative my-auto w-full h-[380px] sm:h-[520px] lg:h-[660px] flex items-center justify-center rounded-2xl overflow-hidden bg-radial from-slate-50/60 to-transparent">
               {atlas ? (
                 <AnatomyScene
                   key={selectedSex}

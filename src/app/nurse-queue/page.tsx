@@ -185,7 +185,7 @@ export default function NurseQueuePage() {
                 )}
 
                 {/* Live Vitals HUD */}
-                <div className="grid grid-cols-4 gap-3 bg-[#0B0E14] text-white p-4 rounded-2xl">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#0B0E14] text-white p-4 rounded-2xl">
                   <div>
                     <span className="text-[10px] font-mono text-slate-400 block">HR</span>
                     <span className="text-xl font-mono font-bold text-red-400">{b.heartRate}</span>

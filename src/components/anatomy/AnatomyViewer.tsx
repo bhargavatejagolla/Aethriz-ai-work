@@ -199,7 +199,7 @@ export default function AnatomyViewer() {
 
             {/* Instant Search Dropdown */}
             {searchOpen && (
-              <div className="absolute right-0 top-12 w-80 max-h-80 overflow-y-auto bg-gray-950 border border-gray-700 rounded-2xl shadow-2xl p-2 z-50 backdrop-blur-xl">
+              <div className="absolute right-0 top-12 w-[min(20rem,calc(100vw-2rem))] max-h-80 overflow-y-auto bg-gray-950 border border-gray-700 rounded-2xl shadow-2xl p-2 z-50 backdrop-blur-xl">
                 <input
                   type="text"
                   placeholder="Type 'Heart', 'Brain', 'Liver'..."

@@ -18,6 +18,7 @@ interface Props {
 export default function DoctorNavbar({ activeTab }: Props) {
   const router = useRouter();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [session, setSession] = useState<UserProfile | null>(null);
   const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(null);
   const [alerts, setAlerts] = useState<AppointmentRecord[]>([]);
@@ -296,7 +297,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
 
             {/* Dropdown Notification Menu */}
             {showNotifications && (
-              <div className="absolute right-0 top-full mt-2 w-80 rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 z-50 animate-fade-in text-xs">
+              <div className="absolute right-0 top-full mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 z-50 animate-fade-in text-xs">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 font-bold text-[#1D1F22]">
                   <span>Clinical Alerts</span>
                   <span className={`text-[10px] ${alerts.length > 0 ? "text-[#E3202B] font-semibold" : "text-slate-400"}`}>
@@ -372,14 +373,77 @@ export default function DoctorNavbar({ activeTab }: Props) {
             type="button"
             onClick={handleLogout}
             title="Sign out of doctor portal"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer"
+            className="hidden sm:flex w-7 h-7 rounded-full items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
             </svg>
           </button>
+
+          {/* Mobile Hamburger Menu Button */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label="Toggle doctor navigation menu"
+            aria-expanded={mobileMenuOpen}
+            className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#1D1F22] hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            {mobileMenuOpen ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            )}
+          </button>
         </div>
       </nav>
+
+      {/* Mobile & Tablet Doctor Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden max-w-[1280px] mx-auto mt-2 p-3 rounded-3xl bg-white/95 backdrop-blur-xl border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm">
+          {[
+            { href: "/doctor-portal", label: "Dashboard", tab: "dashboard" },
+            { href: "/doctor/patients", label: "Patients", tab: "patients" },
+            { href: "/doctor/appointments", label: "Appointments", tab: "appointments" },
+            { href: "/doctor/nexus", label: "AI Analysis", tab: "nexus" },
+            { href: "/doctor/articles", label: "Articles", tab: "articles" },
+            { href: "/doctor/join", label: "Join the team", tab: "join" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`px-4 py-2.5 rounded-2xl font-medium transition-colors flex items-center justify-between ${
+                activeTab === item.tab
+                  ? "bg-[#1D1F22] text-white font-semibold"
+                  : "bg-slate-50/80 text-[#1D1F22] hover:bg-slate-100"
+              }`}
+            >
+              <span>{item.label}</span>
+              {activeTab === item.tab && <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />}
+            </Link>
+          ))}
+          <div className="mt-1 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 px-1">
+            <Link
+              href={profileHref}
+              onClick={() => setMobileMenuOpen(false)}
+              className="text-xs font-semibold text-[#1D1F22] hover:text-[#E3202B]"
+            >
+              {docDisplayName} · {specialty}
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-3.5 py-1.5 rounded-full bg-red-50 text-[#C8161F] text-xs font-semibold hover:bg-red-100 transition-colors cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

@@ -809,7 +809,7 @@ export default function HealthAnalysisPage() {
               </p>
 
               {/* 3 Semi-circular Dials */}
-              <div className="grid grid-cols-3 gap-3 my-8 text-center">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-3 my-8 text-center">
                 {/* Watch: Blood sugar */}
                 <div className="flex flex-col items-center">
                   <div className="relative w-24 h-14 flex items-center justify-center overflow-hidden">

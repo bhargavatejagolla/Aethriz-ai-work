@@ -18,7 +18,7 @@ export default function MissionVisionSection() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
         {/* Mission Card */}
         <div
-          className="ae-lift relative overflow-hidden rounded-[32px] sm:rounded-[40px] p-8 sm:p-12 min-h-[380px] flex flex-col justify-between gap-10 border border-red-100 shadow-lg"
+          className="ae-lift relative overflow-hidden rounded-[32px] sm:rounded-[40px] p-6 sm:p-10 lg:p-12 min-h-[320px] sm:min-h-[380px] flex flex-col justify-between gap-8 sm:gap-10 border border-red-100 shadow-lg"
           style={{
             background: "linear-gradient(150deg, #FFE1DE 0%, #F7E6EE 100%)"
           }}
@@ -58,7 +58,7 @@ export default function MissionVisionSection() {
 
         {/* Vision Card */}
         <div
-          className="ae-lift relative overflow-hidden rounded-[32px] sm:rounded-[40px] p-8 sm:p-12 min-h-[380px] flex flex-col justify-between gap-10 bg-white border border-slate-200/80 shadow-lg"
+          className="ae-lift relative overflow-hidden rounded-[32px] sm:rounded-[40px] p-6 sm:p-10 lg:p-12 min-h-[320px] sm:min-h-[380px] flex flex-col justify-between gap-8 sm:gap-10 bg-white border border-slate-200/80 shadow-lg"
         >
           {/* 3D Animated Obsidian Spherical Accents */}
           <div

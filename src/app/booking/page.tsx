@@ -536,7 +536,7 @@ function BookingPageContent() {
                   <span className="text-[11px] text-[#94A3B8] font-medium block">
                     Morning
                   </span>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {TIME_SLOTS.morning.map((slot) => {
                       const isSelected = selectedTime === slot.time;
                       return (
@@ -565,7 +565,7 @@ function BookingPageContent() {
                   <span className="text-[11px] text-[#94A3B8] font-medium block">
                     Afternoon
                   </span>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {TIME_SLOTS.afternoon.map((slot) => {
                       const isSelected = selectedTime === slot.time;
                       return (
@@ -594,7 +594,7 @@ function BookingPageContent() {
                   <span className="text-[11px] text-[#94A3B8] font-medium block">
                     Evening
                   </span>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {TIME_SLOTS.evening.map((slot) => {
                       const isSelected = selectedTime === slot.time;
                       return (

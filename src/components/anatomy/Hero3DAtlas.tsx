@@ -46,11 +46,10 @@ export default function Hero3DAtlas() {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0.865, 0);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
+    controls.dampingFactor = 0.06;
+    controls.rotateSpeed = 0.85;
     controls.enablePan = false;
-    controls.enableZoom = true;
-    controls.minDistance = 1.2;
-    controls.maxDistance = 6.0;
+    controls.enableZoom = false;
     // Lock vertical tilt and restrict horizontal rotation to 180° (left-to-right only)
     controls.minPolarAngle = Math.PI / 2;
     controls.maxPolarAngle = Math.PI / 2;
@@ -258,7 +257,7 @@ export default function Hero3DAtlas() {
       {/* 3D Interaction Hint Badge */}
       <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xs text-[11px] text-[#545B61] pointer-events-none select-none flex items-center gap-1.5 font-medium">
         <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B] ae-pulse" />
-        <span>Drag to orbit 3D • Pinch to zoom</span>
+        <span>Drag to rotate 180°</span>
       </div>
     </div>
   );

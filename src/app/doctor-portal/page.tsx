@@ -415,7 +415,7 @@ export default function DoctorPortalPage() {
                   <span className="text-[11px] text-[#94A3B8]">Updated 4 min ago</span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                   <div className="p-2.5 rounded-xl bg-white border border-slate-200/80">
                     <span className="text-[11px] text-[#64748B]">HbA1c</span>
                     <p className="text-sm font-bold text-[#E3202B]">6.1% <span className="text-[10px] font-normal text-[#E3202B]">↑ from 5.8</span></p>
@@ -456,7 +456,7 @@ export default function DoctorPortalPage() {
                   <span className="text-[11px] text-[#94A3B8]">Updated 12 min ago</span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                   <div className="p-2 rounded-xl bg-white border border-slate-200/80">
                     <span className="text-[10.5px] text-[#64748B]">LDL-C</span>
                     <p className="text-xs font-bold text-[#E3202B]">168 <span className="text-[10px] font-normal text-[#64748B]">high</span></p>
