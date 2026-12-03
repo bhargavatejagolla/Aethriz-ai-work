@@ -175,7 +175,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
   }
 
   return (
-    <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full relative">
+    <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
       <nav
         aria-label="Doctor Portal Navigation"
         className="relative max-w-[1280px] mx-auto p-2 sm:p-2.5 pl-4 sm:pl-5 flex items-center justify-between gap-3 sm:gap-4 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
@@ -403,7 +403,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
 
       {/* Mobile & Tablet Doctor Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden max-w-[1280px] mx-auto mt-2 p-3 rounded-3xl bg-white/95 backdrop-blur-xl border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm">
+        <div className="lg:hidden max-w-[1280px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
           {[
             { href: "/doctor-portal", label: "Dashboard", tab: "dashboard" },
             { href: "/doctor/patients", label: "Patients", tab: "patients" },

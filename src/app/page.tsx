@@ -111,11 +111,11 @@ export default function LandingPage() {
           </div>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
             <a
               href="#contact"
               onClick={(e) => scrollToSection(e, "contact")}
-              className="ae-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium text-[#1D1F22] border border-black/10 shadow-[inset_0_1px_0_#FFF,0_2px_4px_rgba(29,31,34,0.04)] hover:bg-black/5 transition-all cursor-pointer"
+              className="ae-btn hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-sm font-medium text-[#1D1F22] border border-black/10 shadow-[inset_0_1px_0_#FFF,0_2px_4px_rgba(29,31,34,0.04)] hover:bg-black/5 transition-all cursor-pointer"
             >
               <svg
                 aria-hidden="true"
@@ -136,7 +136,7 @@ export default function LandingPage() {
 
             <Link
               href="/login"
-              className="ae-btn-dark inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)]"
+              className="ae-btn-dark inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] whitespace-nowrap"
               style={{
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
@@ -157,12 +157,13 @@ export default function LandingPage() {
               </svg>
             </Link>
 
-            {/* Mobile Hamburger Toggle */}
+            {/* Mobile & Tablet Hamburger Toggle */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden flex items-center justify-center w-10 h-10 rounded-full bg-white/70 text-[#1D1F22] border border-slate-200/60 shadow-xs"
+              className="lg:hidden flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-[#1D1F22] border border-slate-200/80 shadow-xs cursor-pointer"
               aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? (
                 <svg
@@ -193,9 +194,9 @@ export default function LandingPage() {
           </div>
         </nav>
 
-        {/* Mobile Dropdown Menu Panel */}
+        {/* Mobile & Tablet Dropdown Menu Panel */}
         {mobileMenuOpen && (
-          <div className="md:hidden mt-3 max-w-[1180px] mx-auto p-4 rounded-3xl bg-white/95 backdrop-blur-xl border border-white/80 shadow-2xl flex flex-col gap-2 text-sm animate-in fade-in duration-200">
+          <div className="lg:hidden mt-2.5 max-w-[1280px] mx-auto p-3.5 rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
             <a
               href="#overview"
               onClick={(e) => scrollToSection(e, "overview")}

@@ -437,10 +437,10 @@ details[open] .faq-plus { transform: rotate(45deg); background: #1D1F22; color: 
   right: 0;
   height: 220px;
   background: 
-    radial-gradient(ellipse 65% 180px at 12% -20px, rgba(227, 32, 43, 0.35) 0%, rgba(254, 205, 211, 0.22) 42%, transparent 75%),
-    radial-gradient(ellipse 65% 180px at 88% -20px, rgba(227, 32, 43, 0.30) 0%, rgba(254, 205, 211, 0.18) 42%, transparent 75%),
-    radial-gradient(ellipse 80% 150px at 50% -20px, rgba(244, 63, 94, 0.26) 0%, rgba(254, 226, 226, 0.14) 48%, transparent 78%);
-  filter: blur(20px);
+    radial-gradient(ellipse 65% 180px at 12% -20px, rgba(227, 32, 43, 0.30) 0%, rgba(254, 205, 211, 0.18) 45%, transparent 78%),
+    radial-gradient(ellipse 65% 180px at 88% -20px, rgba(227, 32, 43, 0.25) 0%, rgba(254, 205, 211, 0.15) 45%, transparent 78%),
+    radial-gradient(ellipse 80% 150px at 50% -20px, rgba(244, 63, 94, 0.22) 0%, rgba(254, 226, 226, 0.12) 50%, transparent 80%);
+  transform: translateZ(0);
   pointer-events: none;
   z-index: 30;
 }
