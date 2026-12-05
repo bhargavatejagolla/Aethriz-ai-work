@@ -1,0 +1,356 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+
+/**
+ * Server-side Credential & Profile Sync Endpoint
+ *
+ * Updates the user's email/password in Supabase Auth (`auth.users`) and persists
+ * their website-scoped records strictly inside the isolated `website` schema:
+ * - `website.users` (stores both patients and doctors)
+ * - `website.user_profiles` + `website.health_details` (patients ONLY)
+ * - `website.doctor_profiles` (doctors ONLY, initialized as `pending` / Unverified)
+ */
+function parseExperienceYears(raw: unknown): number {
+  if (typeof raw === "number" && Number.isFinite(raw)) return Math.max(0, Math.round(raw));
+  const str = String(raw || "").trim();
+  if (!str) return 0;
+  if (str.includes("1-3") || str.includes("1–3")) return 2;
+  if (str.includes("4-7") || str.includes("4–7")) return 5;
+  if (str.includes("8-12") || str.includes("8–12")) return 10;
+  if (str.includes("12+")) return 12;
+  const match = str.match(/\d+/);
+  return match ? Math.max(0, parseInt(match[0], 10)) : 0;
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const {
+      userId,
+      email,
+      password,
+      role,
+      name,
+      phone,
+      profile,
+      doctorProfile,
+    } = await req.json();
+
+    if (!userId || !email) {
+      return NextResponse.json(
+        { error: "userId and email are required" },
+        { status: 400 }
+      );
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const localPart = cleanEmail.split("@")[0] || "";
+    const userRole =
+      role === "doctor" || localPart === "doctor" || localPart.endsWith(".doctor")
+        ? "doctor"
+        : "patient";
+
+    if (
+      cleanEmail === "aethriz.ai@gmail.com" ||
+      localPart === "admin" ||
+      localPart.endsWith(".admin") ||
+      role === "admin"
+    ) {
+      return NextResponse.json(
+        { error: "Admin accounts cannot be created or modified via registration." },
+        { status: 403 }
+      );
+    }
+
+    const supabaseAdmin = getSupabaseAdminClient();
+
+    // 1. Update Supabase Auth user record with email, phone, password (if provided) & pre-confirm
+    const cleanPhone = typeof phone === "string" ? phone.trim() : "";
+    const e164Phone =
+      cleanPhone && /^\+\d{10,15}$/.test(cleanPhone.replace(/\s+/g, ""))
+        ? cleanPhone.replace(/\s+/g, "")
+        : "";
+
+    try {
+      const metadataPayload: Record<string, unknown> = {
+        name: name || "",
+        full_name: name || "",
+        role: userRole,
+        phone: e164Phone || cleanPhone,
+        email: cleanEmail,
+      };
+      if (userRole === "patient" && profile && typeof profile === "object") {
+        if (profile.gender) {
+          metadataPayload.gender = profile.gender;
+          metadataPayload.gender_identity = profile.gender;
+        }
+        if (profile.dob) metadataPayload.dob = profile.dob;
+        if (profile.diet) metadataPayload.diet = profile.diet;
+        if (Array.isArray(profile.goals)) metadataPayload.goals = profile.goals;
+        if (profile.ageGroup) metadataPayload.age_group = profile.ageGroup;
+        if (profile.language) metadataPayload.preferred_language = profile.language;
+        if (profile.sleepHours !== undefined && profile.sleepHours !== null) {
+          metadataPayload.sleep_hours = Number(profile.sleepHours);
+        }
+        if (profile.activity) metadataPayload.activity = profile.activity;
+        if (profile.height !== undefined && profile.height !== null) {
+          metadataPayload.height = Number(profile.height);
+        }
+        if (profile.weight !== undefined && profile.weight !== null) {
+          metadataPayload.weight = Number(profile.weight);
+        }
+      } else if (userRole === "doctor" && doctorProfile && typeof doctorProfile === "object") {
+        if (doctorProfile.specialization) metadataPayload.specialty = doctorProfile.specialization;
+        if (doctorProfile.registrationNo) metadataPayload.medicalRegNo = doctorProfile.registrationNo;
+        if (doctorProfile.qualification) metadataPayload.qualification = doctorProfile.qualification;
+        if (doctorProfile.experienceLabel || doctorProfile.experience !== undefined) {
+          metadataPayload.experience = doctorProfile.experienceLabel || doctorProfile.experience;
+        }
+        if (doctorProfile.hospital) metadataPayload.hospital = doctorProfile.hospital;
+        if (Array.isArray(doctorProfile.languages)) metadataPayload.languages = doctorProfile.languages;
+      }
+
+      const authPayload: Record<string, unknown> = {
+        email: cleanEmail,
+        email_confirm: true,
+        user_metadata: metadataPayload,
+      };
+      if (e164Phone) {
+        authPayload.phone = e164Phone;
+        authPayload.phone_confirm = true;
+      }
+      if (password && typeof password === "string") {
+        authPayload.password = password;
+      }
+
+      const { error: authUpdateErr } =
+        await supabaseAdmin.auth.admin.updateUserById(userId, authPayload);
+
+      if (authUpdateErr) {
+        console.warn("[Sync Credentials] updateUserById warning:", authUpdateErr);
+      }
+    } catch (authErr) {
+      console.warn("[Sync Credentials] Auth update exception:", authErr);
+    }
+
+    // 2. Synchronize website.users row
+    const { error: usersErr } = await supabaseAdmin.from("users").upsert(
+      {
+        id: userId,
+        email: cleanEmail,
+        role: userRole === "doctor" ? "doctor" : "user",
+        status: "active",
+      },
+      { onConflict: "id" }
+    );
+
+    if (usersErr) {
+      console.warn("[Sync Credentials] website.users upsert error:", usersErr);
+      return NextResponse.json(
+        { success: false, error: usersErr.message },
+        { status: 500 }
+      );
+    }
+
+    // 3. Enforce strict separation: doctors in doctor_profiles ONLY, patients in user_profiles ONLY
+    if (userRole === "doctor") {
+      await supabaseAdmin.from("user_profiles").delete().eq("user_id", userId);
+      await supabaseAdmin.from("patients").delete().eq("user_id", userId);
+
+      if (doctorProfile && typeof doctorProfile === "object") {
+        const { data: existingDoc } = await supabaseAdmin
+          .from("doctor_profiles")
+          .select("verification_status, availability")
+          .eq("user_id", userId)
+          .maybeSingle();
+
+        const preservedStatus =
+          existingDoc?.verification_status === "verified" ||
+          existingDoc?.verification_status === "rejected"
+            ? existingDoc.verification_status
+            : "pending";
+
+        const existingAvail =
+          typeof existingDoc?.availability === "object" &&
+          existingDoc?.availability !== null &&
+          !Array.isArray(existingDoc.availability)
+            ? (existingDoc.availability as Record<string, unknown>)
+            : {};
+
+        const experienceYears = parseExperienceYears(
+          doctorProfile.experienceLabel || doctorProfile.experience
+        );
+        const experienceLabel =
+          typeof doctorProfile.experienceLabel === "string" && doctorProfile.experienceLabel.trim()
+            ? doctorProfile.experienceLabel.trim()
+            : typeof doctorProfile.experience === "string" && doctorProfile.experience.trim()
+            ? doctorProfile.experience.trim()
+            : String(existingAvail.experienceLabel || "");
+
+        const { error: dpErr } = await supabaseAdmin
+          .from("doctor_profiles")
+          .upsert(
+            {
+              user_id: userId,
+              name: name || "Doctor",
+              specialization: doctorProfile.specialization || "General Medicine",
+              qualification: doctorProfile.qualification || "",
+              experience: experienceYears,
+              registration_no: doctorProfile.registrationNo || "",
+              bio: doctorProfile.bio || "",
+              availability: {
+                ...existingAvail,
+                hospital: doctorProfile.hospital || existingAvail.hospital || "",
+                phone: e164Phone || cleanPhone || existingAvail.phone || "",
+                ...(experienceLabel ? { experienceLabel } : {}),
+                languages: Array.isArray(doctorProfile.languages)
+                  ? doctorProfile.languages
+                  : Array.isArray(existingAvail.languages)
+                  ? existingAvail.languages
+                  : [],
+              },
+              verification_status: preservedStatus,
+            },
+            { onConflict: "user_id" }
+          );
+
+        if (dpErr) {
+          return NextResponse.json(
+            { success: false, error: dpErr.message },
+            { status: 500 }
+          );
+        }
+      }
+    } else {
+      await supabaseAdmin.from("doctor_profiles").delete().eq("user_id", userId);
+
+      if (profile && typeof profile === "object") {
+        const userProfilePayload: Record<string, unknown> = {
+          user_id: userId,
+          name: name || "Patient",
+          phone: phone || "",
+        };
+        if (profile.gender) userProfilePayload.gender = profile.gender;
+        if (profile.dob) userProfilePayload.dob = profile.dob;
+        if (profile.address) userProfilePayload.address = profile.address;
+
+        const { error: upErr } = await supabaseAdmin
+          .from("user_profiles")
+          .upsert(userProfilePayload, { onConflict: "user_id" });
+
+        if (upErr) {
+          return NextResponse.json(
+            { success: false, error: upErr.message },
+            { status: 500 }
+          );
+        }
+
+        const parsedHeight =
+          profile.height !== undefined && profile.height !== null && profile.height !== ""
+            ? Number(profile.height)
+            : null;
+        const parsedWeight =
+          profile.weight !== undefined && profile.weight !== null && profile.weight !== ""
+            ? Number(profile.weight)
+            : null;
+
+        const otherDetailsObj = {
+          diet: profile.diet || "",
+          goals: Array.isArray(profile.goals) ? profile.goals : [],
+          ageGroup: profile.ageGroup || "",
+          ...(profile.ageCohort ? { ageCohort: profile.ageCohort } : {}),
+          sleepHours:
+            profile.sleepHours !== undefined && profile.sleepHours !== null
+              ? Number(profile.sleepHours)
+              : 7,
+          language: profile.language || "",
+          activity: profile.activity || "",
+        };
+
+        const { error: hdErr } = await supabaseAdmin
+          .from("health_details")
+          .upsert(
+            {
+              user_id: userId,
+              height: parsedHeight && Number.isFinite(parsedHeight) ? parsedHeight : null,
+              weight: parsedWeight && Number.isFinite(parsedWeight) ? parsedWeight : null,
+              bp: profile.bp ?? null,
+              medical_history:
+                profile.medicalHistory ||
+                (otherDetailsObj.goals.length > 0
+                  ? otherDetailsObj.goals.join(", ")
+                  : null),
+              allergies: profile.allergies ?? null,
+              other_details: JSON.stringify(otherDetailsObj),
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id" }
+          );
+
+        if (hdErr) {
+          console.warn("[Sync Credentials] website.health_details error:", hdErr);
+          return NextResponse.json(
+            { success: false, error: hdErr.message },
+            { status: 500 }
+          );
+        }
+
+        const { error: patErr } = await supabaseAdmin
+          .from("patients")
+          .upsert(
+            {
+              user_id: userId,
+              full_name: name || "Patient",
+              email: cleanEmail,
+              phone: e164Phone || cleanPhone || "",
+              dob: profile.dob || null,
+              gender: profile.gender || "",
+              address: profile.address || "",
+              age_group: profile.ageGroup || "",
+              age_cohort: profile.ageCohort || "",
+              diet: profile.diet || "",
+              goals: Array.isArray(profile.goals) ? profile.goals : [],
+              activity: profile.activity || "",
+              sleep_hours:
+                profile.sleepHours !== undefined && profile.sleepHours !== null
+                  ? Number(profile.sleepHours)
+                  : 7,
+              preferred_language: profile.language || "English",
+              height: parsedHeight && Number.isFinite(parsedHeight) ? parsedHeight : null,
+              weight: parsedWeight && Number.isFinite(parsedWeight) ? parsedWeight : null,
+              bp: profile.bp ?? null,
+              medical_history:
+                profile.medicalHistory ||
+                (otherDetailsObj.goals.length > 0
+                  ? otherDetailsObj.goals.join(", ")
+                  : null),
+              allergies: profile.allergies ?? null,
+              other_details: otherDetailsObj,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id" }
+          );
+
+        if (patErr) {
+          console.warn("[Sync Credentials] website.patients upsert warning:", patErr);
+          if (patErr.code !== "42P01") {
+            return NextResponse.json(
+              { success: false, error: patErr.message },
+              { status: 500 }
+            );
+          }
+        }
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Credentials and website profile synchronized successfully",
+    });
+  } catch (err: unknown) {
+    console.error("[Sync Credentials Error]", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Internal server error" },
+      { status: 500 }
+    );
+  }
+}

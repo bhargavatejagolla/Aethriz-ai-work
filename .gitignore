@@ -10,6 +10,9 @@
 # next.js
 /.next/
 /out/
+/frontend/.next/
+/frontend/out/
+/frontend/next-env.d.ts
 
 # production
 /build
@@ -43,4 +46,8 @@ next-env.d.ts
 .netlify
 
 # Local Supabase CLI metadata
+/backend/supabase/.temp/
 /supabase/.temp/
+
+# Security audit skill
+/security-audit-skill/

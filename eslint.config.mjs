@@ -5,14 +5,23 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    settings: {
+      next: {
+        rootDir: "frontend/",
+      },
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
+    "frontend/.next/**",
+    "frontend/out/**",
+    "frontend/next-env.d.ts",
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "Refence/**",
+    "backend/supabase/**",
   ]),
 ]);
 
