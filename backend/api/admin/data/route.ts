@@ -158,6 +158,7 @@ export async function GET(req: NextRequest) {
       auditRes,
       appointmentsRes,
       smsLogsRes,
+      patientsRes,
     ] = await Promise.all([
       supabaseAdmin
         .from("users")
@@ -200,6 +201,10 @@ export async function GET(req: NextRequest) {
         .select("id, phone, created_at")
         .order("created_at", { ascending: false })
         .limit(100),
+      supabaseAdmin
+        .from("patients")
+        .select("*")
+        .order("updated_at", { ascending: false }),
     ]);
 
     if (doctorProfilesRes.error) {
@@ -214,6 +219,12 @@ export async function GET(req: NextRequest) {
     const userMap = new Map(dbUsers.map((u) => [u.id, u]));
     const authUserMap = new Map(authUsers.map((au) => [au.id, au]));
     const healthMap = new Map((healthRes.data || []).map((h) => [h.user_id, h]));
+    const patientsMap = new Map(
+      ((patientsRes.data || []) as Array<Record<string, unknown>>).map((p) => [
+        String(p.user_id || p.id),
+        p,
+      ])
+    );
 
     const doctorUserIds = new Set(
       (doctorProfilesRes.data || []).map((d) => d.user_id).filter(Boolean)
@@ -241,20 +252,25 @@ export async function GET(req: NextRequest) {
         }
       }
 
+      const pRec = patientsMap.get(up.user_id);
       formattedUsers.push({
         id: up.id,
         userId: up.user_id,
-        name: up.name || getMetadataString(auRec?.user_metadata, "name") || "Registered User",
-        email: uRec?.email || auRec?.email || getMetadataString(auRec?.user_metadata, "email") || "—",
-        phone: up.phone || auRec?.phone || "—",
-        gender: up.gender || "—",
-        dob: up.dob || null,
-        address: up.address || "—",
-        diet: parsedOther.diet || "—",
-        goals: Array.isArray(parsedOther.goals) ? parsedOther.goals : [],
-        language: parsedOther.language || "English",
-        medicalHistory: hd?.medical_history || "",
-        bp: hd?.bp || "",
+        name: String(pRec?.full_name || up.name || getMetadataString(auRec?.user_metadata, "name") || "Registered User"),
+        email: String(pRec?.email || uRec?.email || auRec?.email || getMetadataString(auRec?.user_metadata, "email") || "—"),
+        phone: String(pRec?.phone || up.phone || auRec?.phone || "—"),
+        gender: String(pRec?.gender || up.gender || "—"),
+        dob: (pRec?.dob as string | null) || up.dob || null,
+        address: String(pRec?.address || up.address || "—"),
+        diet: String(pRec?.diet || parsedOther.diet || "—"),
+        goals: Array.isArray(pRec?.goals) && (pRec.goals as string[]).length > 0
+          ? (pRec.goals as string[])
+          : Array.isArray(parsedOther.goals)
+            ? parsedOther.goals
+            : [],
+        language: String(pRec?.preferred_language || parsedOther.language || "English"),
+        medicalHistory: String(pRec?.medical_history || hd?.medical_history || ""),
+        bp: String(pRec?.bp || hd?.bp || ""),
         status: uRec?.status || "active",
         createdAt: up.created_at || uRec?.created_at || null,
       });

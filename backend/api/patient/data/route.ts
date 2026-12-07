@@ -85,9 +85,9 @@ export async function GET(req: NextRequest) {
         .then((r) => r, () => ({ data: null })),
       supabaseAdmin
         .from("appointments")
-        .select("id, user_id, doctor_id, scheduled_at, status, notes, created_at")
-        .eq("user_id", userId)
-        .order("scheduled_at", { ascending: false }),
+        .select("id, patient_id, doctor_id, appointment_date, status, type, notes, created_at")
+        .eq("patient_id", userId)
+        .order("appointment_date", { ascending: false }),
       supabaseAdmin.auth.admin.getUserById(userId).catch(() => ({ data: { user: null } })),
       supabaseAdmin
         .from("doctor_profiles")
@@ -125,7 +125,9 @@ export async function GET(req: NextRequest) {
         doctorId: a.doctor_id || "",
         doctorName: doc?.name || "AETHRIZ Clinician",
         doctorSpecialization: doc?.specialization || "Specialist",
-        scheduledAt: a.scheduled_at,
+        scheduledAt: a.appointment_date,
+        appointmentDate: a.appointment_date,
+        type: a.type || "online",
         status: a.status || "pending",
         notes: a.notes || "",
         createdAt: a.created_at,

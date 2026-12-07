@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import { useLanguage } from "@/lib/language";
 import UpgradeModal from "./UpgradeModal";
 import CreditBadge from "./CreditBadge";
@@ -476,34 +477,75 @@ export default function HealthLifestylePanel() {
             className="px-6 py-3 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(220,38,38,0.25)] hover:opacity-95 transition-all cursor-pointer disabled:opacity-60 flex-shrink-0"
             style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
           >
-            {loading ? "Analysing with Gemini AI..." : "Generate AI Analysis (1 Credit)"}
+            {loading ? "Analysing with Gemini AI..." : "Run Free AI Analysis"}
           </button>
         </div>
       </form>
 
       {result && (
-        <div className="pt-6 border-t border-slate-100 space-y-5">
-          {/* Top Metrics & Pillar Charts */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="pt-6 border-t border-slate-100 space-y-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-bold text-[#1D1F22]">Your Visual Health Report</h3>
+          </div>
+
+          {/* Top Metrics & Animated Pillar Charts */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-            <div className="md:col-span-4 bg-slate-50 rounded-2xl p-5 border border-slate-200/70 flex flex-col justify-between">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Wellness Index
-                </span>
-                <div className="text-4xl font-bold text-[#1D1F22] mt-1">
-                  {result.wellnessScore}
-                  <span className="text-base font-normal text-slate-400"> / 100</span>
+            <div className="md:col-span-5 bg-slate-50 rounded-2xl p-5 border border-slate-200/70 flex flex-col justify-between">
+              <div className="flex items-center gap-4">
+                <div className="relative w-24 h-24 flex-shrink-0 flex items-center justify-center">
+                  <svg className="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="#E2E8F0" strokeWidth="9" />
+                    <motion.circle
+                      cx="50"
+                      cy="50"
+                      r="40"
+                      fill="none"
+                      stroke="#E3202B"
+                      strokeWidth="9"
+                      strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 40}
+                      initial={{ strokeDashoffset: 2 * Math.PI * 40 }}
+                      animate={{ strokeDashoffset: 2 * Math.PI * 40 * (1 - result.wellnessScore / 100) }}
+                      transition={{ duration: 0.9, ease: "easeOut" }}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-2xl font-bold text-[#1D1F22]">{result.wellnessScore}</span>
+                    <span className="text-[10px] text-slate-500">/ 100</span>
+                  </div>
                 </div>
-                <div className="text-xs font-semibold text-slate-600 mt-1">
-                  BMI: {result.bmi} ({result.bmiCategory})
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Wellness Index
+                  </span>
+                  <div className="text-sm font-bold text-[#1D1F22] mt-1">
+                    BMI: {result.bmi} ({result.bmiCategory})
+                  </div>
+                  {/* Visual BMI Scale */}
+                  <div className="mt-2 w-40">
+                    <div className="h-2 rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 via-amber-400 to-rose-500 relative">
+                      <motion.span
+                        initial={{ left: "0%" }}
+                        animate={{
+                          left: `${Math.min(95, Math.max(5, ((result.bmi - 15) / 20) * 100))}%`,
+                        }}
+                        transition={{ duration: 0.7 }}
+                        className="absolute -top-1 w-4 h-4 rounded-full bg-white border-2 border-[#1D1F22] shadow -translate-x-1/2"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
-              <p className="text-xs text-[#475569] mt-3 leading-relaxed">
+              <p className="text-xs text-[#475569] mt-4 leading-relaxed">
                 {result.lifestyleAnalysis}
               </p>
             </div>
 
-            <div className="md:col-span-8 bg-slate-50 rounded-2xl p-5 border border-slate-200/70 space-y-3">
+            <div className="md:col-span-7 bg-slate-50 rounded-2xl p-5 border border-slate-200/70 space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                 Lifestyle Pillar Breakdown
               </h3>
@@ -520,10 +562,12 @@ export default function HealthLifestylePanel() {
                     <span>{label}</span>
                     <span>{score}%</span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-                    <div
+                  <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                    <motion.div
                       className={`h-full rounded-full ${color}`}
-                      style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(100, Math.max(0, score))}%` }}
+                      transition={{ duration: 0.75, ease: "easeOut" }}
                     />
                   </div>
                 </div>
@@ -596,7 +640,7 @@ export default function HealthLifestylePanel() {
           <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900">
             <strong>Medical Disclaimer:</strong> {result.disclaimer}
           </div>
-        </div>
+        </motion.div>
       )}
     </section>
   );

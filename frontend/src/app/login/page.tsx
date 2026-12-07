@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import { ShieldCheck, HeartPulse, Sparkles, Lock } from "lucide-react";
 import { MOCK_USERS, saveSession, fetchCurrentSession, parseAethrizEmailIdentity } from "@/lib/auth";
 import { setStoredLanguage } from "@/lib/language";
 import { getSupabaseClient, invokeEdgeFunction } from "@/lib/supabase/client";
@@ -385,9 +387,18 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen lg:h-[100dvh] lg:overflow-hidden bg-[#F8FAFC] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white flex flex-col">
+    <div className="min-h-screen lg:h-[100dvh] lg:overflow-hidden bg-[#F8FAFC] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white flex flex-col relative">
+      {/* Subtle Ambient Background Glow */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-60"
+        style={{
+          background:
+            "radial-gradient(ellipse 70% 45% at 50% 0%, rgba(227, 32, 43, 0.08), transparent 70%)",
+        }}
+      />
+
       {/* ============ TOP FLOATING NAVBAR ============ */}
-      <header className="sticky top-2 z-40 px-3 sm:px-6 pt-2 flex-shrink-0">
+      <header className="relative z-40 px-3 sm:px-6 pt-2 flex-shrink-0">
         <nav
           aria-label="Main"
           className="relative max-w-[1200px] mx-auto p-1.5 sm:p-2 pl-3.5 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
@@ -433,59 +444,60 @@ export default function LoginPage() {
         </nav>
       </header>
 
-      {/* ============ MAIN SPLIT CONTENT ============ */}
-      <main className="max-w-[1160px] w-full mx-auto px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex-1 min-h-0 flex items-center justify-center">
+      {/* ============ MAIN SPLIT CONTENT (FITS IN 100dvh WITHOUT SCROLL) ============ */}
+      <main className="relative z-10 max-w-[960px] w-full mx-auto px-4 sm:px-6 py-2 sm:py-3 flex-1 min-h-0 flex items-center justify-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
           {/* ============ LEFT COLUMN: SIGN IN FORM ============ */}
-          <div className="lg:col-span-6 bg-white/90 backdrop-blur-xl rounded-[24px] sm:rounded-[30px] p-5 sm:p-6 border border-white/90 shadow-[0_20px_50px_rgba(29,31,34,0.06)] flex flex-col justify-between">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+            className="lg:col-span-6 bg-white/95 backdrop-blur-xl rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 border border-slate-200/80 shadow-[0_20px_50px_rgba(29,31,34,0.06)] flex flex-col justify-center"
+          >
             <div>
-              {/* Badge */}
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-[#FFF1F2] border border-[#FFE4E6] text-[11px] font-medium text-[#E11D48]">
+              {/* Title & Badge Inline */}
+              <div className="flex items-center justify-between gap-2 mb-0.5">
+                <h1
+                  className="text-2xl font-bold tracking-tight text-[#1D1F22] leading-tight"
+                  style={{ fontFamily: "'Inter Tight', sans-serif" }}
+                >
+                  Welcome back.
+                </h1>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF1F2] border border-[#FFE4E6] text-[10.5px] font-semibold text-[#E11D48]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] ae-pulse" />
-                  <span>Secure sign-in</span>
+                  <span>Secure</span>
                 </div>
-                <span className="text-[11px] text-[#64748B]">Patient · Doctor · Admin</span>
               </div>
-
-              {/* Title & Subtitle */}
-              <h1
-                className="text-2xl sm:text-[28px] font-semibold tracking-tight text-[#1D1F22] leading-tight mb-0.5"
-                style={{ fontFamily: "'Inter Tight', sans-serif" }}
-              >
-                Welcome back.
-              </h1>
-              <p className="text-xs sm:text-[13px] text-[#64748B] mb-3">
-                Sign in with your registered email or mobile number.
+              <p className="text-xs text-[#64748B] mb-3.5">
+                Sign in with your email or mobile number.
               </p>
 
-              {/* Tabs: Email vs Mobile OTP */}
-              <div className="p-1 rounded-xl bg-[#F1F5F9] flex items-center mb-4">
-                <button
-                  type="button"
-                  onClick={() => setTab("email")}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${tab === "email"
-                    ? "bg-white text-[#1D1F22] shadow-xs"
-                    : "text-[#64748B] hover:text-[#1D1F22]"
+              {/* Animated Tabs: Email vs Mobile OTP */}
+              <div className="p-1 rounded-xl bg-[#F1F5F9] flex items-center mb-3.5 relative">
+                {(["email", "otp"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTab(t)}
+                    className={`relative z-10 flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                      tab === t ? "text-[#1D1F22]" : "text-[#64748B] hover:text-[#1D1F22]"
                     }`}
-                >
-                  Email
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("otp")}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${tab === "otp"
-                    ? "bg-white text-[#1D1F22] shadow-xs"
-                    : "text-[#64748B] hover:text-[#1D1F22]"
-                    }`}
-                >
-                  Mobile OTP
-                </button>
+                  >
+                    {tab === t && (
+                      <motion.span
+                        layoutId="login-tab-pill"
+                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                        className="absolute inset-0 bg-white rounded-lg shadow-xs -z-10"
+                      />
+                    )}
+                    {t === "email" ? "Email" : "Mobile OTP"}
+                  </button>
+                ))}
               </div>
 
               {/* Form Body */}
-              <form onSubmit={handleLogin} className="space-y-4">
+              <form onSubmit={handleLogin} className="space-y-2.5">
                 {tab === "email" ? (
                   <>
                     <div>
@@ -498,12 +510,12 @@ export default function LoginPage() {
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"
                         required
-                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                       />
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center justify-between mb-1">
                         <label className="block text-xs font-medium text-[#475569]">Password</label>
                         <Link
                           href="#forgot"
@@ -523,7 +535,7 @@ export default function LoginPage() {
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="••••••••"
                           required
-                          className="w-full px-4 py-3 pr-11 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                          className="w-full px-3.5 py-2.5 pr-11 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                         />
                         <button
                           type="button"
@@ -636,7 +648,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full mt-1.5 py-3 px-6 rounded-full text-sm font-semibold text-white shadow-[0_12px_24px_rgba(29,31,34,0.18)] hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="w-full py-2.5 px-6 rounded-full text-sm font-semibold text-white shadow-[0_12px_24px_rgba(29,31,34,0.18)] hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   style={{
                     background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
                   }}
@@ -655,21 +667,21 @@ export default function LoginPage() {
               </form>
 
               {/* Or continue with */}
-              <div className="relative my-3.5 text-center">
+              <div className="relative my-2.5 text-center">
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-slate-200" />
                 </div>
-                <span className="relative px-3 bg-white text-xs text-[#94A3B8]">
+                <span className="relative px-3 bg-white text-[11px] text-[#94A3B8]">
                   or continue with
                 </span>
               </div>
 
               {/* Social Login Button: Google */}
-              <div className="mb-3.5">
+              <div>
                 <button
                   type="button"
                   onClick={handleGoogleLogin}
-                  className="w-full py-2.5 px-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 hover:bg-slate-50 text-xs font-semibold text-[#1D1F22] flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#F8FAFC] border border-slate-200/90 hover:bg-slate-50 text-xs font-semibold text-[#1D1F22] flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.9c2.28-2.1 3.645-5.2 3.645-9.15z" />
@@ -680,138 +692,145 @@ export default function LoginPage() {
                   <span>Continue with Google</span>
                 </button>
               </div>
-
-              {/* Create account link */}
-              <p className="text-center text-xs text-[#64748B]">
-                New to AETHRIZ?{" "}
-                <Link href="/register" className="font-semibold text-[#E3202B] hover:underline">
-                  Create an account
-                </Link>
-              </p>
             </div>
-          </div>
+          </motion.div>
 
-          {/* ============ RIGHT COLUMN: VISUAL TELEMETRY CARD ============ */}
-          <div
-            className="hidden lg:flex lg:col-span-6 rounded-[30px] p-6 relative overflow-hidden flex-col justify-between shadow-[0_20px_50px_rgba(200,100,120,0.12)] border border-white/60"
+          {/* ============ RIGHT COLUMN: ANIMATED BIO-HEALTH GRAPHICS ============ */}
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.42, delay: 0.08, ease: "easeOut" }}
+            className="hidden lg:flex lg:col-span-6 rounded-[28px] p-5 relative overflow-hidden flex-col justify-between shadow-[0_20px_50px_rgba(200,100,120,0.12)] border border-white/70"
             style={{
               background:
-                "linear-gradient(145deg, #FFF5F5 0%, #F5F0FF 45%, #F0F7FF 100%)",
+                "linear-gradient(145deg, #FFF5F5 0%, #F5F0FF 48%, #F0F7FF 100%)",
             }}
           >
-            {/* Top Security Badge */}
-            <div className="relative z-10 flex items-start justify-between">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white/80 shadow-xs text-xs font-medium text-[#1D1F22]">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10B981" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  <path d="M9 12l2 2 4-4" />
-                </svg>
-                <span className="font-semibold">End-to-end encrypted</span>
-                <span className="text-[#94A3B8]">|</span>
-                <span className="text-[#64748B]">Your reports stay private</span>
+            {/* Top Security & Feature Pills */}
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white/80 shadow-xs text-[11px] font-semibold text-[#1D1F22]">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <span>End-to-end encrypted</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white/80 shadow-xs text-[11px] font-semibold text-[#E3202B]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>24+ Languages</span>
               </div>
             </div>
 
-            {/* Ambient 3D Red Floating Specular Orb */}
-            <div
-              className="ae-float-b absolute top-12 right-12 w-16 h-16 rounded-full pointer-events-none"
+            {/* Ambient 3D Floating Orbs */}
+            <motion.div
+              animate={{ y: [0, -10, 0], x: [0, 4, 0] }}
+              transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute top-16 right-10 w-14 h-14 rounded-full pointer-events-none"
               style={{
                 background:
                   "radial-gradient(circle at 35% 30%, #FF8A90 0%, #E3202B 55%, #7D0A11 100%)",
-                boxShadow: "0 18px 36px rgba(227,32,43,0.35), inset 0 2px 4px rgba(255,255,255,0.6)",
+                boxShadow: "0 16px 32px rgba(227,32,43,0.3), inset 0 2px 4px rgba(255,255,255,0.6)",
               }}
             />
-
-            {/* Ambient 3D Dark Metallic Floating Orb */}
-            <div
-              className="ae-float-c absolute bottom-36 left-8 w-10 h-10 rounded-full pointer-events-none"
+            <motion.div
+              animate={{ y: [0, 8, 0], x: [0, -5, 0] }}
+              transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute bottom-28 left-8 w-9 h-9 rounded-full pointer-events-none"
               style={{
                 background:
                   "radial-gradient(circle at 35% 30%, #5E646A 0%, #1D1F22 65%, #0B0C0E 100%)",
-                boxShadow: "0 14px 28px rgba(0,0,0,0.25), inset 0 1px 2px rgba(255,255,255,0.4)",
+                boxShadow: "0 12px 24px rgba(0,0,0,0.22), inset 0 1px 2px rgba(255,255,255,0.4)",
               }}
             />
 
-            {/* Central 3D Biometric Frosted Pearl Sphere & Telemetry Orbit */}
-            <div className="relative w-full py-4 flex items-center justify-center">
-              {/* Pearl Sphere */}
-              <div
-                className="relative w-44 h-44 rounded-full flex items-center justify-center shadow-[0_30px_70px_rgba(120,60,90,0.18)]"
-                style={{
-                  background:
-                    "radial-gradient(circle at 35% 30%, #FFFFFF 0%, #F5EFF8 50%, #E8DFEE 100%)",
-                }}
-              >
-                {/* Glowing Biometric Core Anomaly */}
+            {/* Central Animated Biometric Radar + Live ECG Card */}
+            <div className="relative z-10 w-full flex items-center justify-center gap-5 my-auto py-2">
+              {/* Animated Pearl Radar Sphere */}
+              <div className="relative w-40 h-40 flex items-center justify-center flex-shrink-0">
+                <motion.div
+                  animate={{ scale: [1, 1.18, 1], opacity: [0.45, 0.1, 0.45] }}
+                  transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
+                  className="absolute inset-0 rounded-full border border-rose-300/70"
+                />
                 <div
-                  className="w-24 h-24 rounded-full ae-pulse"
+                  className="relative w-32 h-32 rounded-full flex items-center justify-center shadow-[0_24px_60px_rgba(120,60,90,0.18)]"
                   style={{
                     background:
-                      "radial-gradient(circle, rgba(227,32,43,0.55) 0%, rgba(227,32,43,0.18) 55%, transparent 75%)",
+                      "radial-gradient(circle at 35% 30%, #FFFFFF 0%, #F5EFF8 50%, #E8DFEE 100%)",
                   }}
-                />
-
-                {/* Hotspot Target Node */}
-                <div className="absolute top-16 right-20 flex items-center justify-center">
-                  <div className="w-5 h-5 rounded-full bg-[#E3202B]/20 animate-ping absolute" />
-                  <div className="w-3 h-3 rounded-full bg-[#E3202B] border-2 border-white shadow-xs" />
+                >
+                  <motion.div
+                    animate={{ scale: [0.92, 1.08, 0.92] }}
+                    transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+                    className="w-16 h-16 rounded-full flex items-center justify-center"
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgba(227,32,43,0.48) 0%, rgba(227,32,43,0.14) 60%, transparent 80%)",
+                    }}
+                  >
+                    <HeartPulse className="w-6 h-6 text-[#E3202B]" />
+                  </motion.div>
                 </div>
-
-                {/* Wave Curves Overlay */}
-                <svg viewBox="0 0 200 200" className="absolute inset-0 w-full h-full pointer-events-none opacity-60">
-                  <path d="M 20 100 Q 60 70 100 100 T 180 100" fill="none" stroke="#94A3B8" strokeWidth="1" strokeDasharray="3 3" />
-                  <path d="M 20 120 Q 60 140 100 120 T 180 120" fill="none" stroke="#94A3B8" strokeWidth="1" strokeDasharray="3 3" />
-                  <circle cx="65" cy="88" r="2.5" fill="#64748B" />
-                  <circle cx="140" cy="115" r="2.5" fill="#64748B" />
-                </svg>
               </div>
 
-              {/* Floating Diagnostic Card on Sphere */}
-              <div className="ae-float absolute right-2 sm:right-6 top-16 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-[0_16px_36px_rgba(29,31,34,0.1)] border border-white/90 w-48 text-xs">
-                <div className="flex items-center justify-between text-[#64748B] text-[10.5px] font-medium mb-2.5">
-                  <span>Last report</span>
-                  <span className="font-mono text-[#1D1F22]">2 days ago</span>
+              {/* Animated Live ECG & Biometric Telemetry Card */}
+              <div className="bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-[0_16px_36px_rgba(29,31,34,0.08)] border border-white/90 w-52 text-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-semibold text-[#64748B] uppercase tracking-wider">
+                    Bio-Sync
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Active
+                  </span>
                 </div>
-                <div className="space-y-2">
-                  <div>
-                    <div className="flex items-center justify-between font-semibold mb-1">
-                      <span className="text-[#1D1F22]">HbA1c</span>
-                      <span className="text-[#E3202B] text-[11px]">Borderline</span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-[#E3202B] w-[72%]" />
-                    </div>
+
+                {/* Animated ECG SVG Path */}
+                <div className="h-10 w-full rounded-xl bg-rose-50/70 border border-rose-100 px-2 flex items-center overflow-hidden">
+                  <svg viewBox="0 0 180 40" className="w-full h-8">
+                    <motion.path
+                      d="M 0 20 L 32 20 L 42 12 L 50 28 L 58 6 L 68 34 L 76 20 L 110 20 L 120 14 L 128 26 L 136 8 L 144 32 L 152 20 L 180 20"
+                      fill="none"
+                      stroke="#E3202B"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      initial={{ pathLength: 0, opacity: 0.4 }}
+                      animate={{ pathLength: [0, 1, 1], opacity: [0.5, 1, 0.5] }}
+                      transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+                    />
+                  </svg>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between font-semibold">
+                    <span className="text-[#1D1F22]">Vitality Index</span>
+                    <span className="text-emerald-600">Optimal</span>
                   </div>
-                  <div>
-                    <div className="flex items-center justify-between font-semibold mb-1">
-                      <span className="text-[#1D1F22]">Vitamin D</span>
-                      <span className="text-amber-600 text-[11px]">Low</span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-amber-500 w-[38%]" />
-                    </div>
+                  <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <motion.div
+                      initial={{ width: "0%" }}
+                      animate={{ width: "86%" }}
+                      transition={{ duration: 1.1, ease: "easeOut" }}
+                      className="h-full rounded-full bg-emerald-500"
+                    />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Bottom Testimonial Card */}
-            <div className="relative z-10 bg-white/90 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/80 shadow-[0_10px_25px_rgba(0,0,0,0.04)]">
-              <p className="text-sm font-medium text-[#1D1F22] leading-snug mb-3">
-                “Finally, a report I can actually understand — in my own language.”
-              </p>
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-full bg-[#E2E8F0] text-[#475569] font-bold text-xs flex items-center justify-center">
-                  PM
-                </div>
-                <div className="text-xs">
-                  <span className="font-semibold text-[#1D1F22]">Priyadarshini Mishra</span>
-                  <span className="text-[#94A3B8]"> · </span>
-                  <span className="text-[#64748B]">Cuttack</span>
-                </div>
+            {/* Bottom Security & Quote Card */}
+            <div className="relative z-10 bg-white/90 backdrop-blur-md rounded-2xl p-3.5 border border-white/80 shadow-[0_10px_25px_rgba(0,0,0,0.04)] flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs sm:text-sm font-medium text-[#1D1F22] leading-snug">
+                  “Clear health insights in my own language.”
+                </p>
+                <p className="text-[11px] text-[#64748B] mt-1">
+                  Priyadarshini Mishra · Cuttack
+                </p>
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                <Lock className="w-4 h-4" />
               </div>
             </div>
-          </div>
+          </motion.div>
 
         </div>
       </main>

@@ -9,10 +9,7 @@ import {
   logoutSession,
   fetchCurrentSession,
   UserProfile,
-  ClientCreditStatus,
 } from "@/lib/auth";
-import { useLanguage, SUPPORTED_LANGUAGES } from "@/lib/language";
-import { getSupabaseClient } from "@/lib/supabase/client";
 
 export type PatientNavTab =
   | "dashboard"
@@ -31,8 +28,6 @@ interface Props {
 export default function PatientNavbar({ activeTab }: Props) {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [credits, setCredits] = useState<ClientCreditStatus | null>(null);
-  const [language, setLanguage] = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -51,26 +46,10 @@ export default function PatientNavbar({ activeTab }: Props) {
       });
     }
 
-    fetchCurrentSession().then(({ user: serverUser, credits: serverCredits }) => {
+    fetchCurrentSession().then(({ user: serverUser }) => {
       if (serverUser) setUser(serverUser);
-      if (serverCredits) setCredits(serverCredits);
     });
   }, []);
-
-  const handleLanguageChange = async (newLang: string) => {
-    setLanguage(newLang);
-    try {
-      const supabase = getSupabaseClient();
-      if (supabase && user?.id) {
-        await supabase
-          .from("user_profiles")
-          .update({ preferred_language: newLang })
-          .eq("id", user.id);
-      }
-    } catch {
-      // ignore if offline/unauthenticated
-    }
-  };
 
   const handleLogout = async () => {
     await logoutSession();
@@ -181,54 +160,19 @@ export default function PatientNavbar({ activeTab }: Props) {
             Body Explorer
           </Link>
           <Link
-            href="/subscription"
+            href="/stories"
             className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "subscription"
+              activeTab === "stories"
                 ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
                 : "hover:text-[#1D1F22] hover:bg-slate-50"
             }`}
           >
-            Plans
+            Stories
           </Link>
         </div>
 
-        {/* Right Action: Credits, 24+ Language Selector, Profile & Logout */}
+        {/* Right Action: Profile & Logout */}
         <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
-          {credits && (
-            <Link
-              href="/subscription"
-              title="AI Credits & Subscription"
-              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-all ${
-                credits.availableCredits <= 1
-                  ? "bg-red-50 border-red-200 text-[#C8161F]"
-                  : "bg-slate-50 border-slate-200 text-[#1D1F22]"
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  credits.availableCredits <= 1 ? "bg-[#DC2626]" : "bg-emerald-500"
-                }`}
-              />
-              <span>
-                {credits.availableCredits}/{credits.accountType === "paid" ? 100 : 5}
-              </span>
-            </Link>
-          )}
-
-          {/* 24+ Language Selector */}
-          <select
-            data-no-translate
-            aria-label="Preferred AI Language"
-            value={language}
-            onChange={(e) => handleLanguageChange(e.target.value)}
-            className="bg-white border border-slate-200/90 px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#1D1F22] shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-red-200 max-w-[84px] sm:max-w-[115px]"
-          >
-            {SUPPORTED_LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.nativeLabel}
-              </option>
-            ))}
-          </select>
 
           {/* User Profile Pill Capsule */}
           <Link
@@ -286,7 +230,7 @@ export default function PatientNavbar({ activeTab }: Props) {
             { href: "/booking", label: "Bookings", tab: "bookings" },
             { href: "/food-scanner", label: "Food Scanner", tab: "food-scanner" },
             { href: "/body-explorer", label: "Body Explorer", tab: "body-explorer" },
-            { href: "/subscription", label: "Plans", tab: "subscription" },
+            { href: "/stories", label: "Stories", tab: "stories" },
           ].map((item) => (
             <Link
               key={item.href}
@@ -302,19 +246,7 @@ export default function PatientNavbar({ activeTab }: Props) {
               {activeTab === item.tab && <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />}
             </Link>
           ))}
-          <div className="mt-1 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 px-1">
-            {credits ? (
-              <Link
-                href="/subscription"
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-xs font-semibold text-[#1D1F22]"
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${credits.availableCredits <= 1 ? "bg-[#DC2626]" : "bg-emerald-500"}`} />
-                <span>{credits.availableCredits}/{credits.accountType === "paid" ? 100 : 5} Credits</span>
-              </Link>
-            ) : (
-              <span />
-            )}
+          <div className="mt-1 pt-2 border-t border-slate-100 flex items-center justify-end gap-2 px-1">
             <button
               type="button"
               onClick={handleLogout}

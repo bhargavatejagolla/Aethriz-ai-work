@@ -928,7 +928,7 @@ export default function BodyExplorerPage() {
               }}
               className="bg-white border border-slate-200/90 px-3 py-1.5 rounded-full text-xs font-semibold text-[#1D1F22] shadow-2xs cursor-pointer focus:outline-none focus:border-[#E3202B]"
             >
-              <option value="child">Age 8–15 (Child)</option>
+              <option value="child">Age 2–15 (Toddler / Child)</option>
               <option value="young">Age 18–34 (Young Adult)</option>
               <option value="adult">Age 35–54 (Adult)</option>
               <option value="senior">Age 55+ (Senior)</option>
