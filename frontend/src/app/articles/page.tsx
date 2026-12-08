@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { fetchArticles } from "@backend/lib/data";
 import FloatingNavbar from "@/components/navigation/FloatingNavbar";
 import Footer from "@/components/navigation/Footer";
 import ColorBends from "@/components/ui/ColorBends";
@@ -131,11 +130,23 @@ export default function ArticlesPage() {
 
   useEffect(() => {
     let active = true;
-    fetchArticles({ status: "published" })
-      .then((rows) => {
-        if (!active) return;
+    fetch("/api/articles", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active || !json?.success || !Array.isArray(json.articles)) return;
+        const rows = json.articles as Array<{
+          id: string;
+          title: string;
+          content: string;
+          category: string;
+          coverImage?: string | null;
+          authorName: string;
+          authorSpecialization: string;
+          readTime: string;
+          createdAt: string;
+        }>;
         const mapped: Article[] = rows.map((art) => {
-          const catLower = art.category.toLowerCase();
+          const catLower = (art.category || "").toLowerCase();
           const mappedCat: Article["category"] = catLower.includes("icu")
             ? "icu"
             : catLower.includes("surg")
@@ -152,7 +163,7 @@ export default function ArticlesPage() {
             category: mappedCat,
             categoryLabel: art.category || "Clinical Article",
             author: art.authorName,
-            authorRole: `${art.authorRole} · Verified Clinician`,
+            authorRole: `${art.authorSpecialization || "Clinical Specialist"} · Verified Clinician`,
             date: new Date(art.createdAt).toLocaleDateString("en-IN", {
               month: "long",
               day: "numeric",

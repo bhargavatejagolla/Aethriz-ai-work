@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { fetchDoctors, DoctorRecord } from "@backend/lib/data";
+import { getSession } from "@/lib/auth";
 
 export interface Doctor {
   id: string;
@@ -199,6 +200,7 @@ export default function FindDoctorsPage() {
   const [sortBy, setSortBy] = useState<"soonest" | "rating" | "fee">("soonest");
   const [doctorsList, setDoctorsList] = useState<Doctor[]>([]);
   const [isLoadingDoctors, setIsLoadingDoctors] = useState(true);
+  const [bookedDoctorIds, setBookedDoctorIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     fetchDoctors({ verifiedOnly: true })
@@ -243,6 +245,24 @@ export default function FindDoctorsPage() {
       })
       .catch(() => setDoctorsList([]))
       .finally(() => setIsLoadingDoctors(false));
+
+    const uid = getSession()?.id;
+    if (uid) {
+      fetch(`/api/appointments?patientId=${encodeURIComponent(uid)}`, { cache: "no-store" })
+        .then((r) => r.json())
+        .then((json) => {
+          if (json?.success && Array.isArray(json.appointments)) {
+            const ids = new Set<string>(
+              json.appointments
+                .filter((a: { status?: string }) => a.status !== "cancelled")
+                .map((a: { doctorId?: string }) => a.doctorId)
+                .filter(Boolean)
+            );
+            setBookedDoctorIds(ids);
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
   // Filtering doctors based on search, specialty, and consultation mode
@@ -579,11 +599,18 @@ export default function FindDoctorsPage() {
                         <h4 className="font-semibold text-base text-[#1D1F22] truncate group-hover:text-[#E3202B] transition-colors">
                           {doc.name}
                         </h4>
-                        {doc.isAiMatch && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold text-[#E3202B] border border-red-200/80 bg-red-50/50 flex-shrink-0">
-                            AI match
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {bookedDoctorIds.has(doc.id) && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold text-emerald-700 border border-emerald-200 bg-emerald-50">
+                              Booked
+                            </span>
+                          )}
+                          {doc.isAiMatch && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold text-[#E3202B] border border-red-200/80 bg-red-50/50">
+                              AI match
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <p className="text-xs text-[#64748B] mt-0.5">

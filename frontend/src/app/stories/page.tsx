@@ -25,6 +25,7 @@ interface Article {
   accentBg: string;
   symbol: string;
   body: string[];
+  coverImage?: string | null;
 }
 
 interface MemberStory {
@@ -210,7 +211,8 @@ export default function HealthStoriesPage() {
   const [publishedLocalArticles, setPublishedLocalArticles] = useState<Article[]>([]);
 
   useEffect(() => {
-    const approved = getArticleSubmissions()
+    let active = true;
+    const localApproved = getArticleSubmissions()
       .filter((s) => s.status === "published")
       .map((s) => ({
         id: s.id,
@@ -227,7 +229,73 @@ export default function HealthStoriesPage() {
         symbol: "✦",
         body: [s.content],
       }));
-    setPublishedLocalArticles(approved);
+
+    setPublishedLocalArticles(localApproved);
+
+    fetch("/api/articles", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active || !json?.success || !Array.isArray(json.articles)) return;
+        const dbApproved: Article[] = (
+          json.articles as Array<{
+            id: string;
+            title: string;
+            content: string;
+            category: string;
+            coverImage?: string | null;
+            authorName: string;
+            authorSpecialization: string;
+            readTime: string;
+            createdAt: string;
+          }>
+        ).map((art) => {
+          const catLower = (art.category || "").toLowerCase();
+          const mappedCategory: Article["category"] = catLower.includes("nutri")
+            ? "Nutrition"
+            : catLower.includes("fit")
+              ? "Fitness"
+              : catLower.includes("mental")
+                ? "Mental wellbeing"
+                : "General health";
+          return {
+            id: art.id,
+            category: mappedCategory,
+            subCategory: `${art.category || "Clinical"} · Admin Approved`,
+            readTime: art.readTime || "4 min",
+            date: new Date(art.createdAt).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            }),
+            title: art.title,
+            excerpt: art.content.slice(0, 160) + (art.content.length > 160 ? "..." : ""),
+            author: art.authorName,
+            authorRole: art.authorSpecialization || "Verified Clinician",
+            authorAvatar: art.authorName
+              .replace(/^Dr\.?\s*/i, "")
+              .split(/\s+/)
+              .filter(Boolean)
+              .map((w) => w[0])
+              .join("")
+              .toUpperCase()
+              .slice(0, 2) || "DR",
+            accentBg: "from-rose-100 to-red-100 text-red-900",
+            symbol: "✦",
+            body: art.content.split(/\n{2,}/).filter(Boolean),
+            coverImage: art.coverImage || null,
+          };
+        });
+        const merged = [
+          ...dbApproved,
+          ...localApproved.filter((l) => !dbApproved.some((d) => d.id === l.id)),
+        ];
+        setPublishedLocalArticles(merged);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const triggerToast = (msg: string) => {
@@ -630,18 +698,28 @@ export default function HealthStoriesPage() {
                   onClick={() => setActiveArticle(article)}
                 >
                   <div className="space-y-3.5">
-                    {/* Top Abstract Visual Banner */}
-                    <div className={`w-full h-28 rounded-2xl bg-gradient-to-br ${article.accentBg} p-3 flex items-start justify-between relative overflow-hidden shadow-2xs`}>
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80 backdrop-blur-xs text-[#1D1F22]">
+                    {/* Top Cover Image or Abstract Visual Banner */}
+                    <div className={`w-full h-32 rounded-2xl bg-gradient-to-br ${article.accentBg} p-3 flex items-start justify-between relative overflow-hidden shadow-2xs`}>
+                      {article.coverImage ? (
+                        <>
+                          <img
+                            src={article.coverImage}
+                            alt={article.title}
+                            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/25 pointer-events-none" />
+                        </>
+                      ) : (
+                        <div className="w-12 h-12 rounded-2xl bg-white shadow-xs flex items-center justify-center font-bold text-xl my-auto mx-auto absolute inset-0">
+                          {article.symbol}
+                        </div>
+                      )}
+
+                      <span className="relative z-10 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/90 backdrop-blur-xs text-[#1D1F22]">
                         {article.category}
                       </span>
 
-                      {/* White Center Squircle with Symbol */}
-                      <div className="w-12 h-12 rounded-2xl bg-white shadow-xs flex items-center justify-center font-bold text-xl my-auto mx-auto absolute inset-0">
-                        {article.symbol}
-                      </div>
-
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-black/60 text-white ml-auto">
+                      <span className="relative z-10 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-black/65 text-white ml-auto">
                         ⏱ {article.readTime}
                       </span>
                     </div>
@@ -830,6 +908,16 @@ export default function HealthStoriesPage() {
                 </span>
               </div>
             </div>
+
+            {activeArticle.coverImage && (
+              <div className="w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                <img
+                  src={activeArticle.coverImage}
+                  alt={activeArticle.title}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
 
             <div className="space-y-3.5 text-xs sm:text-sm text-[#475569] leading-relaxed pt-2 border-t border-slate-100">
               {activeArticle.body.map((para, i) => (

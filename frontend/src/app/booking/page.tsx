@@ -302,6 +302,43 @@ function BookingPageContent() {
 
   const [bookedSlotKeys, setBookedSlotKeys] = useState<Set<string>>(new Set());
   const [bookingError, setBookingError] = useState<string>("");
+  const [myBookings, setMyBookings] = useState<
+    Array<{
+      id: string;
+      doctorId: string;
+      doctorName: string;
+      doctorSpecialty: string;
+      scheduledAt: string;
+      type: string;
+      status: string;
+      notes: string;
+    }>
+  >([]);
+  const [loadingMyBookings, setLoadingMyBookings] = useState(false);
+
+  const loadMyBookings = async (explicitUid?: string) => {
+    setLoadingMyBookings(true);
+    try {
+      const { data: authData } = await supabase.auth.getSession();
+      const uid = explicitUid || authData?.session?.user?.id || getSession()?.id || "";
+      if (!uid) return;
+      const res = await fetch(`/api/appointments?patientId=${encodeURIComponent(uid)}`, {
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success && Array.isArray(json.appointments)) {
+        setMyBookings(json.appointments);
+      }
+    } catch {
+      // ignore network error
+    } finally {
+      setLoadingMyBookings(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadMyBookings();
+  }, []);
 
   // Animated Booking Confirmation State
   const [isProcessing, setIsProcessing] = useState(false);
@@ -446,6 +483,7 @@ function BookingPageContent() {
             if (k) next.add(k);
             return next;
           });
+          void loadMyBookings(activeUserId);
         }
       } catch {
         // Safe fallback if network offline
@@ -500,6 +538,76 @@ function BookingPageContent() {
           >
             Book your consultation.
           </h1>
+        </div>
+
+        {/* ============ MY BOOKED CONSULTATIONS (LIVE FROM SUPABASE) ============ */}
+        <div className="bg-white rounded-[26px] p-5 sm:p-6 border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#1D1F22]">
+                My booked consultations ({myBookings.length})
+              </h2>
+              <p className="text-[11.5px] text-[#64748B]">
+                Live appointments scheduled with AETHRIZ clinicians
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadMyBookings()}
+              className="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 text-xs font-semibold text-[#1D1F22] transition-colors cursor-pointer"
+            >
+              {loadingMyBookings ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+
+          {myBookings.length === 0 ? (
+            <p className="text-xs text-[#64748B] bg-[#F8FAFC] border border-dashed border-slate-200 rounded-2xl p-4">
+              You have no booked consultations yet (0). Pick a doctor, date, and time below to book your first visit.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {myBookings.map((b) => {
+                const dt = new Date(b.scheduledAt);
+                const when = Number.isNaN(dt.getTime())
+                  ? "Scheduled"
+                  : dt.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+                return (
+                  <div
+                    key={b.id}
+                    className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex flex-col justify-between gap-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-[#1D1F22] truncate">
+                          {b.doctorName}
+                        </h3>
+                        <p className="text-[11px] text-[#64748B] truncate">
+                          {b.doctorSpecialty} · {b.type === "offline" ? "In-clinic visit" : "Video consult"}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase flex-shrink-0 ${
+                          b.status === "completed"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : b.status === "cancelled"
+                              ? "bg-slate-200 text-slate-600"
+                              : b.status === "confirmed"
+                                ? "bg-rose-100 text-[#E3202B]"
+                                : "bg-amber-100 text-amber-700"
+                        }`}
+                      >
+                        {b.status}
+                      </span>
+                    </div>
+                    <p className="text-xs font-semibold text-[#1D1F22]">{when}</p>
+                    {b.notes && (
+                      <p className="text-[11px] text-[#475569] line-clamp-2">{b.notes}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* ============ 2-COLUMN MAIN LAYOUT ============ */}
