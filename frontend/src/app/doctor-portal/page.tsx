@@ -199,6 +199,36 @@ export default function DoctorPortalPage() {
           </div>
         </div>
 
+        {/* ============ VERIFICATION WORKFLOW BANNER ============ */}
+        {workspace.doctor && workspace.doctor.verificationStatus !== "verified" && (
+          <div
+            className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              workspace.doctor.verificationStatus === "rejected"
+                ? "bg-red-50 border-red-200 text-red-900"
+                : "bg-amber-50 border-amber-200 text-amber-900"
+            }`}
+          >
+            <div className="text-xs sm:text-sm">
+              <strong className="font-bold block">
+                {workspace.doctor.verificationStatus === "rejected"
+                  ? "Clinician Verification Declined"
+                  : "Clinician Verification Pending Admin Approval"}
+              </strong>
+              <span className="text-xs opacity-90">
+                {workspace.doctor.verificationStatus === "rejected"
+                  ? "Your medical registration was not approved. Please update your credentials in Profile or contact AETHRIZ Admin."
+                  : "Once an Admin approves your uploaded medical credentials in /admin, your profile will appear in the live patient directory and article publishing will unlock."}
+              </span>
+            </div>
+            <Link
+              href="/doctor/profile"
+              className="px-4 py-2 rounded-full bg-white border border-black/10 text-xs font-semibold text-[#1D1F22] hover:bg-slate-50 transition-colors flex-shrink-0 w-fit"
+            >
+              Review Credentials →
+            </Link>
+          </div>
+        )}
+
         {/* ============ 4 TOP METRIC CARDS (ALL START AT 0) ============ */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-[24px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] flex flex-col justify-between">

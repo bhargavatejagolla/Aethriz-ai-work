@@ -315,6 +315,14 @@ function BookingPageContent() {
     }>
   >([]);
   const [loadingMyBookings, setLoadingMyBookings] = useState(false);
+  const [activeVideoBooking, setActiveVideoBooking] = useState<{
+    id: string;
+    doctorName: string;
+    doctorSpecialty: string;
+    scheduledAt: string;
+  } | null>(null);
+  const [patientMicMuted, setPatientMicMuted] = useState(false);
+  const [patientVideoOff, setPatientVideoOff] = useState(false);
 
   const loadMyBookings = async (explicitUid?: string) => {
     setLoadingMyBookings(true);
@@ -602,6 +610,27 @@ function BookingPageContent() {
                     <p className="text-xs font-semibold text-[#1D1F22]">{when}</p>
                     {b.notes && (
                       <p className="text-[11px] text-[#475569] line-clamp-2">{b.notes}</p>
+                    )}
+                    {b.type !== "offline" && b.status !== "cancelled" && b.status !== "completed" && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveVideoBooking({
+                              id: b.id,
+                              doctorName: b.doctorName,
+                              doctorSpecialty: b.doctorSpecialty,
+                              scheduledAt: when,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#c81922] text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                          </svg>
+                          Join Video Room
+                        </button>
+                      </div>
                     )}
                   </div>
                 );
@@ -1198,6 +1227,92 @@ function BookingPageContent() {
                 className="w-full py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1D1F22] text-xs font-semibold transition-all cursor-pointer"
               >
                 Close & Review
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ============ PATIENT VIDEO TELECONSULT MODAL ============ */}
+      {activeVideoBooking && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4">
+          <div className="bg-[#12161E] text-white rounded-3xl border border-white/10 w-full max-w-3xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl relative">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
+              <div className="flex items-center gap-3">
+                <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
+                <div>
+                  <h3 className="text-lg font-bold">
+                    Video Teleconsult with {activeVideoBooking.doctorName}
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    {activeVideoBooking.doctorSpecialty} · {activeVideoBooking.scheduledAt} · Room #{activeVideoBooking.id.slice(0, 8)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveVideoBooking(null)}
+                className="text-white/60 hover:text-white text-sm font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-[280px] mb-6">
+              <div className="bg-black/60 rounded-2xl border border-white/10 relative overflow-hidden flex items-center justify-center">
+                <div className="text-center">
+                  <div className="w-20 h-20 rounded-full bg-rose-200 text-[#E3202B] text-2xl font-bold flex items-center justify-center mx-auto mb-2">
+                    DR
+                  </div>
+                  <span className="text-sm font-semibold">{activeVideoBooking.doctorName}</span>
+                  <span className="block text-[11px] text-gray-400 mt-0.5">Clinician stream</span>
+                </div>
+              </div>
+              <div className="bg-black/60 rounded-2xl border border-white/10 relative overflow-hidden flex items-center justify-center">
+                <div className="text-center">
+                  <div className="w-20 h-20 rounded-full bg-amber-100 text-[#1D1F22] text-2xl font-bold flex items-center justify-center mx-auto mb-2">
+                    {(patientUser?.name || "Patient")
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .map((w) => w[0])
+                      .join("")
+                      .toUpperCase()
+                      .slice(0, 2) || "PT"}
+                  </div>
+                  <span className="text-sm font-semibold">{patientUser?.name || "Patient"} (You)</span>
+                  <span className="block text-[11px] text-gray-400 mt-0.5">
+                    {patientMicMuted ? "Mic Muted" : "Mic Active"} · {patientVideoOff ? "Camera Off" : "Camera On"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/10">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPatientMicMuted(!patientMicMuted)}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                    patientMicMuted ? "bg-red-600 text-white" : "bg-white/15 text-white hover:bg-white/25"
+                  }`}
+                >
+                  {patientMicMuted ? "Unmute" : "Mute"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPatientVideoOff(!patientVideoOff)}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                    patientVideoOff ? "bg-red-600 text-white" : "bg-white/15 text-white hover:bg-white/25"
+                  }`}
+                >
+                  {patientVideoOff ? "Start Video" : "Stop Video"}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveVideoBooking(null)}
+                className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-lg cursor-pointer"
+              >
+                Leave Video Room
               </button>
             </div>
           </div>
