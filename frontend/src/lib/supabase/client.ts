@@ -30,6 +30,14 @@ export function getSupabaseClient(): WebsiteBrowserClient | null {
   )?.trim();
   if (!url || !key) return null;
 
+  const globalForSupabase = globalThis as unknown as {
+    __aethrizSupabaseClient?: WebsiteBrowserClient;
+  };
+  if (typeof window !== "undefined" && globalForSupabase.__aethrizSupabaseClient) {
+    browserClient = globalForSupabase.__aethrizSupabaseClient;
+    return browserClient;
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   browserClient = createSupabaseClient<any, typeof WEBSITE_DB_SCHEMA>(url, key, {
     db: { schema: WEBSITE_DB_SCHEMA },
@@ -39,6 +47,9 @@ export function getSupabaseClient(): WebsiteBrowserClient | null {
       detectSessionInUrl: true,
     },
   });
+  if (typeof window !== "undefined") {
+    globalForSupabase.__aethrizSupabaseClient = browserClient;
+  }
   return browserClient;
 }
 

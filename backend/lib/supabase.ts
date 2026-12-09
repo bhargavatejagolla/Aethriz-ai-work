@@ -8,19 +8,30 @@ import {
 const supabaseUrl = getSupabaseUrl();
 const supabasePublishableKey = getSupabasePublishableKey();
 
+const globalForSupabase = globalThis as unknown as {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  __aethrizSupabaseClient?: ReturnType<typeof createClient<any, typeof WEBSITE_DB_SCHEMA>>;
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const supabase = createClient<any, typeof WEBSITE_DB_SCHEMA>(
-  supabaseUrl,
-  supabasePublishableKey,
-  {
-    db: { schema: WEBSITE_DB_SCHEMA },
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-    },
-  }
-);
+export const supabase =
+  globalForSupabase.__aethrizSupabaseClient ??
+  createClient<any, typeof WEBSITE_DB_SCHEMA>(
+    supabaseUrl,
+    supabasePublishableKey,
+    {
+      db: { schema: WEBSITE_DB_SCHEMA },
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    }
+  );
+
+if (typeof window !== "undefined") {
+  globalForSupabase.__aethrizSupabaseClient = supabase;
+}
 
 /**
  * Standard E.164 phone number formatting

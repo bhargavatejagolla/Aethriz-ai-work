@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   experimental: {
     cpus: 1,
     externalDir: true,
+    turbopackFileSystemCacheForDev: false,
   },
 };
 

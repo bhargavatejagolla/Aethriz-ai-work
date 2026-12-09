@@ -221,12 +221,12 @@ export default function Hero3DAtlas() {
     resizeObs.observe(el);
 
     // Animation Loop
-    const clock = new T.Clock();
+    const startTime = performance.now();
     const animate = () => {
       if (disposed) return;
       animFrame = requestAnimationFrame(animate);
 
-      const elapsedTime = clock.getElapsedTime();
+      const elapsedTime = (performance.now() - startTime) * 0.001;
 
       // Smooth vertical travel of scanner ring from ankles (0.04) up to head (1.68)
       const scanCycle = (Math.sin(elapsedTime * 0.95) + 1) * 0.5; // 0 to 1
