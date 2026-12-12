@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSession, saveSession } from "@/lib/auth";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
+import DoctorMissedConsultPanel from "@/components/appointments/DoctorMissedConsultPanel";
+import { parseAppointmentNotes } from "@/lib/appointmentAttendance";
 import {
   EMPTY_WORKSPACE,
   fetchDoctorWorkspace,
@@ -228,6 +230,14 @@ export default function DoctorPortalPage() {
             </Link>
           </div>
         )}
+
+        {/* Missed Consultation Alert & Doctor Reason Sender */}
+        <DoctorMissedConsultPanel
+          appointments={workspace.appointments}
+          onUpdated={() => {
+            void fetchDoctorWorkspace().then(setWorkspace);
+          }}
+        />
 
         {/* ============ 4 TOP METRIC CARDS (ALL START AT 0) ============ */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -456,7 +466,7 @@ export default function DoctorPortalPage() {
                           <p className="text-[11px] text-[#E3202B] font-semibold mt-0.5 truncate">
                             {formatApptDate(apt.appointmentDate)} · {formatApptTime(apt.appointmentDate)} ·{" "}
                             {apt.type === "online" ? "Video" : "In-clinic"}
-                            {apt.notes ? ` · ${apt.notes}` : ""}
+                            {parseAppointmentNotes(apt.notes).cleanNotes ? ` · ${parseAppointmentNotes(apt.notes).cleanNotes}` : ""}
                           </p>
                         </div>
                       </div>

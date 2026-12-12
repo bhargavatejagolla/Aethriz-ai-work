@@ -113,15 +113,19 @@ export default function FoodScannerPage() {
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [scanError, setScanError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const runAnalysis = async (label: string, presetFallback?: ScanResult) => {
+  const runAnalysis = async (label: string, imageDataUrl?: string | null) => {
     setScanning(true);
+    setScanError("");
     try {
+      const fnName = scanType === "packaged" ? "product-scan" : "food-scan";
       const res = await invokeEdgeFunction<{
         code?: string;
         data?: {
           foodName?: string;
+          productName?: string;
           healthScore?: number;
           calories?: number;
           protein?: number;
@@ -132,12 +136,13 @@ export default function FoodScannerPage() {
           summary?: string;
           recommendations?: string[];
         };
-      }>("food-scan", {
+      }>(fnName, {
         method: "POST",
         body: {
           query: label || "Food image scan",
           scanType,
           language,
+          ...(imageDataUrl ? { imageBase64: imageDataUrl } : {}),
         },
       });
 
@@ -150,52 +155,33 @@ export default function FoodScannerPage() {
       if (res.ok && res.data?.data) {
         const d = res.data.data;
         setResult({
-          name: d.foodName || label || "Scanned Food",
+          name: d.foodName || d.productName || label || "Scanned Food",
           category:
             scanType === "plate"
               ? "Food Plate"
               : scanType === "packaged"
               ? "Packaged Food"
               : "Beverage",
-          healthScore: d.healthScore ?? 80,
-          calories: d.calories ?? 260,
-          protein: d.protein ?? 9,
-          fiber: d.fiber ?? 5,
-          carbs: d.carbs ?? 32,
-          sugar: d.sugar ?? 6,
-          fats: d.fats ?? 8,
-          verdict: d.summary || "Balanced nutritional profile.",
-          recommendations: d.recommendations || [
-            "Pair with water and fibre-rich vegetables.",
-          ],
+          healthScore: d.healthScore ?? 0,
+          calories: d.calories ?? 0,
+          protein: d.protein ?? 0,
+          fiber: d.fiber ?? 0,
+          carbs: d.carbs ?? 0,
+          sugar: d.sugar ?? 0,
+          fats: d.fats ?? 0,
+          verdict: d.summary || "Analysis completed.",
+          recommendations: d.recommendations || [],
         });
       } else {
-        setResult(
-          presetFallback || {
-            name: label || "Scanned Meal",
-            category:
-              scanType === "plate"
-                ? "Food Plate"
-                : scanType === "packaged"
-                ? "Packaged Food"
-                : "Beverage",
-            healthScore: 82,
-            calories: 310,
-            protein: 11,
-            fiber: 6.4,
-            carbs: 42,
-            sugar: 5.5,
-            fats: 9,
-            verdict: "Moderate calories with helpful dietary fibre.",
-            recommendations: [
-              "Include a side of fresh salad or protein to slow sugar absorption.",
-              "Drink a glass of water 15 minutes before your meal.",
-            ],
-          }
+        setResult(null);
+        setScanError(
+          res.error ||
+            "Unable to complete food scan. Please sign in and try again."
         );
       }
     } catch {
-      setResult(presetFallback || SAMPLE_PRESETS[0].data);
+      setResult(null);
+      setScanError("AI Food Scanner service is currently unavailable. Please try again.");
     } finally {
       setScanning(false);
     }
@@ -207,8 +193,9 @@ export default function FoodScannerPage() {
     setFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
-      setPreviewUrl(typeof reader.result === "string" ? reader.result : null);
-      void runAnalysis(file.name.replace(/\.[^.]+$/, ""));
+      const dataUrl = typeof reader.result === "string" ? reader.result : null;
+      setPreviewUrl(dataUrl);
+      void runAnalysis(file.name.replace(/\.[^.]+$/, ""), dataUrl);
     };
     reader.readAsDataURL(file);
   };
@@ -248,7 +235,7 @@ export default function FoodScannerPage() {
               className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Scan Your Food.
+              Scan Your Food
             </h1>
             <p className="text-sm text-[#545B61] mt-1">
               Upload a photo of your plate, packaged snack, or drink for instant nutrition & dietary advice.
@@ -363,6 +350,12 @@ export default function FoodScannerPage() {
                 {scanning ? "Scanning..." : "Analyse"}
               </button>
             </form>
+
+            {scanError && (
+              <div className="mt-3 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-medium text-[#C8161F]">
+                {scanError}
+              </div>
+            )}
           </motion.section>
 
           {/* 1-Tap Visual Samples */}
@@ -386,7 +379,7 @@ export default function FoodScannerPage() {
                     onClick={() => {
                       setScanType(sample.type);
                       setPreviewUrl(null);
-                      void runAnalysis(sample.data.name, sample.data);
+                      void runAnalysis(sample.data.name);
                     }}
                     className="w-full text-left p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 hover:bg-white hover:border-rose-200 hover:shadow-xs transition-all flex items-center justify-between gap-3 cursor-pointer"
                   >

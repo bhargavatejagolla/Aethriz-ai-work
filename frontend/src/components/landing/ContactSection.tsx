@@ -7,6 +7,8 @@ import ScrollReveal from "@/components/ui/ScrollReveal";
 
 export default function ContactSection() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -17,26 +19,36 @@ export default function ContactSection() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg("");
+    setSubmitting(true);
     try {
-      await fetch("/api/contact", {
+      const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-    } catch {
-      // Keep UI responsive
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Unable to send your message. Please try again.");
+      }
+      setSubmitted(true);
+      setTimeout(() => {
+        setSubmitted(false);
+        setFormData({
+          name: "",
+          email: "",
+          phone: "",
+          subject: "Patient Consultation Inquiry",
+          message: "",
+        });
+      }, 5000);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Network error while sending inquiry."
+      );
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
-      setFormData({
-        name: "",
-        email: "",
-        phone: "",
-        subject: "Patient Consultation Inquiry",
-        message: "",
-      });
-    }, 5000);
   };
 
   return (
@@ -202,12 +214,19 @@ export default function ContactSection() {
                   />
                 </div>
 
+                {errorMsg && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+                    {errorMsg}
+                  </div>
+                )}
+
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-[#FF243F] text-white font-bold text-xs shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group"
+                  disabled={submitting}
+                  className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-[#FF243F] text-white font-bold text-xs shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group disabled:opacity-60"
                 >
                   <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-0.5 transition-transform" />
-                  <span>Send Message</span>
+                  <span>{submitting ? "Sending..." : "Send Message"}</span>
                 </button>
               </form>
             )}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import LanguageTranslator from "@/components/common/LanguageTranslator";
 import { AuthProvider } from "@/context/AuthContext";
+import AuthRouteGuard from "@/components/auth/AuthRouteGuard";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -47,7 +48,9 @@ export default function RootLayout({
         {/* Signature Ethereal Ambient Red Navbar Glow Aura across ALL pages */}
         <div className="ae-top-nav-glow" aria-hidden="true" />
         <LanguageTranslator />
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <AuthRouteGuard>{children}</AuthRouteGuard>
+        </AuthProvider>
       </body>
     </html>
   );

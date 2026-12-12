@@ -13,7 +13,15 @@ import { supabase } from "@backend/lib/supabase";
 
 interface Article {
   id: string;
-  category: "General health" | "Nutrition" | "Fitness" | "Mental wellbeing";
+  category:
+    | "General health"
+    | "Nutrition"
+    | "Fitness"
+    | "Mental wellbeing"
+    | "ICU Experience"
+    | "Surgery Experience"
+    | "Illness Recovery"
+    | "Near-Death Experience";
   subCategory: string;
   readTime: string;
   date: string;
@@ -350,38 +358,33 @@ export default function HealthStoriesPage() {
 
   const handleShareStorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStoryTitle || !newStoryQuote) return;
-
-    saveArticleSubmission({
-      id: `art-sub-${Date.now()}`,
-      title: newStoryTitle.trim(),
-      category: newStoryCategory,
-      excerpt: newStoryQuote.trim().slice(0, 120),
-      content: newStoryQuote.trim(),
-      author: "AETHRIZ Contributor",
-      authorRole: "Verified Member",
-      photoUrl: newStoryPhoto,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-    });
+    if (!newStoryTitle.trim() || !newStoryQuote.trim()) return;
 
     try {
-      await supabase.from("articles").insert({
-        title: newStoryTitle.trim(),
-        category: newStoryCategory,
-        content: newStoryQuote.trim(),
-        cover_image: newStoryPhoto || null,
-        status: "pending",
+      const res = await fetch("/api/articles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newStoryTitle.trim(),
+          category: newStoryCategory,
+          content: newStoryQuote.trim(),
+          coverImage: newStoryPhoto || null,
+        }),
       });
-    } catch {
-      // Safe fallback when articles table is not yet created
-    }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        triggerToast(json?.error || "Unable to submit your story for moderation. Please try again.");
+        return;
+      }
 
-    setIsShareModalOpen(false);
-    setNewStoryTitle("");
-    setNewStoryQuote("");
-    setNewStoryPhoto("");
-    triggerToast("Submitted with photo for admin moderation! It will appear once approved.");
+      setIsShareModalOpen(false);
+      setNewStoryTitle("");
+      setNewStoryQuote("");
+      setNewStoryPhoto("");
+      triggerToast("Submitted for admin moderation! It will appear once approved.");
+    } catch {
+      triggerToast("Network error while submitting story. Please try again.");
+    }
   };
 
   return (
@@ -418,9 +421,9 @@ export default function HealthStoriesPage() {
                 </>
               ) : (
                 <>
-                  Health stories &{" "}
+                  Health Stories &{" "}
                   <span className="italic text-[#E3202B] font-serif font-normal">
-                    insights.
+                    Insights
                   </span>
                 </>
               )}
@@ -475,7 +478,18 @@ export default function HealthStoriesPage() {
           {/* Category Tabs & Counter */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center flex-wrap gap-2 text-xs font-semibold">
-              {["All", "General health", "Nutrition", "Fitness", "Mental wellbeing", "Member stories"].map((cat) => (
+              {[
+                "All",
+                "ICU Experience",
+                "Surgery Experience",
+                "Illness Recovery",
+                "Near-Death Experience",
+                "General health",
+                "Nutrition",
+                "Fitness",
+                "Mental wellbeing",
+                "Member stories",
+              ].map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -988,6 +1002,10 @@ export default function HealthStoriesPage() {
                   onChange={(e) => setNewStoryCategory(e.target.value as Article["category"])}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#1D1F22] focus:bg-white focus:outline-hidden focus:border-[#E3202B]"
                 >
+                  <option value="ICU Experience">ICU Experience</option>
+                  <option value="Surgery Experience">Surgery Experience</option>
+                  <option value="Illness Recovery">Illness Recovery</option>
+                  <option value="Near-Death Experience">Near-Death Experience</option>
                   <option value="General health">General health</option>
                   <option value="Nutrition">Nutrition</option>
                   <option value="Fitness">Fitness</option>

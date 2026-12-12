@@ -391,8 +391,14 @@ export default function BodyExplorerPage() {
   const [pregnancyPreset, setPregnancyPreset] = useState(false);
   const [query, setQuery] = useState("");
   const [activeOrganKey, setActiveOrganKey] = useState<string>("shoulder");
-  const [rightPanelTab, setRightPanelTab] = useState<"guidance" | "telemetry">("guidance");
   const [healthReport, setHealthReport] = useState<PatientHealthReport | null>(null);
+  const [livePatientRecord, setLivePatientRecord] = useState<{
+    bp?: string;
+    bmi?: number | null;
+    medicalHistory?: string;
+    goals?: string[];
+    sleepHours?: number | null;
+  } | null>(null);
   const [sessionUser, setSessionUser] = useState<UserProfile | null>(null);
 
   const selectedSex: BodySex = state.sex || "male";
@@ -482,6 +488,26 @@ export default function BodyExplorerPage() {
                   ? Array.from(new Set([...prev.visible, "reproductive" as SystemId]))
                   : prev.visible.filter((v) => v !== "reproductive" && v !== "pregnancy"),
             }));
+          }
+        }
+
+        const uid = getSession()?.id;
+        if (uid) {
+          const pRes = await fetch(`/api/patient/data?userId=${encodeURIComponent(uid)}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            cache: "no-store",
+          });
+          const pJson = await pRes.json().catch(() => ({}));
+          if (pRes.ok && pJson?.success && pJson?.patient) {
+            const pd = pJson.patient;
+            const other = (pd.other_details || {}) as Record<string, unknown>;
+            setLivePatientRecord({
+              bp: pd.bp || undefined,
+              bmi: pd.bmi ?? null,
+              medicalHistory: pd.medical_history || undefined,
+              goals: Array.isArray(other.goals) ? (other.goals as string[]) : [],
+              sleepHours: other.sleep_hours ? Number(other.sleep_hours) : null,
+            });
           }
         }
       } catch {
@@ -700,9 +726,6 @@ export default function BodyExplorerPage() {
       ...prev,
       selected: [id],
     }));
-
-    // Auto show telemetry tab on interactive tap
-    setRightPanelTab("telemetry");
   };
 
   // View Angle Presets
@@ -747,7 +770,6 @@ export default function BodyExplorerPage() {
       reset: prev.reset + 1,
     }));
     setQuery("");
-    setRightPanelTab("telemetry");
   };
 
   // Current active organ object
@@ -868,7 +890,7 @@ export default function BodyExplorerPage() {
               className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Interactive Body Explorer.
+              Interactive Body Explorer
             </h1>
             <p className="text-xs sm:text-sm text-[#64748B] mt-1">
               Explore how body parts and organ systems connect in real 3D anatomical space with live clinical telemetry.
@@ -956,13 +978,17 @@ export default function BodyExplorerPage() {
         {/* ============ 3-COLUMN CORE EXPLORER GRID ============ */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           
-          {/* ============ LEFT COLUMN: RECORDED ISSUES & ANATOMY SEARCH (3 COLS) ============ */}
+          {/* ============ LEFT COLUMN: ANATOMY SEARCH & GUIDE (3 COLS) ============ */}
           <div className="lg:col-span-3 space-y-4">
             <div className="bg-white rounded-[28px] p-5 border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-3.5">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-semibold text-[#1D1F22]">Recorded issues</h3>
-                  <p className="text-[11px] text-[#64748B]">2 locations connected to 3D atlas</p>
+                  <p className="text-[11px] text-[#64748B]">
+                    {livePatientRecord
+                      ? "Synced with your live patient record"
+                      : "2 sample locations connected to 3D atlas"}
+                  </p>
                 </div>
                 <div className="w-7 h-7 rounded-full bg-red-50 text-[#E3202B] flex items-center justify-center">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
@@ -972,62 +998,104 @@ export default function BodyExplorerPage() {
                 </div>
               </div>
 
-              {/* Issue 1: Right shoulder */}
-              <button
-                type="button"
-                onClick={handleFocusShoulder}
-                className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                  activeOrganKey === "shoulder"
-                    ? "bg-white border-[#E3202B] shadow-sm ring-2 ring-[#E3202B]/15"
-                    : "bg-[#F8FAFC] border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <h4 className="text-xs font-bold text-[#1D1F22]">Right shoulder</h4>
-                  <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-[#E3202B] text-white">
-                    ACTIVE FOCUS
-                  </span>
-                </div>
-                <p className="text-[11.5px] text-[#475569] leading-snug">
-                  Dull ache after long hours at the desk. Pain 4/10.
-                </p>
-                <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
-                  <span className="text-[#94A3B8]">19 Oct 2026</span>
-                  <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                    <span>✓</span> Doctor reviewed
-                  </span>
-                </div>
-              </button>
+              {livePatientRecord ? (
+                livePatientRecord.medicalHistory || livePatientRecord.bp || (livePatientRecord.goals && livePatientRecord.goals.length > 0) ? (
+                  <div className="space-y-2.5">
+                    {livePatientRecord.medicalHistory && (
+                      <button
+                        type="button"
+                        onClick={handleFocusShoulder}
+                        className="w-full text-left p-3.5 rounded-2xl border bg-white border-[#E3202B] shadow-sm cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <h4 className="text-xs font-bold text-[#1D1F22]">Clinical History</h4>
+                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-[#E3202B] text-white">
+                            LIVE RECORD
+                          </span>
+                        </div>
+                        <p className="text-[11.5px] text-[#475569] leading-snug">
+                          {livePatientRecord.medicalHistory}
+                        </p>
+                      </button>
+                    )}
+                    {livePatientRecord.bp && (
+                      <div className="p-3.5 rounded-2xl border bg-[#F8FAFC] border-slate-200">
+                        <div className="flex items-center justify-between mb-1">
+                          <h4 className="text-xs font-bold text-[#1D1F22]">Cardiovascular BP</h4>
+                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-emerald-100 text-emerald-700">
+                            {livePatientRecord.bp} mmHg
+                          </span>
+                        </div>
+                        <p className="text-[11.5px] text-[#475569]">
+                          BMI: {livePatientRecord.bmi ?? "—"} · Sleep: {livePatientRecord.sleepHours ? `${livePatientRecord.sleepHours}h` : "—"}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-dashed border-slate-200 text-center space-y-1.5">
+                    <p className="text-xs font-semibold text-[#1D1F22]">0 recorded clinical issues</p>
+                    <p className="text-[11px] text-[#64748B]">
+                      Complete a Health Check-in or update your Profile to map live metrics onto your 3D atlas.
+                    </p>
+                  </div>
+                )
+              ) : (
+                <>
+                  {/* Sample Issue 1: Right shoulder (unauthenticated preview) */}
+                  <button
+                    type="button"
+                    onClick={handleFocusShoulder}
+                    className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                      activeOrganKey === "shoulder"
+                        ? "bg-white border-[#E3202B] shadow-sm ring-2 ring-[#E3202B]/15"
+                        : "bg-[#F8FAFC] border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <h4 className="text-xs font-bold text-[#1D1F22]">Right shoulder</h4>
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-[#E3202B] text-white">
+                        ACTIVE FOCUS
+                      </span>
+                    </div>
+                    <p className="text-[11.5px] text-[#475569] leading-snug">
+                      Dull ache after long hours at the desk. Pain 4/10.
+                    </p>
+                    <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
+                      <span className="text-[#94A3B8]">Sample preview</span>
+                      <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                        <span>✓</span> Demo mode
+                      </span>
+                    </div>
+                  </button>
 
-              {/* Issue 2: Lower back */}
-              <button
-                type="button"
-                onClick={handleFocusBack}
-                className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                  activeOrganKey === "back"
-                    ? "bg-white border-[#E3202B] shadow-sm ring-2 ring-[#E3202B]/15"
-                    : "bg-[#F8FAFC] border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <h4 className="text-xs font-bold text-[#1D1F22]">Lower back</h4>
-                  <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-slate-200 text-slate-700">
-                    PENDING REVIEW
-                  </span>
-                </div>
-                <p className="text-[11.5px] text-[#475569] leading-snug">
-                  Stiffness in the morning that eases with light stretching.
-                </p>
-                <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
-                  <span className="text-[#94A3B8]">12 Oct 2026</span>
-                  <span className="text-[#64748B]">Self-reported</span>
-                </div>
-              </button>
+                  {/* Sample Issue 2: Lower back (unauthenticated preview) */}
+                  <button
+                    type="button"
+                    onClick={handleFocusBack}
+                    className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                      activeOrganKey === "back"
+                        ? "bg-white border-[#E3202B] shadow-sm ring-2 ring-[#E3202B]/15"
+                        : "bg-[#F8FAFC] border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <h4 className="text-xs font-bold text-[#1D1F22]">Lower back</h4>
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-slate-200 text-slate-700">
+                        SAMPLE
+                      </span>
+                    </div>
+                    <p className="text-[11.5px] text-[#475569] leading-snug">
+                      Stiffness in the morning that eases with light stretching.
+                    </p>
+                  </button>
+                </>
+              )}
 
               {/* Search any structure in the 3D Atlas */}
-              <div className="pt-2">
+              <div>
                 <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                  Find & Connect Any Organ
+                  Find &amp; Connect Any Organ
                 </label>
                 <div className="relative">
                   <input
@@ -1374,138 +1442,11 @@ export default function BodyExplorerPage() {
             </div>
           </div>
 
-          {/* ============ RIGHT COLUMN: DOCTOR GUIDANCE & ORGAN TELEMETRY TABS (3 COLS) ============ */}
+          {/* ============ RIGHT COLUMN: ANATOMICAL DETAILS (3 COLS) ============ */}
           <div className="lg:col-span-3 space-y-4">
             <div className="bg-white rounded-[28px] p-5 border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-4">
-              
-              {/* Top Tab Bar: Doctor Guidance vs Organ Telemetry */}
-              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-2xl text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setRightPanelTab("guidance")}
-                  className={`py-2 px-1 rounded-xl transition-all cursor-pointer text-center flex items-center justify-center gap-1.5 ${
-                    rightPanelTab === "guidance"
-                      ? "bg-white text-[#1D1F22] shadow-xs"
-                      : "text-[#64748B] hover:text-[#1D1F22]"
-                  }`}
-                >
-                  <StethoscopeIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span>Doctor Plan ({completedCareCount}/{carePlan.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRightPanelTab("telemetry")}
-                  className={`py-2 px-1 rounded-xl transition-all cursor-pointer text-center flex items-center justify-center gap-1.5 ${
-                    rightPanelTab === "telemetry"
-                      ? "bg-white text-[#1D1F22] shadow-xs"
-                      : "text-[#64748B] hover:text-[#1D1F22]"
-                  }`}
-                >
-                  <MicroscopeIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span>Organ Insights</span>
-                </button>
-              </div>
-
-              {/* ============ TAB 1: DOCTOR GUIDANCE & CARE PLAN ============ */}
-              {rightPanelTab === "guidance" && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-[#1D1F22]">Doctor guidance</h3>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
-                      Verified Care
-                    </span>
-                  </div>
-
-                  {/* Doctor Profile Card */}
-                  <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs flex-shrink-0">
-                      {currentOrgan.doctorInitials}
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-[#1D1F22]">{currentOrgan.doctorName}</h4>
-                      <p className="text-[10.5px] text-[#E3202B] font-semibold">{currentOrgan.doctorSpecialty}</p>
-                      <span className="text-[10px] text-[#94A3B8]">Clinical consultation active</span>
-                    </div>
-                  </div>
-
-                  {/* Clinical Assessment */}
-                  <div className="space-y-1">
-                    <span className="text-xs font-bold text-[#1D1F22] flex items-center gap-1.5">
-                      <ClipboardIcon className="w-3.5 h-3.5 text-[#475569] flex-shrink-0" />
-                      <span>Clinical assessment</span>
-                    </span>
-                    <p className="text-xs text-[#475569] leading-relaxed">
-                      {currentOrgan.key === "shoulder"
-                        ? "Mild tendon irritation from repeated shoulder strain. Neck movement is fully preserved — no signs of nerve involvement."
-                        : currentOrgan.key === "back"
-                        ? "Morning stiffness in lumbar region. Disc height is preserved. Movement therapy recommended before any pharmacological step."
-                        : `Targeted analysis of ${currentOrgan.name}. Telemetry signals remain within stable physiological parameters.`}
-                    </p>
-                  </div>
-
-                  {/* Care Plan Checklist */}
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-[#1D1F22]">Personalized care plan</span>
-                      <span className="font-mono text-[#E3202B]">{completedCareCount}/{carePlan.length}</span>
-                    </div>
-
-                    <div className="space-y-2">
-                      {carePlan.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => toggleCareItem(c.id)}
-                          className={`w-full text-left p-2.5 rounded-xl border text-xs flex items-start gap-2.5 transition-all cursor-pointer ${
-                            c.done
-                              ? "bg-slate-50 border-slate-200 text-slate-400"
-                              : "bg-[#F8FAFC] border-slate-200/90 text-[#1D1F22] hover:bg-slate-50"
-                          }`}
-                        >
-                          <div
-                            className={`w-4 h-4 rounded-full flex items-center justify-center mt-0.5 flex-shrink-0 transition-all ${
-                              c.done
-                                ? "bg-[#E3202B] text-white"
-                                : "border-2 border-slate-300 bg-white"
-                            }`}
-                          >
-                            {c.done && (
-                              <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4">
-                                <polyline points="20 6 9 17 4 12" />
-                              </svg>
-                            )}
-                          </div>
-                          <span className={c.done ? "line-through text-slate-400" : ""}>
-                            {c.title}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Follow-up Note */}
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                    <span className="text-[#E3202B] font-semibold">Follow-up timeline</span>
-                    <span className="font-bold text-[#1D1F22]">14 days · Video Visit</span>
-                  </div>
-
-                  {/* Message Care Team / Book Specialist Link */}
-                  <Link
-                    href={`/booking?doctorName=${encodeURIComponent(currentOrgan.doctorName)}&reason=${encodeURIComponent(currentOrgan.name)}`}
-                    className="w-full py-3 rounded-full text-xs font-semibold text-white shadow-xs hover:opacity-95 transition-all cursor-pointer flex items-center justify-center gap-2"
-                    style={{ background: "#E3202B" }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                    </svg>
-                    <span>Consult Dr. {currentOrgan.doctorName.split(" ").slice(-1)[0]}</span>
-                  </Link>
-                </div>
-              )}
-
-              {/* ============ TAB 2: ORGAN INTELLIGENCE & BIOMARKERS ============ */}
-              {rightPanelTab === "telemetry" && (
-                <div className="space-y-4 animate-in fade-in duration-200">
+              {/* ============ ORGAN INTELLIGENCE & ANATOMICAL DETAILS ============ */}
+              <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-[10px] font-mono uppercase text-[#E3202B] font-bold tracking-wider">
@@ -1587,8 +1528,6 @@ export default function BodyExplorerPage() {
                     </p>
                   </div>
                 </div>
-              )}
-
             </div>
           </div>
 

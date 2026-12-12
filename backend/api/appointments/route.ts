@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
+import {
+  parseAppointmentNotes,
+  serializeAppointmentNotes,
+  PATIENT_MISSED_FINE_INR,
+} from "@/lib/appointmentAttendance";
 
 export async function GET(req: NextRequest) {
   try {
@@ -127,7 +132,20 @@ export async function POST(req: NextRequest) {
     const scheduledAt =
       typeof body.scheduledAt === "string" && body.scheduledAt.trim()
         ? body.scheduledAt.trim()
-        : new Date().toISOString();
+        : "";
+    const parsedScheduled = new Date(scheduledAt);
+    if (!scheduledAt || Number.isNaN(parsedScheduled.getTime())) {
+      return NextResponse.json(
+        { success: false, error: "Please select a valid consultation date and time." },
+        { status: 400 }
+      );
+    }
+    if (parsedScheduled.getTime() < Date.now() - 5 * 60 * 1000) {
+      return NextResponse.json(
+        { success: false, error: "Cannot book a consultation in the past. Please choose an upcoming slot." },
+        { status: 400 }
+      );
+    }
     const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 
     // Resolve UUID doctor_profiles.id
@@ -207,6 +225,158 @@ export async function POST(req: NextRequest) {
     console.error("[Appointments POST Error]:", err);
     return NextResponse.json(
       { success: false, error: getErrorMessage(err, "Failed to book appointment.") },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = (await req.json()) as Record<string, unknown>;
+    const appointmentId = typeof body.appointmentId === "string" ? body.appointmentId.trim() : "";
+    const action = typeof body.action === "string" ? body.action.trim() : "";
+
+    if (!appointmentId || !action) {
+      return NextResponse.json(
+        { success: false, error: "appointmentId and action are required." },
+        { status: 400 }
+      );
+    }
+
+    const supabaseAdmin = getSupabaseAdminClient();
+    const { data: existing, error: fetchErr } = await supabaseAdmin
+      .from("appointments")
+      .select("id, patient_id, doctor_id, appointment_date, status, type, notes")
+      .eq("id", appointmentId)
+      .maybeSingle();
+
+    if (fetchErr || !existing) {
+      return NextResponse.json(
+        { success: false, error: fetchErr?.message || "Appointment not found." },
+        { status: 404 }
+      );
+    }
+
+    const { cleanNotes, meta } = parseAppointmentNotes(existing.notes);
+    const nowIso = new Date().toISOString();
+
+    if (action === "join_patient") {
+      meta.patientJoinedAt = meta.patientJoinedAt || nowIso;
+    } else if (action === "join_doctor") {
+      meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
+    } else if (action === "doctor_missed_reason") {
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (!reason) {
+        return NextResponse.json(
+          { success: false, error: "Please select or enter a reason." },
+          { status: 400 }
+        );
+      }
+      meta.missedBy = "doctor";
+      meta.doctorReason = reason;
+      meta.doctorNotifiedAt = nowIso;
+    } else if (action === "mark_patient_missed") {
+      meta.missedBy = "patient";
+    } else if (action === "cancel") {
+      const { data: cancelled, error: cancelErr } = await supabaseAdmin
+        .from("appointments")
+        .update({
+          status: "cancelled",
+          updated_at: nowIso,
+        })
+        .eq("id", appointmentId)
+        .select("id, patient_id, doctor_id, appointment_date, status, type, notes")
+        .single();
+
+      if (cancelErr) {
+        return NextResponse.json(
+          { success: false, error: cancelErr.message },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        appointment: cancelled,
+      });
+    } else if (action === "reschedule") {
+      const newScheduledAt =
+        typeof body.newScheduledAt === "string" ? body.newScheduledAt.trim() : "";
+      if (!newScheduledAt) {
+        return NextResponse.json(
+          { success: false, error: "newScheduledAt is required." },
+          { status: 400 }
+        );
+      }
+
+      const wasPatientMissed =
+        meta.missedBy === "patient" ||
+        (Boolean(meta.doctorJoinedAt) && !meta.patientJoinedAt);
+      const finePaid = wasPatientMissed ? PATIENT_MISSED_FINE_INR : 0;
+
+      const nextNotes = serializeAppointmentNotes(cleanNotes, {
+        rescheduledFrom: existing.appointment_date,
+        finePaidInr: finePaid > 0 ? finePaid : meta.finePaidInr,
+        finePaidAt: finePaid > 0 ? nowIso : meta.finePaidAt,
+      });
+
+      const { data: updated, error: updateErr } = await supabaseAdmin
+        .from("appointments")
+        .update({
+          appointment_date: newScheduledAt,
+          status: "pending",
+          notes: nextNotes,
+          updated_at: nowIso,
+        })
+        .eq("id", appointmentId)
+        .select("id, patient_id, doctor_id, appointment_date, status, type, notes")
+        .single();
+
+      if (updateErr) {
+        return NextResponse.json(
+          { success: false, error: updateErr.message },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        finePaidInr: finePaid,
+        appointment: updated,
+      });
+    } else {
+      return NextResponse.json(
+        { success: false, error: `Unsupported action: ${action}` },
+        { status: 400 }
+      );
+    }
+
+    const updatedNotes = serializeAppointmentNotes(cleanNotes, meta);
+    const { data: updated, error: saveErr } = await supabaseAdmin
+      .from("appointments")
+      .update({
+        notes: updatedNotes,
+        updated_at: nowIso,
+      })
+      .eq("id", appointmentId)
+      .select("id, patient_id, doctor_id, appointment_date, status, type, notes")
+      .single();
+
+    if (saveErr) {
+      return NextResponse.json(
+        { success: false, error: saveErr.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      appointment: updated,
+      meta,
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { success: false, error: getErrorMessage(err, "Failed to update appointment.") },
       { status: 500 }
     );
   }

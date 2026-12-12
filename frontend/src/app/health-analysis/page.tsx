@@ -46,7 +46,7 @@ export default function HealthAnalysisPage() {
               className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Your Health Analysis.
+              Your Health Analysis
             </h1>
             <p className="text-sm text-[#545B61] mt-1">
               Enter simple daily habits to see visual charts and personalized recommendations.

@@ -9,6 +9,8 @@ import { CheckCircle2, AlertCircle, Send } from "lucide-react";
 
 export default function JoinTeamPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -23,16 +25,26 @@ export default function JoinTeamPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg("");
+    setSubmitting(true);
     try {
-      await fetch("/api/join-team", {
+      const res = await fetch("/api/join-team", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-    } catch {
-      // Keep UX smooth even if offline
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Failed to submit credentialing application.");
+      }
+      setSubmitted(true);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Network error while submitting application."
+      );
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitted(true);
   };
 
   return (
@@ -191,13 +203,20 @@ export default function JoinTeamPage() {
                 />
               </div>
 
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+                  {errorMsg}
+                </div>
+              )}
+
               {/* Submit Button */}
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs shadow-md shadow-red-500/20 flex items-center justify-center gap-2 transition-all"
+                disabled={submitting}
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs shadow-md shadow-red-500/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
-                <span>Submit Faculty Credentialing Application</span>
+                <span>{submitting ? "Submitting Application..." : "Submit Faculty Credentialing Application"}</span>
               </button>
             </form>
           )}

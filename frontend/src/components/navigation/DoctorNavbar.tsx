@@ -108,7 +108,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
       // ignore
     }
     clearSession();
-    router.push("/login");
+    window.location.replace("/login");
   };
 
   // Formatted doctor display values
@@ -117,22 +117,22 @@ export default function DoctorNavbar({ activeTab }: Props) {
       ? doctorProfile.name
       : `Dr. ${doctorProfile.name}`
     : session?.name
-    ? session.name.startsWith("Dr.")
-      ? session.name
-      : `Dr. ${session.name}`
-    : "Dr. Clinician";
+      ? session.name.startsWith("Dr.")
+        ? session.name
+        : `Dr. ${session.name}`
+      : "Dr. Clinician";
 
   const initials = doctorProfile?.name
     ? doctorProfile.name
-        .replace(/^Dr\.?\s*/i, "")
-        .split(" ")
-        .filter(Boolean)
-        .map((w) => w[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase() || "DR"
+      .replace(/^Dr\.?\s*/i, "")
+      .split(" ")
+      .filter(Boolean)
+      .map((w) => w[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "DR"
     : session?.name
-    ? session.name
+      ? session.name
         .replace(/^Dr\.?\s*/i, "")
         .split(" ")
         .filter(Boolean)
@@ -140,7 +140,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
         .join("")
         .slice(0, 2)
         .toUpperCase() || "DR"
-    : "DR";
+      : "DR";
 
   const specialty = doctorProfile?.specialty || session?.specialty || "Clinical Specialist";
   const profileHref = doctorProfile?.id ? `/doctor/profile?id=${doctorProfile.id}` : "/doctor/profile";
@@ -207,56 +207,25 @@ export default function DoctorNavbar({ activeTab }: Props) {
 
         {/* Center Navigation Links */}
         <div className="hidden lg:flex items-center gap-1 text-[13px] font-medium text-[#545B61]">
-          <Link
-            href="/doctor-portal"
-            className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "dashboard"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Dashboard
-          </Link>
-          <Link
-            href="/doctor/patients"
-            className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "patients"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Patients
-          </Link>
-          <Link
-            href="/doctor/appointments"
-            className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "appointments"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Appointments
-          </Link>
-          <Link
-            href="/doctor/nexus"
-            className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "nexus"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            AI Analysis
-          </Link>
-          <Link
-            href="/doctor/articles"
-            className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "articles"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Articles
-          </Link>
+          {[
+            { href: "/doctor-portal", label: "Dashboard", tab: "dashboard" },
+            { href: "/doctor/patients", label: "Patients", tab: "patients" },
+            { href: "/doctor/appointments", label: "Appointments", tab: "appointments" },
+            { href: "/doctor/nexus", label: "AI Analysis", tab: "nexus" },
+            { href: "/doctor/articles", label: "Articles", tab: "articles" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeTab === item.tab
+                  ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
+                  : "hover:text-[#1D1F22] hover:bg-slate-50"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
         </div>
 
         {/* Right Action: Status Pill, Notifications & Doctor Profile with Logout */}
@@ -362,11 +331,12 @@ export default function DoctorNavbar({ activeTab }: Props) {
             type="button"
             onClick={handleLogout}
             title="Sign out of doctor portal"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-xs font-semibold text-[#C8161F] shadow-2xs transition-all cursor-pointer flex-shrink-0"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
             </svg>
+            <span className="hidden md:inline">Logout</span>
           </button>
         </div>
       </nav>
@@ -386,11 +356,10 @@ export default function DoctorNavbar({ activeTab }: Props) {
             <Link
               key={item.tab}
               href={item.href}
-              className={`px-3 py-1.5 rounded-full transition-all ${
-                activeTab === item.tab
+              className={`px-3 py-1.5 rounded-full transition-all ${activeTab === item.tab
                   ? "bg-[#1D1F22] text-white font-semibold"
                   : "hover:text-[#1D1F22] hover:bg-slate-100"
-              }`}
+                }`}
             >
               {item.label}
             </Link>

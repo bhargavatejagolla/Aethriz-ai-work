@@ -334,7 +334,7 @@ export default function FindDoctorsPage() {
               className="text-4xl sm:text-5xl font-light tracking-tight text-[#1D1F22] mt-1"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Find the right doctor.
+              Find the Right Doctor
             </h1>
           </div>
 

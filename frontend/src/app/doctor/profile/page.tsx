@@ -289,9 +289,13 @@ const DOCTORS_PROFILES: Record<string, DoctorFullProfile> = {
 function DoctorProfileInner() {
   const searchParams = useSearchParams();
   const paramId = searchParams.get("id") || "";
-  const [doctor, setDoctor] = useState<DoctorFullProfile>(
-    (paramId && DOCTORS_PROFILES[paramId]) || DOCTORS_PROFILES["ananya-rao"]
+  const [doctor, setDoctor] = useState<DoctorFullProfile | null>(
+    paramId && DOCTORS_PROFILES[paramId] ? DOCTORS_PROFILES[paramId] : null
   );
+  const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(
+    !(paramId && DOCTORS_PROFILES[paramId])
+  );
+  const [notFound, setNotFound] = useState<boolean>(false);
   const [isDbProfile, setIsDbProfile] = useState(false);
   const [verificationBadge, setVerificationBadge] = useState<string>("Registration verified");
 
@@ -315,11 +319,17 @@ function DoctorProfileInner() {
       if (paramId && DOCTORS_PROFILES[paramId]) {
         setDoctor(DOCTORS_PROFILES[paramId]);
         setIsDbProfile(false);
+        setNotFound(false);
+        setIsLoadingProfile(false);
         return;
       }
 
       const targetLookup = paramId || (session?.role === "doctor" ? session.id : "");
-      if (!targetLookup) return;
+      if (!targetLookup) {
+        setNotFound(true);
+        setIsLoadingProfile(false);
+        return;
+      }
 
       try {
         const sb = getSupabaseClient();
@@ -332,7 +342,13 @@ function DoctorProfileInner() {
           }
         );
         const json = await res.json().catch(() => ({}));
-        if (!active || !res.ok || !json.found || !json.doctor) return;
+        if (!active) return;
+        if (!res.ok || !json.found || !json.doctor) {
+          setNotFound(true);
+          setDoctor(null);
+          return;
+        }
+        setNotFound(false);
 
         const d = json.doctor;
         const cleanName = String(d.name || "Clinician");
@@ -386,13 +402,53 @@ function DoctorProfileInner() {
             : "Pending verification"
         );
       } catch {
-        // Keep fallback
+        if (active) setNotFound(true);
+      } finally {
+        if (active) setIsLoadingProfile(false);
       }
     })();
     return () => {
       active = false;
     };
   }, [paramId]);
+
+  if (isLoadingProfile) {
+    return (
+      <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased">
+        <div className="ae-top-nav-glow" />
+        {isDoctorSession ? <DoctorNavbar activeTab="dashboard" /> : <PatientNavbar activeTab="doctors" />}
+        <main className="max-w-[1060px] mx-auto px-4 sm:px-6 pt-16 text-center">
+          <div className="w-8 h-8 rounded-full border-2 border-red-200 border-t-[#E3202B] animate-spin mx-auto mb-3" />
+          <p className="text-sm text-[#64748B]">Loading clinician profile...</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (notFound || !doctor) {
+    return (
+      <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased">
+        <div className="ae-top-nav-glow" />
+        {isDoctorSession ? <DoctorNavbar activeTab="dashboard" /> : <PatientNavbar activeTab="doctors" />}
+        <main className="max-w-[720px] mx-auto px-4 sm:px-6 pt-16">
+          <div className="bg-white rounded-[32px] p-8 sm:p-10 border border-slate-200/80 shadow-sm text-center space-y-3">
+            <h1 className="text-2xl font-bold text-[#1D1F22]">Doctor Profile Not Found</h1>
+            <p className="text-sm text-[#64748B]">
+              The requested clinician profile could not be found or has not been verified yet.
+            </p>
+            <div className="pt-2">
+              <Link
+                href={isDoctorSession ? "/doctor-portal" : "/doctors"}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#E3202B] text-white text-xs font-bold hover:bg-[#c81922] transition-colors"
+              >
+                {isDoctorSession ? "Back to Doctor Portal →" : "Browse Verified Doctors →"}
+              </Link>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   const activeFee = consultFormat === "video" ? doctor.videoFee : doctor.clinicFee;
 

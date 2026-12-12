@@ -155,66 +155,16 @@ export default function HealthLifestylePanel() {
         return;
       }
 
-      const buildFallbackReport = (): HealthAnalysisResult => {
-        const hM = Math.max(0.8, Number(heightCm) / 100);
-        const bmiVal = Number((Number(weightKg) / (hM * hM)).toFixed(1));
-        const bmiCategory =
-          bmiVal < 18.5 ? "Underweight" : bmiVal < 25 ? "Normal" : bmiVal < 30 ? "Overweight" : "Obese";
-        const nutritionScore = dietaryPreferences ? 84 : 76;
-        const hydrationScore = Math.min(100, Math.round((Number(dailyWaterLiters) / 2.5) * 90));
-        const sleepScore = sleepHours >= 7 && sleepHours <= 9 ? 90 : Math.max(55, Math.round((sleepHours / 7.5) * 85));
-        const activityScore =
-          activityLevel === "athlete" || activityLevel === "active"
-            ? 92
-            : activityLevel === "moderate"
-            ? 82
-            : 68;
-        const wellnessScore = Math.round((nutritionScore + hydrationScore + sleepScore + activityScore) / 4);
+      if (!res.ok || !res.data?.data) {
+        setErrorMsg(
+          res.error ||
+            "AI health analysis service is unavailable or requires sign-in. Please try again."
+        );
+        setLoading(false);
+        return;
+      }
 
-        return {
-          wellnessScore,
-          bmi: bmiVal,
-          bmiCategory,
-          lifestyleAnalysis: `Based on your ${dietaryPreferences} diet, ${activityLevel} activity (${exerciseFrequencyPerWeek} days/week), ${sleepHours}h sleep, and ${dailyWaterLiters}L daily hydration, your overall wellness index is ${wellnessScore}/100 with a BMI of ${bmiVal} (${bmiCategory}).`,
-          wellnessInsights: [
-            `Primary focus: ${healthGoals.join(", ")}.`,
-            `Sleep average of ${sleepHours} hours/night ${sleepHours < 7 ? "shows mild recovery debt — aim for 7–8 hours." : "supports healthy circadian rhythm."}`,
-            `Hydration at ${dailyWaterLiters}L/day ${dailyWaterLiters < 2.2 ? "can be increased by 500 ml." : "meets daily baseline."}`,
-          ],
-          foodRecommendations: [
-            `Keep your ${dietaryPreferences.toLowerCase()} meals balanced around ${foodPreferences || "whole-food home meals"}.`,
-            "Pair complex carbohydrates with protein and soluble fiber to steady post-meal glucose.",
-          ],
-          hydrationRecommendation: {
-            targetLiters: Math.max(2.4, Number(dailyWaterLiters)),
-            guidance: "Spread water intake evenly from morning through early evening.",
-          },
-          sleepRecommendation: {
-            targetHours: 7.5,
-            guidance: "Maintain a consistent wind-down window 45 minutes before bed.",
-          },
-          physicalActivitySuggestions: [
-            `Maintain ${Math.max(3, Number(exerciseFrequencyPerWeek))} structured sessions/week plus 10-minute post-meal walks.`,
-          ],
-          dailySuggestions: [
-            "10-minute walk after your largest meal",
-            "Target 2.5L hydration across the day",
-          ],
-          weeklySuggestions: [
-            "Track sleep consistency across weekdays and weekends",
-            "Review weekly meal balance in Food Scanner",
-          ],
-          pillarScores: {
-            nutrition: nutritionScore,
-            hydration: hydrationScore,
-            sleep: sleepScore,
-            activity: activityScore,
-          },
-          disclaimer: "Educational wellness guidance only — not a medical diagnosis or prescription.",
-        };
-      };
-
-      const finalResult = res.ok && res.data?.data ? res.data.data : buildFallbackReport();
+      const finalResult = res.data.data;
       setResult(finalResult);
       saveLatestHealthReport({
         id: `rep-ai-${Date.now()}`,

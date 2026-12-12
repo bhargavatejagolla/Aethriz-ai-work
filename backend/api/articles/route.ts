@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 
@@ -57,6 +57,56 @@ export async function GET() {
   } catch (err: unknown) {
     return NextResponse.json(
       { success: false, error: getErrorMessage(err, "Failed to load published articles.") },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const title = String(body?.title || "").trim();
+    const category = String(body?.category || "General health").trim();
+    const content = String(body?.content || "").trim();
+    const coverImage = typeof body?.coverImage === "string" && body.coverImage.trim()
+      ? body.coverImage.trim()
+      : null;
+
+    if (title.length < 4 || content.length < 20) {
+      return NextResponse.json(
+        { success: false, error: "Title (4+ chars) and story content (20+ chars) are required." },
+        { status: 400 }
+      );
+    }
+
+    const supabaseAdmin = getSupabaseAdminClient();
+    const { data: created, error } = await supabaseAdmin
+      .from("articles")
+      .insert({
+        doctor_id: null,
+        title,
+        category,
+        content,
+        cover_image: coverImage,
+        status: "pending",
+      })
+      .select("id, title, category, status, created_at")
+      .single();
+
+    if (error) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      article: created,
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { success: false, error: getErrorMessage(err, "Failed to submit story for moderation.") },
       { status: 500 }
     );
   }

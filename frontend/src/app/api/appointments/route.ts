@@ -1,1 +1,1 @@
-export { GET, POST } from "@backend/api/appointments/route";
+export { GET, POST, PATCH } from "@backend/api/appointments/route";

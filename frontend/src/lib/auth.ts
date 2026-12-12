@@ -149,11 +149,14 @@ export function getSession(): UserProfile | null {
 export function saveSession(user: UserProfile) {
   if (typeof window === "undefined") return;
   localStorage.setItem("aethriz_session", JSON.stringify(user));
+  window.dispatchEvent(new Event("aethriz-session-change"));
 }
 
 export function clearSession() {
   if (typeof window === "undefined") return;
   localStorage.removeItem("aethriz_session");
+  localStorage.removeItem("aethriz_auth_user");
+  window.dispatchEvent(new Event("aethriz-session-change"));
 }
 
 export async function logoutSession(): Promise<void> {
@@ -161,6 +164,9 @@ export async function logoutSession(): Promise<void> {
   const supabase = getSupabaseClient();
   if (supabase) {
     await supabase.auth.signOut().catch(() => {});
+  }
+  if (typeof window !== "undefined") {
+    await fetch("/api/auth/admin-login", { method: "DELETE" }).catch(() => {});
   }
 }
 

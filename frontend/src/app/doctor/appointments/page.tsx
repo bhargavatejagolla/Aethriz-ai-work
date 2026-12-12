@@ -4,6 +4,11 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
+import DoctorMissedConsultPanel from "@/components/appointments/DoctorMissedConsultPanel";
+import {
+  evaluateAppointmentAttendance,
+  parseAppointmentNotes,
+} from "@/lib/appointmentAttendance";
 import { getSession } from "@/lib/auth";
 import {
   EMPTY_WORKSPACE,
@@ -68,7 +73,8 @@ function buildCopilotInsights(apt: WorkspaceAppointment) {
   if (p.goals.length > 0) summaryParts.push(`Goals: ${p.goals.join(", ")}.`);
   if (p.bmi) summaryParts.push(`BMI ${p.bmi}.`);
   if (p.sleepHours) summaryParts.push(`Avg sleep ${p.sleepHours} hrs.`);
-  if (apt.notes) summaryParts.push(`Booking note: "${apt.notes}".`);
+  const cleanBookingNote = parseAppointmentNotes(apt.notes).cleanNotes;
+  if (cleanBookingNote) summaryParts.push(`Booking note: "${cleanBookingNote}".`);
 
   return {
     headline,
@@ -146,7 +152,7 @@ export default function DoctorAppointmentsPage() {
   );
 
   useEffect(() => {
-    setClinicalNotes(currentApt?.notes || "");
+    setClinicalNotes(parseAppointmentNotes(currentApt?.notes).cleanNotes);
     setWaitTimer(0);
     setCopilotDismissed(false);
   }, [currentApt?.id, currentApt?.notes]);
@@ -303,6 +309,11 @@ export default function DoctorAppointmentsPage() {
           </div>
         )}
 
+        <DoctorMissedConsultPanel
+          appointments={workspace.appointments}
+          onUpdated={() => void loadWorkspace()}
+        />
+
         {/* ==================== EMPTY / LOADING STATE ==================== */}
         {isLoading && orderedAppointments.length === 0 ? (
           <div className="bg-white/85 rounded-[28px] border border-white/90 p-10 text-center text-sm text-[#64748B]">
@@ -378,7 +389,7 @@ export default function DoctorAppointmentsPage() {
                             {slot.patient.name}
                           </h4>
                           <p className="text-[11px] text-[#64748B] truncate mt-0.5">
-                            {slot.notes || slot.patient.medicalHistory || "Consultation visit"}
+                            {parseAppointmentNotes(slot.notes).cleanNotes || slot.patient.medicalHistory || "Consultation visit"}
                           </p>
                         </div>
 
@@ -439,7 +450,7 @@ export default function DoctorAppointmentsPage() {
                       {currentApt.patient.age ? `${currentApt.patient.age} y` : "Age —"} ·{" "}
                       {currentApt.patient.gender || "—"} ·{" "}
                       {currentApt.patient.preferredLanguage?.toUpperCase() || "EN"} ·{" "}
-                      {currentApt.notes || currentApt.patient.medicalHistory || "Consultation via AETHRIZ"}
+                      {parseAppointmentNotes(currentApt.notes).cleanNotes || currentApt.patient.medicalHistory || "Consultation via AETHRIZ"}
                     </p>
                   </div>
                 </div>
@@ -743,10 +754,35 @@ export default function DoctorAppointmentsPage() {
                     />
 
                     <div className="flex items-center justify-between relative z-10">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/50 text-white border border-white/10 text-xs font-medium backdrop-blur-md">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        {currentApt.type === "online" ? "Video room ready" : "In-clinic visit"}
-                      </span>
+                      {(() => {
+                        const att = evaluateAppointmentAttendance({
+                          scheduledAt: currentApt.appointmentDate,
+                          status: currentApt.status,
+                          notes: currentApt.notes,
+                        });
+                        const dotColor =
+                          att.doctorJoined && att.patientJoined
+                            ? "bg-emerald-500"
+                            : att.doctorJoined || att.patientJoined
+                            ? "bg-amber-400 animate-pulse"
+                            : "bg-slate-400";
+                        const label =
+                          currentApt.type !== "online"
+                            ? "In-clinic visit"
+                            : att.doctorJoined && att.patientJoined
+                            ? "Both in room"
+                            : att.doctorJoined
+                            ? "Waiting for patient"
+                            : att.patientJoined
+                            ? "Patient waiting"
+                            : "Not joined yet";
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/50 text-white border border-white/10 text-xs font-medium backdrop-blur-md">
+                            <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+                            {label}
+                          </span>
+                        );
+                      })()}
                       <span className="px-2.5 py-1 rounded-full bg-black/50 text-white font-mono text-xs font-semibold border border-white/10 backdrop-blur-md">
                         {formatTimer(waitTimer)}
                       </span>
@@ -759,10 +795,27 @@ export default function DoctorAppointmentsPage() {
                       <h4 className="text-white font-bold text-base tracking-wide">
                         {currentApt.patient.name}
                       </h4>
-                      <span className="text-[11px] text-gray-400 mt-0.5">
-                        {currentApt.type === "online"
-                          ? "Ready in encrypted teleconsult room"
-                          : "Scheduled for in-clinic visit"}
+                      <span className="text-[11px] text-gray-400 mt-0.5 text-center">
+                        {(() => {
+                          if (currentApt.type !== "online") {
+                            return "Scheduled for in-clinic visit";
+                          }
+                          const att = evaluateAppointmentAttendance({
+                            scheduledAt: currentApt.appointmentDate,
+                            status: currentApt.status,
+                            notes: currentApt.notes,
+                          });
+                          if (att.doctorJoined && att.patientJoined) {
+                            return "Both doctor and patient are in the room";
+                          }
+                          if (att.doctorJoined) {
+                            return "You joined — waiting for patient to join";
+                          }
+                          if (att.patientJoined) {
+                            return "Patient is waiting in the video room";
+                          }
+                          return "Click Start Video Call above to join";
+                        })()}
                       </span>
                     </div>
 

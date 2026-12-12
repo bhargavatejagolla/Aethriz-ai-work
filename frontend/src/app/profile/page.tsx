@@ -8,6 +8,8 @@ import { getSession, saveSession, clearSession, UserProfile } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { SUPPORTED_LANGUAGES, getLanguageLabel, useLanguage, normalizeLanguage } from "@/lib/language";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
+import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
+import { parseAppointmentNotes } from "@/lib/appointmentAttendance";
 import { getPatientBookings, PatientBookingRecord } from "@/lib/patientStore";
 
 const GOALS_LIST = [
@@ -184,7 +186,7 @@ export default function MyProfilePage() {
                       minute: "2-digit",
                     }),
                     fee: 849,
-                    notes: a.notes || "",
+                    notes: parseAppointmentNotes(a.notes).cleanNotes,
                     createdAt: a.createdAt,
                   })
                 )
@@ -306,9 +308,9 @@ export default function MyProfilePage() {
               className="text-3xl sm:text-4xl lg:text-[44px] font-semibold tracking-tight text-[#1D1F22] mt-1"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              My health{" "}
+              My Health{" "}
               <span className="italic text-[#E3202B] font-serif font-normal">
-                profile.
+                Profile
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
@@ -473,6 +475,7 @@ export default function MyProfilePage() {
         </div>
 
         {/* ============ MAIN 2-COLUMN GRID ============ */}
+        <PatientMissedConsultBanner />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* ============ LEFT COLUMN: PERSONAL INFO & HEALTH GOALS (7 COLS) ============ */}
@@ -494,7 +497,7 @@ export default function MyProfilePage() {
                     </svg>
                   </div>
                   <h3 className="text-sm font-bold text-[#1D1F22]">
-                    Personal information
+                    Personal Information
                   </h3>
                 </div>
 
@@ -711,7 +714,7 @@ export default function MyProfilePage() {
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-[#1D1F22]">
-                      Health & lifestyle preferences
+                      Health &amp; Lifestyle Preferences
                     </h3>
                     <p className="text-[11px] text-[#64748B]">
                       These tune your AI recommendations
@@ -952,7 +955,7 @@ export default function MyProfilePage() {
                     </svg>
                   </div>
                   <h3 className="text-sm font-bold text-[#1D1F22]">
-                    Security & privacy
+                    Security &amp; Privacy
                   </h3>
                 </div>
 

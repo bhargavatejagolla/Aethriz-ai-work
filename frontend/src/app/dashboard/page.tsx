@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { getSession, isDemoSession, UserProfile, fetchCurrentSession, ClientCreditStatus } from "@/lib/auth";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
+import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import { getLatestHealthReport, PatientHealthReport } from "@/lib/patientStore";
 
 const QUICK_ACTIONS = [
@@ -189,7 +190,7 @@ export default function DashboardPage() {
               className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Hello, {firstName}.
+              Hello, {firstName}
             </h1>
           </div>
 
@@ -204,6 +205,9 @@ export default function DashboardPage() {
             </Link>
           </div>
         </motion.div>
+
+        {/* Missed Consultation Alert & Reschedule System */}
+        <PatientMissedConsultBanner />
 
         {/* BENTO ROW 1: Health Score + Visual Quick Actions */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">

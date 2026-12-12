@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import {
   getSession,
   logoutSession,
@@ -26,7 +25,6 @@ interface Props {
 }
 
 export default function PatientNavbar({ activeTab }: Props) {
-  const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -34,16 +32,6 @@ export default function PatientNavbar({ activeTab }: Props) {
     const session = getSession();
     if (session) {
       setUser(session);
-    } else {
-      setUser({
-        id: "usr-pat-01",
-        name: "Priyadarshini Rao",
-        email: "patient@aethriz.com",
-        role: "patient",
-        diet: "Vegetarian",
-        goals: ["Blood sugar", "Heart health"],
-        language: "en",
-      });
     }
 
     fetchCurrentSession().then(({ user: serverUser }) => {
@@ -53,7 +41,7 @@ export default function PatientNavbar({ activeTab }: Props) {
 
   const handleLogout = async () => {
     await logoutSession();
-    router.push("/login");
+    window.location.replace("/login");
   };
 
   const cleanName = (user?.name || "Priyadarshini Rao").replace(/^Dr\.?\s+/i, "");
@@ -99,76 +87,27 @@ export default function PatientNavbar({ activeTab }: Props) {
 
         {/* Center Navigation Pills */}
         <div className="hidden lg:flex items-center gap-1 text-[13px] font-medium text-[#545B61]">
-          <Link
-            href="/dashboard"
-            className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "dashboard"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            AI Health
-          </Link>
-          <Link
-            href="/health-analysis"
-            className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "analysis"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Analysis
-          </Link>
-          <Link
-            href="/doctors"
-            className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "doctors"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Doctors
-          </Link>
-          <Link
-            href="/booking"
-            className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "bookings"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Bookings
-          </Link>
-          <Link
-            href="/food-scanner"
-            className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "food-scanner"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Food Scanner
-          </Link>
-          <Link
-            href="/body-explorer"
-            className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "body-explorer"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Body Explorer
-          </Link>
-          <Link
-            href="/stories"
-            className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-              activeTab === "stories"
-                ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
-                : "hover:text-[#1D1F22] hover:bg-slate-50"
-            }`}
-          >
-            Stories
-          </Link>
+          {[
+            { href: "/dashboard", label: "AI Health", tab: "dashboard" },
+            { href: "/health-analysis", label: "Analysis", tab: "analysis" },
+            { href: "/doctors", label: "Doctors", tab: "doctors" },
+            { href: "/booking", label: "Bookings", tab: "bookings" },
+            { href: "/food-scanner", label: "Food Scanner", tab: "food-scanner" },
+            { href: "/body-explorer", label: "Body Explorer", tab: "body-explorer" },
+            { href: "/stories", label: "Stories", tab: "stories" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeTab === item.tab
+                  ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
+                  : "hover:text-[#1D1F22] hover:bg-slate-50"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
         </div>
 
         {/* Right Action: Profile & Logout */}
@@ -183,7 +122,7 @@ export default function PatientNavbar({ activeTab }: Props) {
               {initials}
             </div>
             <span className="hidden sm:inline font-medium">
-              {user?.role === "doctor" ? "Doctor Portal" : "My profile"}
+              {user?.role === "doctor" ? "Doctor Portal" : "My Profile"}
             </span>
           </Link>
 
@@ -192,11 +131,12 @@ export default function PatientNavbar({ activeTab }: Props) {
             type="button"
             onClick={handleLogout}
             title="Sign out"
-            className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center text-slate-500 hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-xs font-semibold text-[#C8161F] shadow-2xs transition-all cursor-pointer flex-shrink-0"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
             </svg>
+            <span>Logout</span>
           </button>
 
           {/* Mobile Hamburger Menu Button */}
@@ -236,11 +176,10 @@ export default function PatientNavbar({ activeTab }: Props) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileMenuOpen(false)}
-              className={`px-4 py-2.5 rounded-2xl font-medium transition-colors flex items-center justify-between ${
-                activeTab === item.tab
-                  ? "bg-[#1D1F22] text-white font-semibold"
-                  : "bg-slate-50/80 text-[#1D1F22] hover:bg-slate-100"
-              }`}
+              className={`px-4 py-2.5 rounded-2xl font-medium transition-colors flex items-center justify-between ${activeTab === item.tab
+                ? "bg-[#1D1F22] text-white font-semibold"
+                : "bg-slate-50/80 text-[#1D1F22] hover:bg-slate-100"
+                }`}
             >
               <span>{item.label}</span>
               {activeTab === item.tab && <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />}

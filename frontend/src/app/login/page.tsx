@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ShieldCheck, HeartPulse, Sparkles, Lock } from "lucide-react";
-import { MOCK_USERS, saveSession, fetchCurrentSession, parseAethrizEmailIdentity } from "@/lib/auth";
+import { saveSession, fetchCurrentSession, parseAethrizEmailIdentity } from "@/lib/auth";
 import { setStoredLanguage } from "@/lib/language";
 import { getSupabaseClient, invokeEdgeFunction } from "@/lib/supabase/client";
 import { sendPhoneOtp, verifyPhoneOtp } from "@backend/lib/supabase";
@@ -199,34 +199,6 @@ export default function LoginPage() {
           }
           setErrorMsg(adminJson.error || "Incorrect password. Please try again.");
           setIsLoading(false);
-          return;
-        }
-
-        // 2b. Allow built-in quick-test role accounts (patient/doctor/admin@aethriz.com)
-        const mockEntry = MOCK_USERS[cleanEmail];
-        if (mockEntry) {
-          if (mockEntry.password !== password) {
-            setErrorMsg("Incorrect password. Please check your credentials and try again.");
-            setIsLoading(false);
-            return;
-          }
-          saveSession(mockEntry.user);
-          if (mockEntry.user.language) {
-            setStoredLanguage(mockEntry.user.language);
-          }
-          const targetPath =
-            mockEntry.user.role === "doctor"
-              ? "/doctor-portal"
-              : mockEntry.user.role === "admin"
-                ? "/admin"
-                : "/dashboard";
-          setSuccessRole(mockEntry.user.role);
-          router.replace(targetPath);
-          setTimeout(() => {
-            if (typeof window !== "undefined" && window.location.pathname === "/login") {
-              window.location.assign(targetPath);
-            }
-          }, 300);
           return;
         }
 
@@ -462,7 +434,7 @@ export default function LoginPage() {
                   className="text-2xl font-bold tracking-tight text-[#1D1F22] leading-tight"
                   style={{ fontFamily: "'Inter Tight', sans-serif" }}
                 >
-                  Welcome back.
+                  Welcome Back
                 </h1>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF1F2] border border-[#FFE4E6] text-[10.5px] font-semibold text-[#E11D48]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] ae-pulse" />

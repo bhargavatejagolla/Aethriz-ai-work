@@ -16,6 +16,8 @@ export default function LandingPage() {
   const [activeStep, setActiveStep] = useState<number>(4);
   const [hoveredStep, setHoveredStep] = useState<number | null>(null);
   const [formSubmitted, setFormSubmitted] = useState<boolean>(false);
+  const [formSubmitting, setFormSubmitting] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string>("");
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -25,9 +27,36 @@ export default function LandingPage() {
     updates: true,
   });
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFormSubmitted(true);
+    setFormError("");
+    setFormSubmitting(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          subject: `AETHRIZ Early Access (${formData.language})`,
+          message:
+            formData.message.trim() ||
+            `Early access registration (${formData.language}, updates: ${formData.updates ? "yes" : "no"})`,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || "Unable to register for early access right now.");
+      }
+      setFormSubmitted(true);
+    } catch (err: unknown) {
+      setFormError(
+        err instanceof Error ? err.message : "Unable to submit your request. Please try again."
+      );
+    } finally {
+      setFormSubmitting(false);
+    }
   };
 
   return (
@@ -2550,12 +2579,19 @@ export default function LandingPage() {
                 unsubscribe at any time.
               </label>
 
+              {formError && (
+                <div className="sm:col-span-2 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-medium text-[#C8161F]">
+                  {formError}
+                </div>
+              )}
+
               <div className="sm:col-span-2 flex justify-center mt-2">
                 <button
                   type="submit"
-                  className="ae-btn ae-btn-dark inline-flex items-center gap-2.5 min-h-[54px] px-9 rounded-full bg-[#1D1F22] text-white text-base font-medium cursor-pointer shadow-[0_12px_30px_rgba(29,31,34,0.18)]"
+                  disabled={formSubmitting}
+                  className="ae-btn ae-btn-dark inline-flex items-center gap-2.5 min-h-[54px] px-9 rounded-full bg-[#1D1F22] text-white text-base font-medium cursor-pointer shadow-[0_12px_30px_rgba(29,31,34,0.18)] disabled:opacity-60"
                 >
-                  Register
+                  {formSubmitting ? "Submitting..." : "Register"}
                   <svg
                     aria-hidden="true"
                     width="16"

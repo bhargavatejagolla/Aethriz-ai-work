@@ -97,7 +97,15 @@ export interface TeamApplicationRecord {
 export interface ArticleSubmissionRecord {
   id: string;
   title: string;
-  category: "General health" | "Nutrition" | "Fitness" | "Mental wellbeing";
+  category:
+    | "General health"
+    | "Nutrition"
+    | "Fitness"
+    | "Mental wellbeing"
+    | "ICU Experience"
+    | "Surgery Experience"
+    | "Illness Recovery"
+    | "Near-Death Experience";
   excerpt: string;
   content: string;
   author: string;
