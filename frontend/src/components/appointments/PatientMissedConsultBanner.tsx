@@ -51,6 +51,7 @@ export default function PatientMissedConsultBanner({
   const [dayOffset, setDayOffset] = useState(1);
   const [slotIdx, setSlotIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string>("");
   const [toast, setToast] = useState<string>("");
   const [activeCallAppt, setActiveCallAppt] = useState<PatientApptItem | null>(null);
 
@@ -134,13 +135,26 @@ export default function PatientMissedConsultBanner({
     }
   };
 
+  const isSlotPast = (offset: number, slot: { hour: number; min: number }) => {
+    if (offset > 0) return false;
+    const candidate = new Date();
+    candidate.setDate(candidate.getDate() + offset);
+    candidate.setHours(slot.hour, slot.min, 0, 0);
+    return candidate.getTime() <= Date.now() + 5 * 60 * 1000;
+  };
+
   const handleConfirmReschedule = async () => {
     if (!rescheduleTarget) return;
+    const slot = TIME_SLOTS[slotIdx] || TIME_SLOTS[0];
+    if (isSlotPast(dayOffset, slot)) {
+      setModalError("Selected time slot has already passed. Please pick an upcoming slot.");
+      return;
+    }
+    setModalError("");
     setSubmitting(true);
     try {
       const d = new Date();
       d.setDate(d.getDate() + dayOffset);
-      const slot = TIME_SLOTS[slotIdx] || TIME_SLOTS[0];
       d.setHours(slot.hour, slot.min, 0, 0);
 
       const res = await fetch("/api/appointments", {
@@ -162,7 +176,11 @@ export default function PatientMissedConsultBanner({
         setRescheduleTarget(null);
         await loadAppointments();
         onUpdated?.();
+      } else {
+        setModalError(json?.error || "Unable to reschedule to this slot. Please try another time.");
       }
+    } catch {
+      setModalError("Network error while rescheduling. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -404,7 +422,7 @@ export default function PatientMissedConsultBanner({
               <div>
                 <p className="text-xs font-semibold text-[#1D1F22] mb-2">Select Day</p>
                 <div className="grid grid-cols-5 gap-2">
-                  {[1, 2, 3, 4, 5].map((offset) => {
+                  {[0, 1, 2, 3, 4].map((offset) => {
                     const dt = new Date();
                     dt.setDate(dt.getDate() + offset);
                     const active = dayOffset === offset;
@@ -412,7 +430,14 @@ export default function PatientMissedConsultBanner({
                       <button
                         key={offset}
                         type="button"
-                        onClick={() => setDayOffset(offset)}
+                        onClick={() => {
+                          setDayOffset(offset);
+                          setModalError("");
+                          if (isSlotPast(offset, TIME_SLOTS[slotIdx] || TIME_SLOTS[0])) {
+                            const nextAvail = TIME_SLOTS.findIndex((s) => !isSlotPast(offset, s));
+                            if (nextAvail >= 0) setSlotIdx(nextAvail);
+                          }
+                        }}
                         className={`p-2 rounded-xl border text-center cursor-pointer transition-all ${
                           active
                             ? "bg-[#1D1F22] text-white border-[#1D1F22]"
@@ -420,7 +445,7 @@ export default function PatientMissedConsultBanner({
                         }`}
                       >
                         <div className="text-[10px] opacity-75">
-                          {dt.toLocaleDateString("en-IN", { weekday: "short" })}
+                          {offset === 0 ? "Today" : dt.toLocaleDateString("en-IN", { weekday: "short" })}
                         </div>
                         <div className="text-xs font-bold">{dt.getDate()}</div>
                       </button>
@@ -433,22 +458,37 @@ export default function PatientMissedConsultBanner({
               <div>
                 <p className="text-xs font-semibold text-[#1D1F22] mb-2">Select Time</p>
                 <div className="flex flex-wrap gap-2">
-                  {TIME_SLOTS.map((slot, idx) => (
-                    <button
-                      key={slot.label}
-                      type="button"
-                      onClick={() => setSlotIdx(idx)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
-                        slotIdx === idx
-                          ? "bg-[#E3202B] text-white border-[#E3202B]"
-                          : "bg-slate-50 text-[#545B61] border-slate-200 hover:bg-slate-100"
-                      }`}
-                    >
-                      {slot.label}
-                    </button>
-                  ))}
+                  {TIME_SLOTS.map((slot, idx) => {
+                    const past = isSlotPast(dayOffset, slot);
+                    return (
+                      <button
+                        key={slot.label}
+                        type="button"
+                        disabled={past}
+                        onClick={() => {
+                          setSlotIdx(idx);
+                          setModalError("");
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                          past
+                            ? "bg-slate-100 text-slate-300 border-slate-100 cursor-not-allowed line-through"
+                            : slotIdx === idx
+                            ? "bg-[#E3202B] text-white border-[#E3202B] cursor-pointer"
+                            : "bg-slate-50 text-[#545B61] border-slate-200 hover:bg-slate-100 cursor-pointer"
+                        }`}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+
+              {modalError && (
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-medium text-[#C8161F]">
+                  {modalError}
+                </div>
+              )}
 
               {/* Fine Summary */}
               {rescheduleTarget.evalInfo.missedBy === "patient" ? (

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
 import DoctorMissedConsultPanel from "@/components/appointments/DoctorMissedConsultPanel";
+import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import {
   evaluateAppointmentAttendance,
   parseAppointmentNotes,
@@ -953,94 +954,15 @@ export default function DoctorAppointmentsPage() {
         )}
       </main>
 
-      {/* ==================== LIVE TELECONSULT MODAL ==================== */}
+      {/* ==================== LIVE TELECONSULT ROOM ==================== */}
       {inCallModal && currentApt && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4">
-          <div className="bg-[#12161E] text-white rounded-3xl border border-white/10 w-full max-w-4xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl relative">
-            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
-              <div className="flex items-center gap-3">
-                <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
-                <div>
-                  <h3 className="text-lg font-bold">
-                    Teleconsultation in progress with {currentApt.patient.name}
-                  </h3>
-                  <p className="text-xs text-gray-400">
-                    Encrypted WebRTC Channel · Room ID: AE-ROOM-{currentApt.patient.code}
-                  </p>
-                </div>
-              </div>
-              <span className="font-mono text-sm px-3 py-1 rounded-full bg-white/10">
-                Live: {formatTimer(waitTimer)}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-[320px] mb-6">
-              <div className="bg-black/60 rounded-2xl border border-white/10 relative overflow-hidden flex items-center justify-center">
-                <div className="text-center">
-                  <div className="w-20 h-20 rounded-full bg-amber-100 text-[#1D1F22] text-2xl font-bold flex items-center justify-center mx-auto mb-2">
-                    {currentApt.patient.initials}
-                  </div>
-                  <span className="text-sm font-semibold">{currentApt.patient.name}</span>
-                </div>
-                <span className="absolute bottom-3 left-3 text-[11px] bg-black/60 px-2 py-0.5 rounded text-gray-300">
-                  Patient stream
-                </span>
-              </div>
-
-              <div className="bg-black/60 rounded-2xl border border-white/10 relative overflow-hidden flex items-center justify-center">
-                <div className="text-center">
-                  <div className="w-20 h-20 rounded-full bg-rose-200 text-[#E11D48] text-2xl font-bold flex items-center justify-center mx-auto mb-2">
-                    {doctorInitials}
-                  </div>
-                  <span className="text-sm font-semibold">{doctorName} (You)</span>
-                </div>
-                <span className="absolute bottom-3 left-3 text-[11px] bg-black/60 px-2 py-0.5 rounded text-gray-300">
-                  Your feed {isMicMuted ? "(Mic Muted)" : ""} {isVideoOff ? "(Video Off)" : ""}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/10">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsMicMuted(!isMicMuted)}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
-                    isMicMuted ? "bg-red-600 text-white" : "bg-white/15 text-white hover:bg-white/25"
-                  }`}
-                >
-                  {isMicMuted ? "Unmute" : "Mute"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsVideoOff(!isVideoOff)}
-                  className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
-                    isVideoOff ? "bg-red-600 text-white" : "bg-white/15 text-white hover:bg-white/25"
-                  }`}
-                >
-                  {isVideoOff ? "Start Video" : "Stop Video"}
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleStatusChange("completed")}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-lg cursor-pointer"
-                >
-                  End &amp; Complete
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInCallModal(false)}
-                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-lg cursor-pointer"
-                >
-                  Leave Room
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ConsultationVideoRoom
+          appointmentId={currentApt.id}
+          role="doctor"
+          localName={doctorName}
+          remoteName={currentApt.patient.name}
+          onClose={() => setInCallModal(false)}
+        />
       )}
 
       {/* ==================== RECORDS MODAL ==================== */}
