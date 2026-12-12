@@ -19,6 +19,10 @@ const PATIENT_ROUTES = [
 
 function getRequiredRoles(pathname: string): UserRole[] | null {
   if (!pathname) return null;
+  // Public doctor onboarding & public doctor profile views must never be blocked
+  if (pathname === "/doctor/join" || pathname === "/doctor/profile") {
+    return null;
+  }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return ["admin"];
   }
