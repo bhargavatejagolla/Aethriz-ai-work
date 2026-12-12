@@ -910,7 +910,17 @@ export default function DoctorAppointmentsPage() {
                   <div className="flex flex-col gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setInCallModal(true)}
+                      onClick={() => {
+                        setInCallModal(true);
+                        void fetch("/api/appointments", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            appointmentId: currentApt.id,
+                            action: "join_doctor",
+                          }),
+                        }).then(() => void loadWorkspace()).catch(() => {});
+                      }}
                       className="w-full py-3.5 px-6 rounded-2xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold text-sm tracking-wide shadow-[0_12px_28px_rgba(225,29,72,0.35)] hover:shadow-[0_16px_36px_rgba(225,29,72,0.45)] hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer flex items-center justify-center gap-2"
                     >
                       <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">

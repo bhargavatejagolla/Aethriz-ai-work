@@ -618,14 +618,22 @@ function BookingPageContent() {
                       <div className="pt-1">
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setActiveVideoBooking({
                               id: b.id,
                               doctorName: b.doctorName,
                               doctorSpecialty: b.doctorSpecialty,
                               scheduledAt: when,
-                            })
-                          }
+                            });
+                            void fetch("/api/appointments", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                appointmentId: b.id,
+                                action: "join_patient",
+                              }),
+                            }).catch(() => {});
+                          }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#c81922] text-white text-[11px] font-semibold transition-colors cursor-pointer"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
