@@ -45,57 +45,6 @@ export interface ClientCreditStatus {
   } | null;
 }
 
-export const MOCK_USERS: Record<string, { user: UserProfile; password: string; redirect: string }> = {
-  "patient@aethriz.com": {
-    user: {
-      id: "usr-pat-01",
-      name: "Priyadarshini Rao",
-      email: "patient@aethriz.com",
-      phone: "+91 98765 43210",
-      role: "patient",
-      diet: "Vegetarian",
-      goals: ["Blood sugar", "Heart health"],
-      language: "en",
-      gender: "Female",
-      anatomyProfile: "female",
-      ageGroup: "young",
-    },
-    password: "patient123",
-    redirect: "/dashboard",
-  },
-  "doctor@aethriz.com": {
-    user: {
-      id: "doc-ananya-01",
-      name: "Dr. Ananya Rao",
-      email: "doctor@aethriz.com",
-      phone: "+91 98111 22334",
-      role: "doctor",
-      specialty: "Endocrinology & Metabolic Health",
-      language: "en",
-      gender: "Female",
-      anatomyProfile: "female",
-      ageGroup: "adult",
-    },
-    password: "doctor123",
-    redirect: "/doctor-portal",
-  },
-  "admin@aethriz.com": {
-    user: {
-      id: "adm-aeth-01",
-      name: "AETHRIZ Clinical Operations",
-      email: "admin@aethriz.com",
-      phone: "+91 99000 11223",
-      role: "admin",
-      language: "en",
-      gender: "Male",
-      anatomyProfile: "male",
-      ageGroup: "young",
-    },
-    password: "admin123",
-    redirect: "/admin",
-  },
-};
-
 export function parseAethrizEmailIdentity(email: string): {
   role: "patient" | "doctor" | "admin";
   displayName: string;
@@ -109,7 +58,7 @@ export function parseAethrizEmailIdentity(email: string): {
   let role: "patient" | "doctor" | "admin" = "patient";
   if (lastSeg === "doctor" || localPart === "doctor" || localPart.startsWith("dr.")) {
     role = "doctor";
-  } else if (lastSeg === "admin" || localPart === "admin" || clean === "aethriz.ai@gmail.com") {
+  } else if (lastSeg === "admin" || localPart === "admin") {
     role = "admin";
   } else if (lastSeg === "patient" || localPart === "patient") {
     role = "patient";
@@ -146,9 +95,32 @@ export function getSession(): UserProfile | null {
   }
 }
 
+export async function getAuthHeaders(
+  extra?: Record<string, string>
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { ...(extra || {}) };
+  try {
+    const sb = getSupabaseClient();
+    if (sb) {
+      const { data } = await sb.auth.getSession();
+      const token = data?.session?.access_token;
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    }
+  } catch {
+    // ignore storage/session read error
+  }
+  return headers;
+}
+
 export function saveSession(user: UserProfile) {
   if (typeof window === "undefined") return;
-  localStorage.setItem("aethriz_session", JSON.stringify(user));
+  const serialized = JSON.stringify(user);
+  if (localStorage.getItem("aethriz_session") === serialized) {
+    return;
+  }
+  localStorage.setItem("aethriz_session", serialized);
   window.dispatchEvent(new Event("aethriz-session-change"));
 }
 
@@ -276,20 +248,23 @@ export async function fetchCurrentSession(): Promise<{
     };
     saveSession(mappedUser);
 
-    const creditsRes = await invokeEdgeFunction<{
-      credits?: ClientCreditStatus;
-    }>("check-user-credits", { method: "GET" });
+    let credits: ClientCreditStatus | null = null;
+    try {
+      const creditsRes = await invokeEdgeFunction<{
+        credits?: ClientCreditStatus;
+      }>("check-user-credits", { method: "GET" });
+      if (creditsRes.ok) {
+        credits = creditsRes.data?.credits || null;
+      }
+    } catch {
+      // Edge function may not be deployed yet; keep authenticated session intact
+    }
 
     return {
       user: mappedUser,
-      credits: creditsRes.data?.credits || null,
+      credits,
     };
   } catch {
     return { user: null, credits: null };
   }
-}
-
-export function isDemoSession(user: UserProfile | null | undefined): boolean {
-  if (!user?.email) return false;
-  return Boolean(MOCK_USERS[user.email.trim().toLowerCase()]);
 }

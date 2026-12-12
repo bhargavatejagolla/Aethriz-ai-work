@@ -89,23 +89,35 @@ export async function invokeEdgeFunction<T = Record<string, unknown>>(
     headers["x-idempotency-key"] = options.idempotencyKey;
   }
 
-  const res = await fetch(`${supabaseUrl}/functions/v1/${functionName}`, {
-    method: options.method || "POST",
-    headers,
-    body:
-      options.method === "GET" || options.method === "DELETE"
-        ? undefined
-        : JSON.stringify(options.body ?? {}),
-  });
+  try {
+    const res = await fetch(`${supabaseUrl}/functions/v1/${functionName}`, {
+      method: options.method || "POST",
+      headers,
+      body:
+        options.method === "GET" || options.method === "DELETE"
+          ? undefined
+          : JSON.stringify(options.body ?? {}),
+    });
 
-  const payload = (await res.json().catch(() => null)) as
-    | (T & { error?: string })
-    | null;
+    const payload = (await res.json().catch(() => null)) as
+      | (T & { error?: string })
+      | null;
 
-  return {
-    status: res.status,
-    ok: res.ok,
-    data: payload,
-    error: payload?.error,
-  };
+    return {
+      status: res.status,
+      ok: res.ok,
+      data: payload,
+      error: payload?.error,
+    };
+  } catch (err: unknown) {
+    return {
+      status: 0,
+      ok: false,
+      data: null,
+      error:
+        err instanceof Error
+          ? err.message
+          : `Unable to reach edge function '${functionName}'.`,
+    };
+  }
 }

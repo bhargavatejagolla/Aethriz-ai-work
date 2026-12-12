@@ -3,8 +3,8 @@ project_id = "aethriz-website"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "storage"]
-extra_search_path = ["public", "extensions"]
+schemas = ["public", "website", "storage"]
+extra_search_path = ["public", "website", "extensions"]
 max_rows = 1000
 
 [auth]

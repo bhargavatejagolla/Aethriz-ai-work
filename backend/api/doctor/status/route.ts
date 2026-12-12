@@ -1,32 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import { verifyAdminRequest } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
+import { requireAuthUser } from "@backend/lib/authGuard";
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
+
     const { searchParams } = new URL(req.url);
     const userIdParam = searchParams.get("userId")?.trim() || "";
-    const authHeader = req.headers.get("authorization") || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    const isAdmin = Boolean(verifyAdminRequest(req));
 
-    const supabaseAdmin = getSupabaseAdminClient();
-    let targetUserId = userIdParam;
-
-    if (token) {
-      const { data: userData } = await supabaseAdmin.auth.getUser(token);
-      if (userData?.user?.id) {
-        targetUserId = userData.user.id;
-      }
-    }
-
-    if (!targetUserId) {
+    if (userIdParam && userIdParam !== auth.userId && !isAdmin) {
       return NextResponse.json(
-        { success: false, error: "Doctor userId or session is required." },
-        { status: 400 }
+        { success: false, error: "Forbidden: Cannot inspect another clinician's status." },
+        { status: 403 }
       );
     }
 
-    const { data, error } = await supabaseAdmin
+    const targetUserId = isAdmin && userIdParam ? userIdParam : auth.userId;
+
+    const { data, error } = await auth.supabaseAdmin
       .from("doctor_profiles")
       .select("id, user_id, name, specialization, registration_no, verification_status")
       .or(`user_id.eq.${targetUserId},id.eq.${targetUserId}`)

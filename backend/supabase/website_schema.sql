@@ -157,6 +157,25 @@ CREATE TRIGGER trg_website_patients_updated_at
   FOR EACH ROW EXECUTE FUNCTION website.set_updated_at();
 
 -- =============================================================================
+-- 4c. website.user_anatomy_profiles (3D Anatomy Explorer & Visualization Prefs)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS website.user_anatomy_profiles (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'patient' CHECK (role IN ('patient', 'doctor', 'admin')),
+  gender_identity TEXT,
+  anatomy_profile TEXT CHECK (anatomy_profile IN ('male', 'female')),
+  age_group TEXT NOT NULL DEFAULT 'young' CHECK (age_group IN ('child', 'young', 'adult', 'senior')),
+  anatomy_preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_website_user_anatomy_profiles_updated_at ON website.user_anatomy_profiles;
+CREATE TRIGGER trg_website_user_anatomy_profiles_updated_at
+  BEFORE UPDATE ON website.user_anatomy_profiles
+  FOR EACH ROW EXECUTE FUNCTION website.set_updated_at();
+
+-- =============================================================================
 -- 5. website.appointments (Patient <-> Doctor Consultations)
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS website.appointments (
@@ -176,6 +195,9 @@ CREATE TABLE IF NOT EXISTS website.appointments (
 CREATE INDEX IF NOT EXISTS idx_website_appointments_patient_id ON website.appointments (patient_id);
 CREATE INDEX IF NOT EXISTS idx_website_appointments_doctor_id ON website.appointments (doctor_id);
 CREATE INDEX IF NOT EXISTS idx_website_appointments_date ON website.appointments (appointment_date);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_website_appointments_unique_active_slot
+  ON website.appointments (doctor_id, appointment_date)
+  WHERE status <> 'cancelled';
 
 DROP TRIGGER IF EXISTS trg_website_appointments_updated_at ON website.appointments;
 CREATE TRIGGER trg_website_appointments_updated_at
@@ -259,13 +281,14 @@ ALTER TABLE website.user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website.doctor_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website.health_details ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website.patients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE website.user_anatomy_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website.appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website.articles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website.article_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE website.dev_sms_logs ENABLE ROW LEVEL SECURITY;
 
--- website.users policies
+-- website.users policies (prevent self-escalation of role via client UPDATE)
 DROP POLICY IF EXISTS "Users read own website user row" ON website.users;
 CREATE POLICY "Users read own website user row"
   ON website.users FOR SELECT TO authenticated
@@ -274,15 +297,18 @@ CREATE POLICY "Users read own website user row"
 DROP POLICY IF EXISTS "Users insert own website user row" ON website.users;
 CREATE POLICY "Users insert own website user row"
   ON website.users FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = id AND role IN ('user', 'doctor'));
+  WITH CHECK (auth.uid() = id AND role IN ('user', 'patient', 'doctor'));
 
 DROP POLICY IF EXISTS "Users update own website user row" ON website.users;
 CREATE POLICY "Users update own website user row"
   ON website.users FOR UPDATE TO authenticated
   USING (auth.uid() = id)
-  WITH CHECK (auth.uid() = id AND role IN ('user', 'doctor'));
+  WITH CHECK (
+    auth.uid() = id
+    AND role = (SELECT u.role FROM website.users u WHERE u.id = auth.uid())
+  );
 
--- website.user_profiles policies (patients own row; verified doctors can read cohort)
+-- website.user_profiles policies (patients own row; verified doctors ONLY for booked patients)
 DROP POLICY IF EXISTS "Patients manage own profile" ON website.user_profiles;
 CREATE POLICY "Patients manage own profile"
   ON website.user_profiles FOR ALL TO authenticated
@@ -294,8 +320,14 @@ CREATE POLICY "Doctors read patient cohort profiles"
   ON website.user_profiles FOR SELECT TO authenticated
   USING (
     EXISTS (
-      SELECT 1 FROM website.doctor_profiles dp
+      SELECT 1
+      FROM website.doctor_profiles dp
+      JOIN website.appointments a
+        ON (a.doctor_id = dp.id OR a.doctor_id = dp.user_id)
       WHERE dp.user_id = auth.uid()
+        AND dp.verification_status = 'verified'
+        AND a.patient_id = website.user_profiles.user_id
+        AND a.status <> 'cancelled'
     )
   );
 
@@ -329,7 +361,7 @@ CREATE POLICY "Doctors delete own unverified profile"
   ON website.doctor_profiles FOR DELETE TO authenticated
   USING (auth.uid() = user_id AND verification_status = 'pending');
 
--- website.health_details policies
+-- website.health_details policies (strictly own row or verified doctor with care relationship)
 DROP POLICY IF EXISTS "Patients manage own health details" ON website.health_details;
 CREATE POLICY "Patients manage own health details"
   ON website.health_details FOR ALL TO authenticated
@@ -341,12 +373,18 @@ CREATE POLICY "Doctors read patient health details"
   ON website.health_details FOR SELECT TO authenticated
   USING (
     EXISTS (
-      SELECT 1 FROM website.doctor_profiles dp
+      SELECT 1
+      FROM website.doctor_profiles dp
+      JOIN website.appointments a
+        ON (a.doctor_id = dp.id OR a.doctor_id = dp.user_id)
       WHERE dp.user_id = auth.uid()
+        AND dp.verification_status = 'verified'
+        AND a.patient_id = website.health_details.user_id
+        AND a.status <> 'cancelled'
     )
   );
 
--- website.patients policies
+-- website.patients policies (strictly own row or verified doctor with care relationship)
 DROP POLICY IF EXISTS "Patients manage own patient record" ON website.patients;
 CREATE POLICY "Patients manage own patient record"
   ON website.patients FOR ALL TO authenticated
@@ -358,8 +396,47 @@ CREATE POLICY "Doctors read patient records"
   ON website.patients FOR SELECT TO authenticated
   USING (
     EXISTS (
-      SELECT 1 FROM website.doctor_profiles dp
+      SELECT 1
+      FROM website.doctor_profiles dp
+      JOIN website.appointments a
+        ON (a.doctor_id = dp.id OR a.doctor_id = dp.user_id)
       WHERE dp.user_id = auth.uid()
+        AND dp.verification_status = 'verified'
+        AND a.patient_id = website.patients.user_id
+        AND a.status <> 'cancelled'
+    )
+  );
+
+-- website.user_anatomy_profiles policies
+DROP POLICY IF EXISTS "Users can view own anatomy profile" ON website.user_anatomy_profiles;
+CREATE POLICY "Users can view own anatomy profile"
+  ON website.user_anatomy_profiles FOR SELECT TO authenticated
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert own anatomy profile" ON website.user_anatomy_profiles;
+CREATE POLICY "Users can insert own anatomy profile"
+  ON website.user_anatomy_profiles FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update own anatomy profile" ON website.user_anatomy_profiles;
+CREATE POLICY "Users can update own anatomy profile"
+  ON website.user_anatomy_profiles FOR UPDATE TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Doctors can view authorized patient anatomy profiles" ON website.user_anatomy_profiles;
+CREATE POLICY "Doctors can view authorized patient anatomy profiles"
+  ON website.user_anatomy_profiles FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM website.doctor_profiles dp
+      JOIN website.appointments a
+        ON (a.doctor_id = dp.id OR a.doctor_id = dp.user_id)
+      WHERE dp.user_id = auth.uid()
+        AND dp.verification_status = 'verified'
+        AND a.patient_id = website.user_anatomy_profiles.user_id
+        AND a.status <> 'cancelled'
     )
   );
 
@@ -379,7 +456,14 @@ CREATE POLICY "Participants read own appointments"
 DROP POLICY IF EXISTS "Patients book appointments" ON website.appointments;
 CREATE POLICY "Patients book appointments"
   ON website.appointments FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = patient_id);
+  WITH CHECK (
+    auth.uid() = patient_id
+    AND EXISTS (
+      SELECT 1 FROM website.doctor_profiles dp
+      WHERE (dp.id = appointments.doctor_id OR dp.user_id = appointments.doctor_id)
+        AND dp.verification_status = 'verified'
+    )
+  );
 
 DROP POLICY IF EXISTS "Participants update own appointments" ON website.appointments;
 CREATE POLICY "Participants update own appointments"
@@ -389,11 +473,13 @@ CREATE POLICY "Participants update own appointments"
     OR auth.uid() = doctor_id
     OR EXISTS (
       SELECT 1 FROM website.doctor_profiles dp
-      WHERE dp.user_id = auth.uid() AND dp.id = appointments.doctor_id
+      WHERE dp.user_id = auth.uid()
+        AND dp.verification_status = 'verified'
+        AND dp.id = appointments.doctor_id
     )
   );
 
--- website.articles policies
+-- website.articles & website.article_reviews policies
 DROP POLICY IF EXISTS "Public reads published articles" ON website.articles;
 CREATE POLICY "Public reads published articles"
   ON website.articles FOR SELECT TO anon, authenticated
@@ -417,4 +503,68 @@ CREATE POLICY "Doctors submit articles"
         AND dp.verification_status = 'verified'
         AND (dp.id = articles.doctor_id OR dp.user_id = articles.doctor_id)
     )
+  );
+
+DROP POLICY IF EXISTS "Doctors read reviews for own articles" ON website.article_reviews;
+CREATE POLICY "Doctors read reviews for own articles"
+  ON website.article_reviews FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM website.articles a
+      JOIN website.doctor_profiles dp ON (dp.id = a.doctor_id OR dp.user_id = a.doctor_id)
+      WHERE a.id = article_reviews.article_id AND dp.user_id = auth.uid()
+    )
+  );
+
+-- =============================================================================
+-- 9. Storage Buckets & Strict Folder Ownership Policies
+-- =============================================================================
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'doctor-documents',
+  'doctor-documents',
+  false,
+  10485760,
+  ARRAY['application/pdf', 'image/png', 'image/jpeg', 'image/webp']
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'article-images',
+  'article-images',
+  true,
+  10485760,
+  ARRAY['image/png', 'image/jpeg', 'image/webp']
+)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Doctors upload own verification docs" ON storage.objects;
+CREATE POLICY "Doctors upload own verification docs"
+  ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'doctor-documents'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+DROP POLICY IF EXISTS "Doctors read own verification docs" ON storage.objects;
+CREATE POLICY "Doctors read own verification docs"
+  ON storage.objects FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'doctor-documents'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+DROP POLICY IF EXISTS "Public reads article images" ON storage.objects;
+CREATE POLICY "Public reads article images"
+  ON storage.objects FOR SELECT TO anon, authenticated
+  USING (bucket_id = 'article-images');
+
+DROP POLICY IF EXISTS "Authenticated doctors upload article images" ON storage.objects;
+CREATE POLICY "Authenticated doctors upload article images"
+  ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'article-images'
+    AND (storage.foldername(name))[1] = auth.uid()::text
   );

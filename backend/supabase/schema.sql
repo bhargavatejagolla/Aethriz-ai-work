@@ -1,4 +1,10 @@
-﻿-- =============================================================================
+-- =============================================================================
+-- DEPRECATED LEGACY DRAFT (DO NOT RUN ON SHARED SUPABASE PROJECT)
+-- Superseded by `backend/supabase/website_schema.sql` and
+-- `backend/supabase/migrations/20261212000001_website_rls_hardening.sql`.
+-- Kept only for historical reference; running this creates `public.profiles`
+-- and triggers colliding with the mobile app team's `public` schema.
+-- =============================================================================
 -- AETHRIZ AI Healthcare And Advanced Research Private Limited
 -- Official Database Migration & Role-Based Security Schema (Ref: AAHAAR/NTC/2026-27/02)
 -- Target Platform: Supabase PostgreSQL 15+

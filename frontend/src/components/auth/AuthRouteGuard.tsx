@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { getSession, fetchCurrentSession, type UserRole } from "@/lib/auth";
+import { clearSession, fetchCurrentSession, type UserRole } from "@/lib/auth";
 
 const PATIENT_ROUTES = [
   "/dashboard",
@@ -17,6 +17,11 @@ const PATIENT_ROUTES = [
   "/subscription",
 ];
 
+const ADMIN_ROLES: UserRole[] = ["admin"];
+const DOCTOR_ROLES: UserRole[] = ["doctor"];
+const NURSE_ROLES: UserRole[] = ["nurse", "doctor", "admin"];
+const PATIENT_ROLES: UserRole[] = ["patient"];
+
 function getRequiredRoles(pathname: string): UserRole[] | null {
   if (!pathname) return null;
   // Public doctor onboarding & public doctor profile views must never be blocked
@@ -24,16 +29,16 @@ function getRequiredRoles(pathname: string): UserRole[] | null {
     return null;
   }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    return ["admin"];
+    return ADMIN_ROLES;
   }
   if (pathname === "/doctor-portal" || pathname === "/doctor" || pathname.startsWith("/doctor/")) {
-    return ["doctor"];
+    return DOCTOR_ROLES;
   }
   if (pathname === "/nurse-queue" || pathname.startsWith("/nurse-queue/")) {
-    return ["nurse", "doctor", "admin"];
+    return NURSE_ROLES;
   }
   if (PATIENT_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`))) {
-    return ["patient"];
+    return PATIENT_ROLES;
   }
   return null;
 }
@@ -60,8 +65,9 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
 
   useEffect(() => {
     let cancelled = false;
+    const rolesForPath = getRequiredRoles(pathname);
 
-    if (!requiredRoles) {
+    if (!rolesForPath) {
       setAuthorized(true);
       return;
     }
@@ -69,53 +75,52 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
     setAuthorized(false);
 
     const verify = async () => {
-      // 1. Check httpOnly admin cookie first when visiting admin routes (or as fallback)
-      let adminCookieRole: UserRole | null = null;
-      if (requiredRoles.includes("admin")) {
-        try {
-          const res = await fetch("/api/auth/admin-login", {
-            method: "GET",
-            cache: "no-store",
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (data?.authenticated && data?.user?.role === "admin") {
-              adminCookieRole = "admin";
+      try {
+        // 1. Check httpOnly admin cookie first when visiting admin routes
+        if (rolesForPath.includes("admin")) {
+          try {
+            const res = await fetch("/api/auth/admin-login", {
+              method: "GET",
+              cache: "no-store",
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data?.authenticated && data?.user?.role === "admin") {
+                if (!cancelled) setAuthorized(true);
+                return;
+              }
             }
+          } catch {
+            // ignore and fall through to Supabase session check
           }
-        } catch {
-          // ignore
         }
-      }
 
-      if (cancelled) return;
+        if (cancelled) return;
 
-      if (adminCookieRole && requiredRoles.includes("admin")) {
-        setAuthorized(true);
-        return;
-      }
-
-      // 2. Check client session (aethriz_session) or Supabase session
-      let sessionUser = getSession();
-      if (!sessionUser) {
+        // 2. Always verify active Supabase session & DB role (never trust localStorage alone)
         const { user: serverUser } = await fetchCurrentSession();
         if (cancelled) return;
-        sessionUser = serverUser;
-      }
 
-      if (!sessionUser) {
-        setAuthorized(false);
-        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-        return;
-      }
+        if (!serverUser) {
+          clearSession();
+          setAuthorized(false);
+          router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+          return;
+        }
 
-      if (!requiredRoles.includes(sessionUser.role)) {
-        setAuthorized(false);
-        router.replace(getRoleHome(sessionUser.role));
-        return;
-      }
+        if (!rolesForPath.includes(serverUser.role)) {
+          setAuthorized(false);
+          router.replace(getRoleHome(serverUser.role));
+          return;
+        }
 
-      setAuthorized(true);
+        setAuthorized(true);
+      } catch {
+        if (!cancelled) {
+          setAuthorized(false);
+          router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        }
+      }
     };
 
     void verify();
@@ -132,7 +137,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
       window.removeEventListener("aethriz-session-change", handleSessionChange);
       window.removeEventListener("storage", handleSessionChange);
     };
-  }, [pathname, requiredRoles, router]);
+  }, [pathname, router]);
 
   if (requiredRoles && !authorized) {
     return (

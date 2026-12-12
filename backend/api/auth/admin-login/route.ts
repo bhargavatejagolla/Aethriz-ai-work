@@ -1,7 +1,8 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import {
   ADMIN_COOKIE_NAME,
   createAdminToken,
+  getAdminCredentials,
   isValidAdminCredentials,
   verifyAdminRequest,
 } from "@backend/lib/adminAuth";
@@ -31,6 +32,16 @@ export async function POST(req: NextRequest) {
     const { email, password } = await req.json();
     const cleanEmail = String(email || "").trim().toLowerCase();
     const providedPassword = String(password || "");
+
+    if (!getAdminCredentials()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Administrator authentication is not configured on the server.",
+        },
+        { status: 503 }
+      );
+    }
 
     if (!isValidAdminCredentials(cleanEmail, providedPassword)) {
       return NextResponse.json(

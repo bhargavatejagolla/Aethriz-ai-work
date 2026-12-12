@@ -17,7 +17,7 @@ import {
   Apple,
   Droplets,
 } from "lucide-react";
-import { getSession, isDemoSession, UserProfile, fetchCurrentSession, ClientCreditStatus } from "@/lib/auth";
+import { getSession, UserProfile, fetchCurrentSession, ClientCreditStatus } from "@/lib/auth";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import { getLatestHealthReport, PatientHealthReport } from "@/lib/patientStore";
@@ -67,17 +67,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const session = getSession();
-    setUser(
-      session || {
-        id: "usr-pat-01",
-        name: "Priyadarshini Rao",
-        email: "patient@aethriz.com",
-        role: "patient",
-        diet: "Vegetarian",
-        goals: ["Blood sugar", "Heart health"],
-        language: "en",
-      }
-    );
+    if (session) {
+      setUser(session);
+    }
 
     const rep = getLatestHealthReport();
     if (rep) setHealthReport(rep);
@@ -89,13 +81,9 @@ export default function DashboardPage() {
   }, []);
 
   const firstName = (user?.name || "Friend").replace(/^Dr\.?\s+/i, "").split(" ")[0];
-  const hasTelemetry = Boolean(healthReport || isDemoSession(user));
+  const hasTelemetry = Boolean(healthReport);
 
-  const overallScore = healthReport
-    ? healthReport.vitalityScore
-    : isDemoSession(user)
-    ? 86
-    : 0;
+  const overallScore = healthReport ? healthReport.vitalityScore : 0;
 
   const pillars = [
     {
@@ -106,8 +94,6 @@ export default function DashboardPage() {
           : healthReport.bpCategory === "Elevated"
           ? 80
           : 64
-        : isDemoSession(user)
-        ? 82
         : 0,
       icon: HeartPulse,
     },
@@ -119,8 +105,6 @@ export default function DashboardPage() {
           : healthReport.sugarCategory === "Borderline"
           ? 72
           : 58
-        : isDemoSession(user)
-        ? 74
         : 0,
       icon: Droplets,
     },
@@ -130,8 +114,6 @@ export default function DashboardPage() {
         ? healthReport.activityLevel === "Active" || healthReport.activityLevel === "Moderate"
           ? 92
           : 82
-        : isDemoSession(user)
-        ? 90
         : 0,
       icon: Apple,
     },
@@ -141,8 +123,6 @@ export default function DashboardPage() {
         ? healthReport.sleepHours >= 7 && healthReport.sleepHours <= 9
           ? 92
           : Math.max(58, Math.round((healthReport.sleepHours / 7.5) * 86))
-        : isDemoSession(user)
-        ? 88
         : 0,
       icon: Moon,
     },

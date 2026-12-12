@@ -264,7 +264,10 @@ export default function MyProfilePage() {
     if (mappedProfile) {
       fetch("/api/anatomy-profile", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ anatomyProfile: mappedProfile, genderIdentity: gender }),
       }).catch(() => {});
     }

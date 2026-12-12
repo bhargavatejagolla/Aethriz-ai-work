@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import {
+  getSupabaseAdminClient,
+  isAuthorizedAdminEmail,
+} from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 
 export async function POST(req: NextRequest) {
@@ -31,7 +34,7 @@ export async function POST(req: NextRequest) {
       (typeof meta.name === "string" && meta.name) ||
       (email ? email.split("@")[0] : "AETHRIZ User");
 
-    if (email === "aethriz.ai@gmail.com") {
+    if (email && isAuthorizedAdminEmail(email)) {
       return NextResponse.json({
         success: true,
         user: {

@@ -8,7 +8,7 @@ import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import { parseAppointmentNotes } from "@/lib/appointmentAttendance";
-import { getSession, UserProfile } from "@/lib/auth";
+import { getSession, getAuthHeaders, UserProfile } from "@/lib/auth";
 import {
   getLatestHealthReport,
   PatientHealthReport,
@@ -345,6 +345,7 @@ function BookingPageContent() {
       const uid = explicitUid || authData?.session?.user?.id || getSession()?.id || "";
       if (!uid) return;
       const res = await fetch(`/api/appointments?patientId=${encodeURIComponent(uid)}`, {
+        headers: await getAuthHeaders(),
         cache: "no-store",
       });
       const json = await res.json().catch(() => ({}));

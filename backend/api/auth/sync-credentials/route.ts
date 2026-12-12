@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import { isAuthorizedAdminEmail } from "@backend/lib/adminAuth";
+import { requireAuthUser } from "@backend/lib/authGuard";
 
 /**
  * Server-side Credential & Profile Sync Endpoint
@@ -24,6 +25,10 @@ function parseExperienceYears(raw: unknown): number {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
+
+    const { supabaseAdmin } = auth;
     const {
       userId,
       email,
@@ -42,6 +47,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (String(userId).trim() !== auth.userId) {
+      return NextResponse.json(
+        { error: "Forbidden: You can only synchronize your own account credentials." },
+        { status: 403 }
+      );
+    }
+
     const cleanEmail = String(email).trim().toLowerCase();
     const localPart = cleanEmail.split("@")[0] || "";
     const userRole =
@@ -50,7 +62,7 @@ export async function POST(req: NextRequest) {
         : "patient";
 
     if (
-      cleanEmail === "aethriz.ai@gmail.com" ||
+      isAuthorizedAdminEmail(cleanEmail) ||
       localPart === "admin" ||
       localPart.endsWith(".admin") ||
       role === "admin"
@@ -61,7 +73,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const supabaseAdmin = getSupabaseAdminClient();
+    // Prevent role-escalation switching on an already provisioned account
+    const [{ data: existingDbUser }, { data: existingDocCheck }] = await Promise.all([
+      supabaseAdmin.from("users").select("role").eq("id", auth.userId).maybeSingle(),
+      supabaseAdmin.from("doctor_profiles").select("id").eq("user_id", auth.userId).maybeSingle(),
+    ]);
+
+    if (existingDbUser?.role === "admin") {
+      return NextResponse.json(
+        { error: "Admin accounts cannot be modified via registration." },
+        { status: 403 }
+      );
+    }
+    if (
+      (existingDbUser?.role === "user" && userRole === "doctor") ||
+      ((existingDbUser?.role === "doctor" || existingDocCheck?.id) && userRole === "patient")
+    ) {
+      return NextResponse.json(
+        { error: "Account role cannot be switched after registration." },
+        { status: 403 }
+      );
+    }
 
     // 1. Update Supabase Auth user record with email, phone, password (if provided) & pre-confirm
     const cleanPhone = typeof phone === "string" ? phone.trim() : "";

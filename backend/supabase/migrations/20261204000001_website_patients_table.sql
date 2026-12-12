@@ -57,8 +57,14 @@ CREATE POLICY "Doctors read patient records"
   ON website.patients FOR SELECT TO authenticated
   USING (
     EXISTS (
-      SELECT 1 FROM website.doctor_profiles dp
+      SELECT 1
+      FROM website.doctor_profiles dp
+      JOIN website.appointments a
+        ON (a.doctor_id = dp.id OR a.doctor_id = dp.user_id)
       WHERE dp.user_id = auth.uid()
+        AND dp.verification_status = 'verified'
+        AND a.patient_id = website.patients.user_id
+        AND a.status <> 'cancelled'
     )
   );
 

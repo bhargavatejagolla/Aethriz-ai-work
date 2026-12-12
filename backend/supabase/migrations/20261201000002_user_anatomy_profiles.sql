@@ -29,15 +29,20 @@ CREATE POLICY "Users can update own anatomy profile"
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
--- Doctors can read anatomy profiles only for patients who have appointments with them
+-- Verified doctors can read anatomy profiles only for patients who have appointments with them
+DROP POLICY IF EXISTS "Doctors can view authorized patient anatomy profiles" ON website.user_anatomy_profiles;
 CREATE POLICY "Doctors can view authorized patient anatomy profiles"
   ON website.user_anatomy_profiles
   FOR SELECT
   USING (
     EXISTS (
       SELECT 1
-      FROM public.appointments a
-      WHERE a.patient_id = user_anatomy_profiles.user_id
-        AND a.doctor_id = auth.uid()
+      FROM website.doctor_profiles dp
+      JOIN website.appointments a
+        ON (a.doctor_id = dp.id OR a.doctor_id = dp.user_id)
+      WHERE dp.user_id = auth.uid()
+        AND dp.verification_status = 'verified'
+        AND a.patient_id = user_anatomy_profiles.user_id
+        AND a.status <> 'cancelled'
     )
   );

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import { getSupabaseAdminClient, verifyAdminRequest } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 import type { DoctorAvailability, Json } from "@backend/lib/supabase/database.types";
+import { requireAuthUser, resolveOptionalAuthUser } from "@backend/lib/authGuard";
 
 function parseAvailability(avail: DoctorAvailability | Json | null | undefined): DoctorAvailability {
   if (typeof avail === "object" && avail !== null && !Array.isArray(avail)) {
@@ -22,33 +23,14 @@ function parseExperienceYears(raw: unknown): number {
   return match ? Math.max(0, parseInt(match[0], 10)) : 0;
 }
 
-async function resolveDoctorIdentity(req: NextRequest, explicitId?: string) {
-  const supabaseAdmin = getSupabaseAdminClient();
-  const authHeader = req.headers.get("authorization") || "";
-  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-  let authUserId = "";
-
-  if (token) {
-    try {
-      const { data } = await supabaseAdmin.auth.getUser(token);
-      if (data?.user?.id) authUserId = data.user.id;
-    } catch {
-      // ignore invalid token
-    }
-  }
-
-  return {
-    supabaseAdmin,
-    lookupId: (explicitId || authUserId || "").trim(),
-    authUserId,
-  };
-}
-
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const idParam = searchParams.get("id") || searchParams.get("userId") || "";
-    const { supabaseAdmin, lookupId } = await resolveDoctorIdentity(req, idParam);
+    const idParam = (searchParams.get("id") || searchParams.get("userId") || "").trim();
+    const auth = await resolveOptionalAuthUser(req);
+    const isAdmin = Boolean(verifyAdminRequest(req));
+    const supabaseAdmin = auth?.supabaseAdmin || getSupabaseAdminClient();
+    const lookupId = idParam || auth?.userId || "";
 
     if (!lookupId) {
       return NextResponse.json(
@@ -73,18 +55,36 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: true, found: false, doctor: null });
     }
 
-    const [userRes, authRes] = await Promise.all([
-      supabaseAdmin
-        .from("users")
-        .select("email, role, status")
-        .eq("id", doc.user_id)
-        .maybeSingle(),
-      supabaseAdmin.auth.admin.getUserById(doc.user_id).catch(() => ({ data: { user: null } })),
-    ]);
+    const isOwnerOrAdmin = isAdmin || (auth !== null && auth.userId === doc.user_id);
+
+    // Public/non-owner callers cannot view unverified/rejected doctors
+    if (!isOwnerOrAdmin && doc.verification_status !== "verified") {
+      return NextResponse.json({ success: true, found: false, doctor: null });
+    }
 
     const avail = parseAvailability(doc.availability);
-    const authUser = authRes?.data?.user || null;
-    const authMeta = (authUser?.user_metadata || {}) as Record<string, unknown>;
+    let resolvedEmail = "";
+    let resolvedPhone = "";
+    let authMeta: Record<string, unknown> = {};
+
+    if (isOwnerOrAdmin) {
+      const [userRes, authRes] = await Promise.all([
+        supabaseAdmin
+          .from("users")
+          .select("email, role, status")
+          .eq("id", doc.user_id)
+          .maybeSingle(),
+        supabaseAdmin.auth.admin.getUserById(doc.user_id).catch(() => ({ data: { user: null } })),
+      ]);
+
+      const authUser = authRes?.data?.user || null;
+      authMeta = (authUser?.user_metadata || {}) as Record<string, unknown>;
+      resolvedEmail = userRes.data?.email || authUser?.email || "";
+      resolvedPhone =
+        String(avail.phone || "") ||
+        authUser?.phone ||
+        (typeof authMeta.phone === "string" ? authMeta.phone : "");
+    }
 
     const hospital = String(avail.hospital || authMeta.hospital || "");
     const rawBio = doc.bio || "";
@@ -100,11 +100,19 @@ export async function GET(req: NextRequest) {
         id: doc.id,
         userId: doc.user_id,
         name: doc.name || "Clinician",
-        email: userRes.data?.email || authUser?.email || "",
-        phone:
-          String(avail.phone || "") ||
-          authUser?.phone ||
-          (typeof authMeta.phone === "string" ? authMeta.phone : ""),
+        ...(isOwnerOrAdmin
+          ? {
+              email: resolvedEmail,
+              phone: resolvedPhone,
+              documentName: String(avail.document || ""),
+              documentPath: String(avail.documentPath || ""),
+            }
+          : {
+              email: "",
+              phone: "",
+              documentName: "",
+              documentPath: "",
+            }),
         specialization: doc.specialization || "General Medicine",
         qualification: doc.qualification || (typeof authMeta.qualification === "string" ? authMeta.qualification : ""),
         experience: doc.experience ?? 0,
@@ -119,8 +127,6 @@ export async function GET(req: NextRequest) {
         languages: Array.isArray(avail.languages) ? avail.languages : ["English"],
         videoFee: typeof avail.videoFee === "number" ? avail.videoFee : 800,
         clinicFee: typeof avail.clinicFee === "number" ? avail.clinicFee : 1000,
-        documentName: String(avail.document || ""),
-        documentPath: String(avail.documentPath || ""),
         verificationStatus: doc.verification_status || "pending",
         profileImage: doc.profile_image || null,
         createdAt: doc.created_at,
@@ -137,23 +143,34 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { supabaseAdmin, lookupId } = await resolveDoctorIdentity(req, body?.userId || body?.id);
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
 
-    if (!lookupId) {
+    const { supabaseAdmin, userId } = auth;
+    const body = await req.json();
+    const requestedUserId = typeof body?.userId === "string" ? body.userId.trim() : "";
+
+    if (requestedUserId && requestedUserId !== userId) {
       return NextResponse.json(
-        { success: false, error: "Doctor id or authenticated session is required." },
-        { status: 400 }
+        { success: false, error: "Forbidden: You can only update your own doctor profile." },
+        { status: 403 }
       );
     }
 
     const { data: existingDoc } = await supabaseAdmin
       .from("doctor_profiles")
       .select("*")
-      .or(`id.eq.${lookupId},user_id.eq.${lookupId}`)
+      .eq("user_id", userId)
       .maybeSingle();
 
-    const targetUserId = existingDoc?.user_id || lookupId;
+    if (typeof body?.id === "string" && body.id.trim() && existingDoc && body.id.trim() !== existingDoc.id && body.id.trim() !== userId) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Doctor profile ownership mismatch." },
+        { status: 403 }
+      );
+    }
+
+    const targetUserId = userId;
     const existingAvail = parseAvailability(existingDoc?.availability);
 
     const updatedAvail: DoctorAvailability = {

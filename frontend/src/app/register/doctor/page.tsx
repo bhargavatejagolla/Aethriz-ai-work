@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { saveSession, UserProfile } from "@/lib/auth";
+import { saveSession, getAuthHeaders, UserProfile } from "@/lib/auth";
 import RoleToggle from "@/components/auth/RoleToggle";
 import MobileOtpSection from "@/components/auth/MobileOtpSection";
 import DoctorPendingConfirmation from "@/components/auth/DoctorPendingConfirmation";
@@ -258,6 +258,7 @@ export default function DoctorRegisterPage() {
         formData.append("userId", userId);
         const uploadRes = await fetch("/api/doctors/upload-document", {
           method: "POST",
+          headers: await getAuthHeaders(),
           body: formData,
         });
         const uploadJson = await uploadRes.json().catch(() => ({}));

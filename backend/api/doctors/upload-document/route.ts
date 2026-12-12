@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 import type { DoctorAvailability, Json } from "@backend/lib/supabase/database.types";
+import { requireAuthUser } from "@backend/lib/authGuard";
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -20,10 +20,20 @@ function parseAvailability(avail: DoctorAvailability | Json | null | undefined):
 
 export async function POST(req: NextRequest) {
   try {
-    const supabaseAdmin = getSupabaseAdminClient();
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
+
+    const { supabaseAdmin, userId } = auth;
     const formData = await req.formData();
     const file = formData.get("file");
-    const fallbackUserId = String(formData.get("userId") || "").trim();
+    const submittedUserId = String(formData.get("userId") || "").trim();
+
+    if (submittedUserId && submittedUserId !== userId) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Cannot upload documents for another clinician." },
+        { status: 403 }
+      );
+    }
 
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -47,36 +57,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Resolve authenticated user from Bearer token or verified userId matching doctor_profiles
-    let resolvedUserId = "";
-    const authHeader = req.headers.get("authorization");
-    if (authHeader?.startsWith("Bearer ")) {
-      const token = authHeader.slice(7).trim();
-      if (token) {
-        const { data: userData } = await supabaseAdmin.auth.getUser(token);
-        if (userData?.user?.id) {
-          resolvedUserId = userData.user.id;
-        }
-      }
-    }
-
-    if (!resolvedUserId && fallbackUserId) {
-      const { data: docRow } = await supabaseAdmin
-        .from("doctor_profiles")
-        .select("user_id")
-        .eq("user_id", fallbackUserId)
-        .maybeSingle();
-      if (docRow?.user_id) {
-        resolvedUserId = docRow.user_id;
-      }
-    }
-
-    if (!resolvedUserId) {
-      return NextResponse.json(
-        { success: false, error: "Authenticated doctor account is required to upload verification documents." },
-        { status: 401 }
-      );
-    }
+    const resolvedUserId = userId;
 
     // Ensure private bucket exists
     const { data: existingBuckets } = await supabaseAdmin.storage.listBuckets();

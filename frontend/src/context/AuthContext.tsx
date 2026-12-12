@@ -1,41 +1,8 @@
-﻿"use client";
+"use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { AuthContextType, UserProfile, UserRole } from "@/types/auth";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
-
-const MOCK_PROFILES: Record<UserRole, UserProfile> = {
-  patient: {
-    id: "usr-pat-1049",
-    email: "marcus.vance@gmail.com",
-    fullName: "Marcus Vance",
-    role: "patient",
-    department: "Cardiometabolic Care Cohort",
-  },
-  doctor: {
-    id: "usr-doc-8942",
-    email: "sarah.lin@stanford.edu",
-    fullName: "Dr. Sarah Lin, MD, FACC",
-    role: "doctor",
-    department: "Cardiovascular Medicine",
-    licenseNo: "NPI-1849204918",
-  },
-  nurse: {
-    id: "usr-nur-3301",
-    email: "ananya.sharma@aethriz.com",
-    fullName: "Ananya Sharma, RN, BSN",
-    role: "nurse",
-    department: "Clinical Triage & Telemetry",
-    licenseNo: "MCI-RN-884210",
-  },
-  admin: {
-    id: "usr-adm-0001",
-    email: "secops@aethriz.com",
-    fullName: "Aethriz SecOps Admin",
-    role: "admin",
-    department: "Platform Governance & Compliance",
-  },
-};
 
 export function getRoleRedirectPath(role: UserRole): string {
   switch (role) {
@@ -257,15 +224,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: false, error: "Authentication failed" };
   };
 
-  const login = (role: UserRole, email?: string) => {
-    const profile = { ...MOCK_PROFILES[role] };
-    if (email) profile.email = email;
-    setUser(profile);
-    try {
-      localStorage.setItem("aethriz_auth_user", JSON.stringify(profile));
-    } catch {
-      // storage unavailable
-    }
+  const login = (_role: UserRole, _email?: string) => {
+    console.warn("[AuthContext] Mock role-based login is disabled. Use loginWithSupabase instead.");
   };
 
   const registerUser = (profile: UserProfile) => {

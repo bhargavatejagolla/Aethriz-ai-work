@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ShieldCheck, HeartPulse, Sparkles, Lock } from "lucide-react";
-import { saveSession, fetchCurrentSession, parseAethrizEmailIdentity } from "@/lib/auth";
+import { saveSession, fetchCurrentSession, parseAethrizEmailIdentity, getAuthHeaders } from "@/lib/auth";
 import { setStoredLanguage } from "@/lib/language";
 import { getSupabaseClient, invokeEdgeFunction } from "@/lib/supabase/client";
 import { sendPhoneOtp, verifyPhoneOtp } from "@backend/lib/supabase";
@@ -178,15 +178,18 @@ export default function LoginPage() {
           }
         }
 
-        // 2. Allow administrator sign-in via server admin-login endpoint
-        if (cleanEmail === "aethriz.ai@gmail.com") {
-          const adminRes = await fetch("/api/auth/admin-login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: cleanEmail, password }),
-          });
+        // 2. Allow administrator sign-in via server admin-login endpoint (validated server-side)
+        const adminRes = await fetch("/api/auth/admin-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail, password }),
+        }).catch(() => null);
+        if (adminRes?.ok) {
           const adminJson = await adminRes.json().catch(() => ({}));
-          if (adminRes.ok && adminJson.success) {
+          if (adminJson.success) {
+            if (supabase) {
+              await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+            }
             saveSession(adminJson.user);
             setSuccessRole("admin");
             router.replace("/admin");
@@ -263,10 +266,12 @@ export default function LoginPage() {
         let resolvedRole: "patient" | "doctor" | "admin" =
           meta.role === "doctor" || meta.role === "admin" ? meta.role : "patient";
 
-        // Query website schema directly for res.user.id (essential when dev-otp creates/verifies without browser session)
+        const otpAuthHeaders = await getAuthHeaders();
+
+        // Query website schema directly for res.user.id with authenticated Bearer JWT
         const docLookup = await fetch(
           `/api/doctor/profile?userId=${encodeURIComponent(res.user.id)}`,
-          { cache: "no-store" }
+          { headers: otpAuthHeaders, cache: "no-store" }
         )
           .then((r) => r.json().catch(() => null))
           .catch(() => null);
@@ -291,7 +296,7 @@ export default function LoginPage() {
         } else {
           const patientLookup = await fetch(
             `/api/patient/data?userId=${encodeURIComponent(res.user.id)}`,
-            { cache: "no-store" }
+            { headers: otpAuthHeaders, cache: "no-store" }
           )
             .then((r) => r.json().catch(() => null))
             .catch(() => null);

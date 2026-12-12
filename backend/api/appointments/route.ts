@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
+import { getDoctorProfileByUserId, requireAuthUser } from "@backend/lib/authGuard";
 import {
   parseAppointmentNotes,
   serializeAppointmentNotes,
@@ -11,11 +12,10 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const doctorId = (searchParams.get("doctorId") || "").trim();
-    const patientId = (searchParams.get("patientId") || searchParams.get("userId") || "").trim();
-
-    const supabaseAdmin = getSupabaseAdminClient();
+    const requestedPatientId = (searchParams.get("patientId") || searchParams.get("userId") || "").trim();
 
     if (doctorId) {
+      const supabaseAdmin = getSupabaseAdminClient();
       const { data: docRow } = await supabaseAdmin
         .from("doctor_profiles")
         .select("id, user_id")
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
 
       const { data: docAppts, error: docErr } = await supabaseAdmin
         .from("appointments")
-        .select("id, appointment_date, status")
+        .select("appointment_date")
         .in("doctor_id", ids)
         .neq("status", "cancelled");
 
@@ -42,12 +42,18 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    if (!patientId) {
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
+
+    if (requestedPatientId && requestedPatientId !== auth.userId) {
       return NextResponse.json(
-        { success: false, error: "patientId or doctorId is required." },
-        { status: 400 }
+        { success: false, error: "Forbidden: You can only view your own appointments." },
+        { status: 403 }
       );
     }
+
+    const { supabaseAdmin } = auth;
+    const patientId = auth.userId;
 
     const { data: appts, error } = await supabaseAdmin
       .from("appointments")
@@ -109,24 +115,21 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
+
+    const { supabaseAdmin } = auth;
     const body = (await req.json()) as Record<string, unknown>;
-    const supabaseAdmin = getSupabaseAdminClient();
+    const requestedUserId = typeof body.userId === "string" ? body.userId.trim() : "";
 
-    let userId = typeof body.userId === "string" ? body.userId.trim() : "";
-    const authHeader = req.headers.get("authorization") || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-    if (token) {
-      const { data: authData } = await supabaseAdmin.auth.getUser(token);
-      if (authData?.user?.id) userId = authData.user.id;
-    }
-
-    if (!userId) {
+    if (requestedUserId && requestedUserId !== auth.userId) {
       return NextResponse.json(
-        { success: false, error: "Please sign in with a patient account to book." },
-        { status: 401 }
+        { success: false, error: "Forbidden: Cannot book an appointment for another user." },
+        { status: 403 }
       );
     }
 
+    const userId = auth.userId;
     const rawDoctorId = typeof body.doctorId === "string" ? body.doctorId.trim() : "";
     const doctorName = typeof body.doctorName === "string" ? body.doctorName.trim() : "";
     const scheduledAt =
@@ -148,43 +151,57 @@ export async function POST(req: NextRequest) {
     }
     const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 
-    // Resolve UUID doctor_profiles.id
-    let resolvedDoctorId: string | null = null;
+    // Resolve UUID doctor_profiles.id and enforce verified status
+    let resolvedDoctor: { id: string; verification_status: string | null } | null = null;
     if (/^[0-9a-f-]{36}$/i.test(rawDoctorId)) {
       const { data: docById } = await supabaseAdmin
         .from("doctor_profiles")
-        .select("id")
+        .select("id, verification_status")
         .or(`id.eq.${rawDoctorId},user_id.eq.${rawDoctorId}`)
         .maybeSingle();
-      if (docById?.id) resolvedDoctorId = docById.id;
+      if (docById?.id) resolvedDoctor = docById;
     }
 
-    if (!resolvedDoctorId && doctorName) {
+    if (!resolvedDoctor && doctorName) {
       const { data: docByName } = await supabaseAdmin
         .from("doctor_profiles")
-        .select("id")
+        .select("id, verification_status")
         .ilike("name", doctorName)
         .limit(1)
         .maybeSingle();
-      if (docByName?.id) resolvedDoctorId = docByName.id;
+      if (docByName?.id) resolvedDoctor = docByName;
     }
 
-    // Check duplicate active slot for the same doctor & scheduled time
-    if (resolvedDoctorId) {
-      const { data: conflict } = await supabaseAdmin
-        .from("appointments")
-        .select("id, status")
-        .eq("doctor_id", resolvedDoctorId)
-        .eq("appointment_date", scheduledAt)
-        .neq("status", "cancelled")
-        .limit(1);
+    if (!resolvedDoctor?.id) {
+      return NextResponse.json(
+        { success: false, error: "Selected clinician was not found." },
+        { status: 404 }
+      );
+    }
 
-      if (conflict && conflict.length > 0) {
-        return NextResponse.json(
-          { success: false, error: "This consultation slot is already booked. Please choose another time." },
-          { status: 409 }
-        );
-      }
+    if (resolvedDoctor.verification_status !== "verified") {
+      return NextResponse.json(
+        { success: false, error: "Only verified clinicians can accept consultation bookings." },
+        { status: 403 }
+      );
+    }
+
+    const resolvedDoctorId = resolvedDoctor.id;
+
+    // Check duplicate active slot for the same doctor & scheduled time
+    const { data: conflict } = await supabaseAdmin
+      .from("appointments")
+      .select("id, status")
+      .eq("doctor_id", resolvedDoctorId)
+      .eq("appointment_date", scheduledAt)
+      .neq("status", "cancelled")
+      .limit(1);
+
+    if (conflict && conflict.length > 0) {
+      return NextResponse.json(
+        { success: false, error: "This consultation slot is already booked. Please choose another time." },
+        { status: 409 }
+      );
     }
 
     const rawType = String(body.type || body.consultType || "").trim().toLowerCase();
@@ -232,6 +249,10 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
+
+    const { supabaseAdmin } = auth;
     const body = (await req.json()) as Record<string, unknown>;
     const appointmentId = typeof body.appointmentId === "string" ? body.appointmentId.trim() : "";
     const action = typeof body.action === "string" ? body.action.trim() : "";
@@ -243,7 +264,6 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const supabaseAdmin = getSupabaseAdminClient();
     const { data: existing, error: fetchErr } = await supabaseAdmin
       .from("appointments")
       .select("id, patient_id, doctor_id, appointment_date, status, type, notes")
@@ -254,6 +274,29 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: fetchErr?.message || "Appointment not found." },
         { status: 404 }
+      );
+    }
+
+    const doctorProfile = await getDoctorProfileByUserId(supabaseAdmin, auth.userId);
+    const isAppointmentPatient = existing.patient_id === auth.userId;
+    const isAssignedVerifiedDoctor =
+      doctorProfile?.verification_status === "verified" &&
+      (existing.doctor_id === doctorProfile.id || existing.doctor_id === doctorProfile.user_id);
+
+    const patientOnlyActions = new Set(["join_patient", "cancel", "reschedule"]);
+    const doctorOnlyActions = new Set(["join_doctor", "doctor_missed_reason", "mark_patient_missed"]);
+
+    if (patientOnlyActions.has(action) && !isAppointmentPatient) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Only the booking patient can perform this action." },
+        { status: 403 }
+      );
+    }
+
+    if (doctorOnlyActions.has(action) && !isAssignedVerifiedDoctor) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Only the assigned verified doctor can perform this action." },
+        { status: 403 }
       );
     }
 
@@ -302,10 +345,26 @@ export async function PATCH(req: NextRequest) {
     } else if (action === "reschedule") {
       const newScheduledAt =
         typeof body.newScheduledAt === "string" ? body.newScheduledAt.trim() : "";
-      if (!newScheduledAt) {
+      if (!newScheduledAt || Number.isNaN(new Date(newScheduledAt).getTime())) {
         return NextResponse.json(
-          { success: false, error: "newScheduledAt is required." },
+          { success: false, error: "Valid newScheduledAt timestamp is required." },
           { status: 400 }
+        );
+      }
+
+      const { data: conflict } = await supabaseAdmin
+        .from("appointments")
+        .select("id")
+        .eq("doctor_id", existing.doctor_id)
+        .eq("appointment_date", newScheduledAt)
+        .neq("id", appointmentId)
+        .neq("status", "cancelled")
+        .limit(1);
+
+      if (conflict && conflict.length > 0) {
+        return NextResponse.json(
+          { success: false, error: "This slot is already booked. Please choose another time." },
+          { status: 409 }
         );
       }
 

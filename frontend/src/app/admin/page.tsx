@@ -193,7 +193,7 @@ export default function AdminDashboardPage() {
   // Admin auth gate
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
-  const [adminEmailDisplay, setAdminEmailDisplay] = useState("aethriz.ai@gmail.com");
+  const [adminEmailDisplay, setAdminEmailDisplay] = useState("Administrator");
 
   // Login state
   const [loginEmail, setLoginEmail] = useState("");
@@ -775,7 +775,7 @@ export default function AdminDashboardPage() {
                     required
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="aethriz.ai@gmail.com"
+                    placeholder="Enter administrator email"
                     className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                   />
                 </div>

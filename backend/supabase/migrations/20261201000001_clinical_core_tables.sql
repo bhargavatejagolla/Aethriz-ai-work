@@ -1,4 +1,10 @@
 -- =============================================================================
+-- DEPRECATED LEGACY DRAFT (DO NOT RUN ON SHARED SUPABASE PROJECT)
+-- Superseded by `backend/supabase/website_schema.sql` and
+-- `backend/supabase/migrations/20261212000001_website_rls_hardening.sql`.
+-- Kept only for historical reference; running this collides with the mobile
+-- team's `public` schema and lacks `website` schema isolation + verified RLS.
+-- =============================================================================
 -- AETHRIZ Clinical Core Tables & Row-Level Security (RLS)
 -- Run this in Supabase SQL Editor for project: qdtxawmubszzrsgxlslt
 -- =============================================================================

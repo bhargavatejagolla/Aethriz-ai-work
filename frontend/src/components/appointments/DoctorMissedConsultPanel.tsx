@@ -15,7 +15,7 @@ import {
   PATIENT_MISSED_FINE_INR,
 } from "@/lib/appointmentAttendance";
 import type { WorkspaceAppointment } from "@/lib/doctorWorkspace";
-import { getSession } from "@/lib/auth";
+import { getSession, getAuthHeaders } from "@/lib/auth";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 
 export default function DoctorMissedConsultPanel({
@@ -59,7 +59,7 @@ export default function DoctorMissedConsultPanel({
     try {
       const res = await fetch("/api/appointments", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ appointmentId: appt.id, action: "join_doctor" }),
       });
       if (res.ok) {
@@ -79,7 +79,7 @@ export default function DoctorMissedConsultPanel({
     try {
       const res = await fetch("/api/appointments", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           appointmentId: reasonTarget.id,
           action: "doctor_missed_reason",

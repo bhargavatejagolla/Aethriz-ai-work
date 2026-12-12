@@ -11,7 +11,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { getSession } from "@/lib/auth";
+import { getSession, getAuthHeaders } from "@/lib/auth";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import {
   evaluateAppointmentAttendance,
@@ -59,9 +59,11 @@ export default function PatientMissedConsultBanner({
     const session = getSession();
     if (!session?.id || session.role !== "patient") return;
     try {
+      const headers = await getAuthHeaders();
+      if (!headers.Authorization) return;
       const res = await fetch(
         `/api/appointments?patientId=${encodeURIComponent(session.id)}`,
-        { cache: "no-store" }
+        { headers, cache: "no-store" }
       );
       if (!res.ok) return;
       const data = await res.json();
@@ -105,7 +107,7 @@ export default function PatientMissedConsultBanner({
     try {
       const res = await fetch("/api/appointments", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ appointmentId: apptId, action: "cancel" }),
       });
       if (res.ok) {
@@ -123,7 +125,7 @@ export default function PatientMissedConsultBanner({
     try {
       const res = await fetch("/api/appointments", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ appointmentId: appt.id, action: "join_patient" }),
       });
       if (res.ok) {
@@ -159,7 +161,7 @@ export default function PatientMissedConsultBanner({
 
       const res = await fetch("/api/appointments", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           appointmentId: rescheduleTarget.appt.id,
           action: "reschedule",

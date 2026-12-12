@@ -1,11 +1,50 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import {
+  getSupabaseAdminClient,
+  isAuthorizedAdminEmail,
+} from "@backend/lib/adminAuth";
+
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 20;
+
+const globalForRate = globalThis as unknown as {
+  __aethrizCheckEmailRate?: Map<string, number[]>;
+};
+const rateMap =
+  globalForRate.__aethrizCheckEmailRate || new Map<string, number[]>();
+globalForRate.__aethrizCheckEmailRate = rateMap;
+
+function isRateLimited(req: NextRequest): boolean {
+  const forwarded = req.headers.get("x-forwarded-for") || "";
+  const ip =
+    forwarded.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
+  const now = Date.now();
+  const timestamps = (rateMap.get(ip) || []).filter(
+    (ts) => now - ts < RATE_WINDOW_MS
+  );
+  if (timestamps.length >= RATE_MAX_REQUESTS) {
+    rateMap.set(ip, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  rateMap.set(ip, timestamps);
+  return false;
+}
 
 /**
- * Check if an email is already registered across `website.users` and Supabase Auth.
- * Enforces the "One Email One User" constraint without touching the mobile app's `public` schema.
+ * Check if an email or phone number is already registered across `website.users` and Supabase Auth.
+ * Enforces the "One Email One User" constraint without disclosing user roles.
  */
 export async function POST(req: NextRequest) {
+  if (isRateLimited(req)) {
+    return NextResponse.json(
+      { exists: false, error: "Too many verification checks. Please wait a minute and try again." },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = await req.json();
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -20,11 +59,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (email === "aethriz.ai@gmail.com") {
+    if (email && isAuthorizedAdminEmail(email)) {
       return NextResponse.json(
         {
           exists: true,
-          role: "admin",
           message: "This email is reserved for platform administration.",
         },
         { status: 200 }
@@ -33,12 +71,12 @@ export async function POST(req: NextRequest) {
 
     const supabaseAdmin = getSupabaseAdminClient();
 
-    // 1. Check website.users by email (and ignore/cleanup orphan rows whose auth user was deleted)
+    // 1. Check website.users by email (and cleanup orphan rows whose auth user was deleted)
     if (email) {
       try {
         const { data: existingUser } = await supabaseAdmin
           .from("users")
-          .select("id, email, role")
+          .select("id")
           .ilike("email", email)
           .limit(1);
 
@@ -51,12 +89,11 @@ export async function POST(req: NextRequest) {
           if (authCheck?.user) {
             return NextResponse.json({
               exists: true,
-              role: row.role,
+              conflictField: "email",
               message: "An account with this email is already registered.",
             });
           }
 
-          // Auth user was deleted — clean up orphan row so email can re-register
           await supabaseAdmin.from("users").delete().eq("id", row.id);
         }
       } catch (dbErr) {
@@ -67,28 +104,31 @@ export async function POST(req: NextRequest) {
     // 2. Check website.user_profiles, website.patients, and website.doctor_profiles by phone
     if (phoneLast10) {
       try {
-        const [{ data: phoneProfiles }, { data: patientPhoneProfiles }, { data: docProfiles }] = await Promise.all([
-          supabaseAdmin
-            .from("user_profiles")
-            .select("user_id, phone")
-            .ilike("phone", `%${phoneLast10}`)
-            .limit(1),
-          supabaseAdmin
-            .from("patients")
-            .select("user_id, phone")
-            .ilike("phone", `%${phoneLast10}`)
-            .limit(1)
-            .then((r) => r, () => ({ data: [] })),
-          supabaseAdmin
-            .from("doctor_profiles")
-            .select("user_id, availability")
-            .ilike("availability->>phone", `%${phoneLast10}`)
-            .limit(1),
-        ]);
+        const [{ data: phoneProfiles }, { data: patientPhoneProfiles }, { data: docProfiles }] =
+          await Promise.all([
+            supabaseAdmin
+              .from("user_profiles")
+              .select("user_id")
+              .ilike("phone", `%${phoneLast10}`)
+              .limit(1),
+            supabaseAdmin
+              .from("patients")
+              .select("user_id")
+              .ilike("phone", `%${phoneLast10}`)
+              .limit(1)
+              .then((r) => r, () => ({ data: [] })),
+            supabaseAdmin
+              .from("doctor_profiles")
+              .select("user_id")
+              .ilike("availability->>phone", `%${phoneLast10}`)
+              .limit(1),
+          ]);
 
         const matchedPatient =
           (phoneProfiles && phoneProfiles.length > 0 ? phoneProfiles[0] : null) ||
-          (patientPhoneProfiles && patientPhoneProfiles.length > 0 ? patientPhoneProfiles[0] : null);
+          (patientPhoneProfiles && patientPhoneProfiles.length > 0
+            ? patientPhoneProfiles[0]
+            : null);
 
         if (matchedPatient) {
           const { data: authCheck } = await supabaseAdmin.auth.admin
@@ -99,13 +139,19 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({
               exists: true,
               conflictField: "phone",
-              role: "patient",
-              message: "An account with this mobile number is already registered. Please sign in instead.",
+              message:
+                "An account with this mobile number is already registered. Please sign in instead.",
             });
           }
 
-          await supabaseAdmin.from("user_profiles").delete().eq("user_id", matchedPatient.user_id);
-          await supabaseAdmin.from("patients").delete().eq("user_id", matchedPatient.user_id);
+          await supabaseAdmin
+            .from("user_profiles")
+            .delete()
+            .eq("user_id", matchedPatient.user_id);
+          await supabaseAdmin
+            .from("patients")
+            .delete()
+            .eq("user_id", matchedPatient.user_id);
         }
 
         if (docProfiles && docProfiles.length > 0) {
@@ -118,8 +164,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({
               exists: true,
               conflictField: "phone",
-              role: "doctor",
-              message: "An account with this mobile number is already registered. Please sign in instead.",
+              message:
+                "An account with this mobile number is already registered. Please sign in instead.",
             });
           }
         }
@@ -160,7 +206,6 @@ export async function POST(req: NextRequest) {
         });
 
         if (found) {
-          const role = (found.user_metadata?.role as string) || "user";
           const matchedByEmail =
             Boolean(email) &&
             (found.email?.toLowerCase() === email ||
@@ -168,7 +213,6 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({
             exists: true,
             conflictField: matchedByEmail ? "email" : "phone",
-            role,
             message: matchedByEmail
               ? "An account with this email is already registered."
               : "An account with this mobile number is already registered.",

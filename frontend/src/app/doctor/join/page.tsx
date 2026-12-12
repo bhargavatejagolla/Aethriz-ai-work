@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import HomeNavbar from "@/components/navigation/HomeNavbar";
 import MobileOtpSection from "@/components/auth/MobileOtpSection";
 import DoctorPendingConfirmation from "@/components/auth/DoctorPendingConfirmation";
-import { saveSession, type UserProfile } from "@/lib/auth";
+import { saveSession, getAuthHeaders, type UserProfile } from "@/lib/auth";
 import {
   formatToE164,
   saveDoctorDatabaseProfile,
@@ -319,6 +319,7 @@ export default function DoctorJoinPage() {
       fd.append("userId", verifiedUserId);
       const uploadRes = await fetch("/api/doctors/upload-document", {
         method: "POST",
+        headers: await getAuthHeaders(),
         body: fd,
       });
       const uploadJson = await uploadRes.json().catch(() => ({}));

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
+import {
+  doctorHasPatientRelationship,
+  getDoctorProfileByUserId,
+  requireAuthUser,
+} from "@backend/lib/authGuard";
 
 interface ParsedOtherDetails {
   diet?: string;
@@ -32,34 +36,34 @@ function parseOtherDetails(raw: string | null | undefined): ParsedOtherDetails {
   }
 }
 
-async function resolveTargetUserId(req: NextRequest, fallbackUserId?: string): Promise<string> {
-  const authHeader = req.headers.get("authorization") || "";
-  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-  if (token) {
-    try {
-      const supabaseAdmin = getSupabaseAdminClient();
-      const { data } = await supabaseAdmin.auth.getUser(token);
-      if (data?.user?.id) return data.user.id;
-    } catch {
-      // ignore invalid bearer token and check explicit userId
-    }
-  }
-  return (fallbackUserId || "").trim();
-}
-
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
+
+    const { supabaseAdmin } = auth;
     const { searchParams } = new URL(req.url);
-    const userId = await resolveTargetUserId(req, searchParams.get("userId") || "");
+    const requestedUserId = (searchParams.get("userId") || "").trim();
+    const userId = requestedUserId || auth.userId;
 
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, error: "Patient userId or session token is required." },
-        { status: 400 }
-      );
+    if (userId !== auth.userId) {
+      const doctor = await getDoctorProfileByUserId(supabaseAdmin, auth.userId);
+      const isVerifiedDoctor = doctor?.verification_status === "verified";
+      const hasCareRelation =
+        isVerifiedDoctor &&
+        (await doctorHasPatientRelationship(
+          supabaseAdmin,
+          [doctor.id, doctor.user_id],
+          userId
+        ));
+
+      if (!hasCareRelation) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: You can only view your own medical records." },
+          { status: 403 }
+        );
+      }
     }
-
-    const supabaseAdmin = getSupabaseAdminClient();
 
     const [userRes, profileRes, healthRes, patientRes, apptsRes, authRes, docRes] = await Promise.all([
       supabaseAdmin
@@ -278,20 +282,22 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const body = (await req.json()) as Record<string, unknown>;
-    const userId = await resolveTargetUserId(
-      req,
-      typeof body.userId === "string" ? body.userId : ""
-    );
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) return auth.error;
 
-    if (!userId) {
+    const { supabaseAdmin } = auth;
+    const body = (await req.json()) as Record<string, unknown>;
+    const requestedUserId =
+      typeof body.userId === "string" ? body.userId.trim() : "";
+
+    if (requestedUserId && requestedUserId !== auth.userId) {
       return NextResponse.json(
-        { success: false, error: "Patient userId or session token is required." },
-        { status: 400 }
+        { success: false, error: "Forbidden: You can only modify your own patient profile." },
+        { status: 403 }
       );
     }
 
-    const supabaseAdmin = getSupabaseAdminClient();
+    const userId = auth.userId;
 
     // Ensure parent website.users row exists
     const { data: existingUser } = await supabaseAdmin

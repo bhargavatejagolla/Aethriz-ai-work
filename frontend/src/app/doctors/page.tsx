@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { fetchDoctors, DoctorRecord } from "@backend/lib/data";
-import { getSession } from "@/lib/auth";
+import { getSession, getAuthHeaders } from "@/lib/auth";
 
 export interface Doctor {
   id: string;
@@ -248,9 +248,15 @@ export default function FindDoctorsPage() {
 
     const uid = getSession()?.id;
     if (uid) {
-      fetch(`/api/appointments?patientId=${encodeURIComponent(uid)}`, { cache: "no-store" })
-        .then((r) => r.json())
-        .then((json) => {
+      void (async () => {
+        try {
+          const headers = await getAuthHeaders();
+          if (!headers.Authorization) return;
+          const r = await fetch(`/api/appointments?patientId=${encodeURIComponent(uid)}`, {
+            headers,
+            cache: "no-store",
+          });
+          const json = await r.json().catch(() => null);
           if (json?.success && Array.isArray(json.appointments)) {
             const ids = new Set<string>(
               json.appointments
@@ -260,8 +266,10 @@ export default function FindDoctorsPage() {
             );
             setBookedDoctorIds(ids);
           }
-        })
-        .catch(() => {});
+        } catch {
+          // ignore
+        }
+      })();
     }
   }, []);
 

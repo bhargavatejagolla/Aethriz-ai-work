@@ -213,9 +213,20 @@ export async function POST(req: NextRequest) {
           }
 
           devOtpStore.delete(phone);
+
+          let tokenHash: string | undefined;
+          const targetEmail = (existingUser.email || email || "").trim().toLowerCase();
+          if (targetEmail) {
+            const { data: linkData } = await supabaseAdmin.auth.admin
+              .generateLink({ type: "magiclink", email: targetEmail })
+              .catch(() => ({ data: null }));
+            tokenHash = linkData?.properties?.hashed_token;
+          }
+
           return NextResponse.json({
             success: true,
             user: existingUser,
+            ...(tokenHash ? { tokenHash } : {}),
           });
         }
 
@@ -233,9 +244,19 @@ export async function POST(req: NextRequest) {
       // Consume OTP only after user creation succeeds
       devOtpStore.delete(phone);
 
+      let tokenHash: string | undefined;
+      const createdEmail = (created.user?.email || email || "").trim().toLowerCase();
+      if (createdEmail) {
+        const { data: linkData } = await supabaseAdmin.auth.admin
+          .generateLink({ type: "magiclink", email: createdEmail })
+          .catch(() => ({ data: null }));
+        tokenHash = linkData?.properties?.hashed_token;
+      }
+
       return NextResponse.json({
         success: true,
         user: created.user,
+        ...(tokenHash ? { tokenHash } : {}),
       });
     }
 

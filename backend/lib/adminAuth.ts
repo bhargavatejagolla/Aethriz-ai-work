@@ -1,36 +1,56 @@
-﻿import crypto from "crypto";
+import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import {
+  WEBSITE_DB_SCHEMA,
+  getSupabaseSecretKey,
+  getSupabaseUrl,
+} from "@backend/lib/supabase/config";
 
 export const ADMIN_COOKIE_NAME = "aethriz_admin_session";
 
-export function getAdminCredentials() {
-  return {
-    email: (process.env.ADMIN_EMAIL || "aethriz.ai@gmail.com").trim().toLowerCase(),
-    password: process.env.ADMIN_PASSWORD || "aethriz@2026",
-  };
+function constantTimeStringMatch(a: string, b: string): boolean {
+  const hashA = crypto.createHash("sha256").update(a).digest();
+  const hashB = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+export function getAdminCredentials(): { email: string; password: string } | null {
+  const email = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || "";
+  if (!email || !password) {
+    return null;
+  }
+  return { email, password };
 }
 
 export function isAuthorizedAdminEmail(email: string): boolean {
-  const clean = email.trim().toLowerCase();
-  const { email: primaryEmail } = getAdminCredentials();
-  return clean === primaryEmail || clean === "admin@aethriz.com";
+  const creds = getAdminCredentials();
+  if (!creds) return false;
+  return constantTimeStringMatch(email.trim().toLowerCase(), creds.email);
 }
 
 export function isValidAdminCredentials(email: string, password: string): boolean {
-  const clean = email.trim().toLowerCase();
-  const primary = getAdminCredentials();
-  if (clean === primary.email && password === primary.password) return true;
-  if (clean === "admin@aethriz.com" && password === "admin123") return true;
-  return false;
+  const creds = getAdminCredentials();
+  if (!creds) return false;
+  const cleanEmail = email.trim().toLowerCase();
+  return (
+    constantTimeStringMatch(cleanEmail, creds.email) &&
+    constantTimeStringMatch(password, creds.password)
+  );
 }
 
 function getSigningSecret(): string {
-  return (
+  const secret =
     process.env.ADMIN_SESSION_SECRET ||
     process.env.SUPABASE_SECRET_KEY ||
-    "aethriz-admin-hmac-secret-2026"
-  );
+    "";
+  if (!secret) {
+    throw new Error(
+      "Missing ADMIN_SESSION_SECRET or SUPABASE_SECRET_KEY in environment configuration."
+    );
+  }
+  return secret;
 }
 
 export interface AdminTokenPayload {
@@ -62,12 +82,13 @@ export function verifyAdminToken(token?: string | null): AdminTokenPayload | nul
   if (parts.length !== 2) return null;
 
   const [encodedPayload, providedSig] = parts;
-  const expectedSig = crypto
-    .createHmac("sha256", getSigningSecret())
-    .update(encodedPayload)
-    .digest("base64url");
 
   try {
+    const expectedSig = crypto
+      .createHmac("sha256", getSigningSecret())
+      .update(encodedPayload)
+      .digest("base64url");
+
     const a = Buffer.from(providedSig);
     const b = Buffer.from(expectedSig);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
@@ -98,12 +119,6 @@ export function verifyAdminRequest(req: NextRequest): AdminTokenPayload | null {
   return verifyAdminToken(token);
 }
 
-import {
-  WEBSITE_DB_SCHEMA,
-  getSupabaseSecretKey,
-  getSupabaseUrl,
-} from "@backend/lib/supabase/config";
-
 export function getSupabaseAdminClient() {
   const supabaseUrl = getSupabaseUrl();
   const supabaseSecretKey = getSupabaseSecretKey();
@@ -117,4 +132,3 @@ export function getSupabaseAdminClient() {
     }
   );
 }
-

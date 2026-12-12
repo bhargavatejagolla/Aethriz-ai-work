@@ -122,6 +122,44 @@ export type DevSmsLogRow = {
   created_at: string;
 };
 
+export type PatientDbRow = {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  dob: string | null;
+  gender: string | null;
+  address: string | null;
+  age_group: string | null;
+  age_cohort: string | null;
+  diet: string | null;
+  goals: string[];
+  activity: string | null;
+  sleep_hours: number | null;
+  preferred_language: string | null;
+  height: number | null;
+  weight: number | null;
+  bp: string | null;
+  medical_history: string | null;
+  allergies: string | null;
+  profile_image: string | null;
+  other_details: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UserAnatomyProfileRow = {
+  user_id: string;
+  role: "patient" | "doctor" | "admin";
+  gender_identity: string | null;
+  anatomy_profile: "male" | "female" | null;
+  age_group: "child" | "young" | "adult" | "senior";
+  anatomy_preferences: Json;
+  created_at: string;
+  updated_at: string;
+};
+
 export type WebsiteDatabase = {
   website: {
     Tables: {
@@ -261,6 +299,52 @@ export type WebsiteDatabase = {
           created_at?: string;
         };
         Update: Partial<DevSmsLogRow>;
+        Relationships: [];
+      };
+      patients: {
+        Row: PatientDbRow;
+        Insert: {
+          id?: string;
+          user_id: string;
+          full_name?: string;
+          email?: string;
+          phone?: string | null;
+          dob?: string | null;
+          gender?: string | null;
+          address?: string | null;
+          age_group?: string | null;
+          age_cohort?: string | null;
+          diet?: string | null;
+          goals?: string[];
+          activity?: string | null;
+          sleep_hours?: number | null;
+          preferred_language?: string | null;
+          height?: number | null;
+          weight?: number | null;
+          bp?: string | null;
+          medical_history?: string | null;
+          allergies?: string | null;
+          profile_image?: string | null;
+          other_details?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<PatientDbRow>;
+        Relationships: [];
+      };
+      user_anatomy_profiles: {
+        Row: UserAnatomyProfileRow;
+        Insert: {
+          user_id: string;
+          role?: "patient" | "doctor" | "admin";
+          gender_identity?: string | null;
+          anatomy_profile?: "male" | "female" | null;
+          age_group?: "child" | "young" | "adult" | "senior";
+          anatomy_preferences?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<UserAnatomyProfileRow>;
         Relationships: [];
       };
     };

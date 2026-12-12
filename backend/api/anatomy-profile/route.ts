@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerSideClient, isSupabaseConfigured } from "@backend/lib/supabase/server";
+import { isSupabaseConfigured } from "@backend/lib/supabase/server";
+import { requireAuthUser, resolveOptionalAuthUser } from "@backend/lib/authGuard";
 
 export interface AnatomyProfileResponse {
   authenticated: boolean;
@@ -23,8 +24,8 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const supabase = await createServerSideClient();
-    if (!supabase) {
+    const auth = await resolveOptionalAuthUser(req);
+    if (!auth) {
       return NextResponse.json<AnatomyProfileResponse>({
         authenticated: false,
         role: "patient",
@@ -34,25 +35,9 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const authHeader = req.headers.get("authorization");
-    const bearer = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : undefined;
-    const { data: userRes } = bearer
-      ? await supabase.auth.getUser(bearer)
-      : await supabase.auth.getUser();
-
-    const user = userRes?.user;
-    if (!user) {
-      return NextResponse.json<AnatomyProfileResponse>({
-        authenticated: false,
-        role: "patient",
-        anatomyProfile: null,
-        ageGroup: "young",
-        anatomyPreferences: {},
-      });
-    }
-
+    const { user, supabaseAdmin } = auth;
     const meta = user.user_metadata || {};
-    const { data: row } = await supabase
+    const { data: row } = await supabaseAdmin
       .from("user_anatomy_profiles")
       .select("role, gender_identity, anatomy_profile, age_group, anatomy_preferences")
       .eq("user_id", user.id)
@@ -102,21 +87,12 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Supabase not configured." }, { status: 503 });
     }
 
-    const supabase = await createServerSideClient();
-    if (!supabase) {
-      return NextResponse.json({ ok: false, error: "Supabase client unavailable." }, { status: 503 });
+    const auth = await requireAuthUser(req);
+    if ("error" in auth) {
+      return auth.error;
     }
 
-    const authHeader = req.headers.get("authorization");
-    const bearer = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : undefined;
-    const { data: userRes } = bearer
-      ? await supabase.auth.getUser(bearer)
-      : await supabase.auth.getUser();
-
-    const user = userRes?.user;
-    if (!user) {
-      return NextResponse.json({ ok: false, error: "Authentication required." }, { status: 401 });
-    }
+    const { user, supabaseAdmin } = auth;
 
     const body = await req.json();
     const anatomyProfile =
@@ -141,7 +117,7 @@ export async function PATCH(req: NextRequest) {
     const role = meta.role === "doctor" || meta.role === "admin" ? meta.role : "patient";
 
     // Persist in user_anatomy_profiles (when migration is applied) and Auth user_metadata
-    await supabase
+    await supabaseAdmin
       .from("user_anatomy_profiles")
       .upsert(
         {
@@ -156,13 +132,16 @@ export async function PATCH(req: NextRequest) {
         { onConflict: "user_id" }
       );
 
-    await supabase.auth.updateUser({
-      data: {
-        ...(anatomyProfile ? { anatomy_profile: anatomyProfile } : {}),
-        ...(ageGroup ? { age_group: ageGroup } : {}),
-        ...(genderIdentity !== undefined ? { gender_identity: genderIdentity } : {}),
-      },
-    });
+    await supabaseAdmin.auth.admin
+      .updateUserById(user.id, {
+        user_metadata: {
+          ...meta,
+          ...(anatomyProfile ? { anatomy_profile: anatomyProfile } : {}),
+          ...(ageGroup ? { age_group: ageGroup } : {}),
+          ...(genderIdentity !== undefined ? { gender_identity: genderIdentity } : {}),
+        },
+      })
+      .catch(() => {});
 
     return NextResponse.json({
       ok: true,

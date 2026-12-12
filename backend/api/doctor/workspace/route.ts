@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
+import { requireDoctor } from "@backend/lib/authGuard";
 
 type AppointmentStatus = "pending" | "confirmed" | "completed" | "cancelled";
 
@@ -110,72 +110,44 @@ function formatPatient(p: PatientRow, appointmentCount = 0, lastAppointmentAt: s
   };
 }
 
-async function resolveDoctor(req: NextRequest, explicitId?: string) {
-  const supabaseAdmin = getSupabaseAdminClient();
-  const authHeader = req.headers.get("authorization") || "";
-  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-  let authUserId = "";
-
-  if (token) {
-    try {
-      const { data } = await supabaseAdmin.auth.getUser(token);
-      if (data?.user?.id) authUserId = data.user.id;
-    } catch {
-      // ignore invalid token
-    }
-  }
-
-  const lookupId = (authUserId || explicitId || "").trim();
-  if (!lookupId) {
-    return { supabaseAdmin, lookupId: "", doctor: null };
-  }
-
-  const { data: doctor } = await supabaseAdmin
-    .from("doctor_profiles")
-    .select(
-      "id, user_id, name, specialization, qualification, experience, registration_no, bio, availability, profile_image, verification_status, created_at, updated_at"
-    )
-    .or(`id.eq.${lookupId},user_id.eq.${lookupId}`)
-    .maybeSingle();
-
-  return { supabaseAdmin, lookupId, doctor };
-}
-
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const idParam = searchParams.get("userId") || searchParams.get("id") || "";
-    const { supabaseAdmin, lookupId, doctor } = await resolveDoctor(req, idParam);
+    const auth = await requireDoctor(req, { verifiedOnly: true });
+    if ("error" in auth) return auth.error;
 
-    if (!lookupId) {
+    const { supabaseAdmin, userId, doctorProfile } = auth;
+    const { searchParams } = new URL(req.url);
+    const idParam = (searchParams.get("userId") || searchParams.get("id") || "").trim();
+
+    if (idParam && idParam !== userId && idParam !== doctorProfile.id) {
       return NextResponse.json(
-        { success: false, error: "Doctor id or session is required." },
-        { status: 400 }
+        { success: false, error: "Forbidden: Cannot view another clinician's workspace." },
+        { status: 403 }
       );
     }
 
+    const { data: doctor } = await supabaseAdmin
+      .from("doctor_profiles")
+      .select(
+        "id, user_id, name, specialization, qualification, experience, registration_no, bio, availability, profile_image, verification_status, created_at, updated_at"
+      )
+      .eq("id", doctorProfile.id)
+      .maybeSingle();
+
     const doctorIds = Array.from(
-      new Set([doctor?.id, doctor?.user_id, lookupId].filter(Boolean) as string[])
+      new Set([doctorProfile.id, userId].filter(Boolean))
     );
 
-    const [apptsRes, patientsRes, articlesRes] = await Promise.all([
-      doctorIds.length > 0
-        ? supabaseAdmin
-            .from("appointments")
-            .select("*")
-            .in("doctor_id", doctorIds)
-        : Promise.resolve({ data: [], error: null }),
+    const [apptsRes, articlesRes] = await Promise.all([
       supabaseAdmin
-        .from("patients")
+        .from("appointments")
         .select("*")
-        .order("updated_at", { ascending: false }),
-      doctorIds.length > 0
-        ? supabaseAdmin
-            .from("articles")
-            .select("id, doctor_id, title, category, status, created_at, updated_at")
-            .in("doctor_id", doctorIds)
-            .order("created_at", { ascending: false })
-        : Promise.resolve({ data: [], error: null }),
+        .in("doctor_id", doctorIds),
+      supabaseAdmin
+        .from("articles")
+        .select("id, doctor_id, title, category, status, created_at, updated_at")
+        .in("doctor_id", doctorIds)
+        .order("created_at", { ascending: false }),
     ]);
 
     const rawAppts = ((apptsRes.data || []) as Array<Record<string, unknown>>).map((a) => ({
@@ -192,6 +164,23 @@ export async function GET(req: NextRequest) {
       created_at: String(a.created_at || ""),
       updated_at: String(a.updated_at || a.created_at || ""),
     })).sort((a, b) => a.appointment_date.localeCompare(b.appointment_date));
+
+    const consultedPatientIds = Array.from(
+      new Set(rawAppts.map((a) => a.patient_id).filter(Boolean))
+    );
+
+    // Scope patient clinical lookup strictly to patients with appointments for this doctor
+    const patientsRes =
+      consultedPatientIds.length > 0
+        ? await supabaseAdmin
+            .from("patients")
+            .select("*")
+            .or(
+              `user_id.in.(${consultedPatientIds.join(",")}),id.in.(${consultedPatientIds.join(",")})`
+            )
+            .order("updated_at", { ascending: false })
+        : { data: [], error: null };
+
     const rawPatients = (patientsRes.data || []) as PatientRow[];
     const rawArticles = articlesRes.data || [];
 
@@ -212,12 +201,48 @@ export async function GET(req: NextRequest) {
     );
 
     if (missingPatientIds.length > 0) {
-      const { data: fallbackProfiles } = await supabaseAdmin
-        .from("user_profiles")
-        .select("user_id, name, phone, dob, gender, address, age_group, diet, goals, activity, sleep_hours, preferred_language, created_at, updated_at")
-        .in("user_id", missingPatientIds);
+      const [{ data: fallbackProfiles }, { data: fallbackHealth }] = await Promise.all([
+        supabaseAdmin
+          .from("user_profiles")
+          .select("user_id, name, phone, dob, gender, address, profile_image, created_at, updated_at")
+          .in("user_id", missingPatientIds),
+        supabaseAdmin
+          .from("health_details")
+          .select("user_id, height, weight, bp, medical_history, allergies, other_details")
+          .in("user_id", missingPatientIds),
+      ]);
+
+      const healthByUserId = new Map<string, (typeof fallbackHealth extends (infer T)[] | null ? T : never)>();
+      (fallbackHealth || []).forEach((hd) => {
+        if (hd.user_id) healthByUserId.set(hd.user_id, hd);
+      });
 
       (fallbackProfiles || []).forEach((up) => {
+        const hd = healthByUserId.get(up.user_id);
+        let parsedOther: Record<string, unknown> = {};
+        if (hd?.other_details && typeof hd.other_details === "object" && !Array.isArray(hd.other_details)) {
+          parsedOther = hd.other_details as Record<string, unknown>;
+        } else if (typeof hd?.other_details === "string") {
+          try {
+            const parsed = JSON.parse(hd.other_details);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              parsedOther = parsed as Record<string, unknown>;
+            }
+          } catch {
+            // ignore non-JSON other_details
+          }
+        }
+
+        const rawGoals = parsedOther.goals;
+        const goals = Array.isArray(rawGoals) ? rawGoals.map(String) : [];
+        const rawSleep = parsedOther.sleepHours ?? parsedOther.sleep_hours;
+        const sleepHours =
+          typeof rawSleep === "number"
+            ? rawSleep
+            : typeof rawSleep === "string" && rawSleep.trim() !== "" && !Number.isNaN(Number(rawSleep))
+              ? Number(rawSleep)
+              : null;
+
         const synthesized: PatientRow = {
           id: up.user_id,
           user_id: up.user_id,
@@ -227,20 +252,25 @@ export async function GET(req: NextRequest) {
           dob: up.dob || null,
           gender: up.gender || "",
           address: up.address || "",
-          age_group: up.age_group || "",
-          age_cohort: "",
-          diet: up.diet || "",
-          goals: Array.isArray(up.goals) ? up.goals : [],
-          activity: up.activity || "",
-          sleep_hours: up.sleep_hours ?? null,
-          preferred_language: up.preferred_language || "English",
-          height: null,
-          weight: null,
-          bp: "",
-          medical_history: "",
-          allergies: "",
-          profile_image: null,
-          other_details: {},
+          age_group: typeof parsedOther.ageGroup === "string" ? parsedOther.ageGroup : "",
+          age_cohort: typeof parsedOther.ageCohort === "string" ? parsedOther.ageCohort : "",
+          diet: typeof parsedOther.diet === "string" ? parsedOther.diet : "",
+          goals,
+          activity: typeof parsedOther.activity === "string" ? parsedOther.activity : "",
+          sleep_hours: sleepHours,
+          preferred_language:
+            typeof parsedOther.preferredLanguage === "string"
+              ? parsedOther.preferredLanguage
+              : typeof parsedOther.language === "string"
+                ? parsedOther.language
+                : "English",
+          height: hd?.height ?? null,
+          weight: hd?.weight ?? null,
+          bp: hd?.bp || "",
+          medical_history: hd?.medical_history || "",
+          allergies: hd?.allergies || "",
+          profile_image: up.profile_image || null,
+          other_details: parsedOther,
           created_at: up.created_at,
           updated_at: up.updated_at,
         };
@@ -306,11 +336,8 @@ export async function GET(req: NextRequest) {
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
 
-    // All registered patients in website.patients
-    const allPatients = rawPatients.map((p) => {
-      const st = apptStatsByPatient.get(p.user_id) || apptStatsByPatient.get(p.id);
-      return formatPatient(p, st?.count || 0, st?.latest || null);
-    });
+    // Only return patients tied to this doctor's consultations (never expose unrelated patients)
+    const allPatients = consultPatients;
 
     // Real dynamic metrics (all start at 0!)
     const todayKey = new Date().toISOString().slice(0, 10);
@@ -369,6 +396,10 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const auth = await requireDoctor(req, { verifiedOnly: true });
+    if ("error" in auth) return auth.error;
+
+    const { supabaseAdmin, userId, doctorProfile } = auth;
     const body = (await req.json()) as Record<string, unknown>;
     const appointmentId = typeof body.appointmentId === "string" ? body.appointmentId.trim() : "";
     const status = typeof body.status === "string" ? body.status.trim() : undefined;
@@ -382,16 +413,15 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { supabaseAdmin, lookupId, doctor } = await resolveDoctor(req, explicitUserId);
-    if (!lookupId) {
+    if (explicitUserId && explicitUserId !== userId && explicitUserId !== doctorProfile.id) {
       return NextResponse.json(
-        { success: false, error: "Doctor session is required." },
-        { status: 401 }
+        { success: false, error: "Forbidden: Clinician ownership mismatch." },
+        { status: 403 }
       );
     }
 
     const doctorIds = Array.from(
-      new Set([doctor?.id, doctor?.user_id, lookupId].filter(Boolean) as string[])
+      new Set([doctorProfile.id, userId].filter(Boolean))
     );
 
     const updates: Record<string, unknown> = {};
@@ -429,12 +459,12 @@ export async function PATCH(req: NextRequest) {
 
     try {
       await supabaseAdmin.from("audit_logs").insert({
-        actor_id: doctor?.user_id || lookupId,
+        actor_id: userId,
         actor_role: "doctor",
         action: status ? `appointment_status_${status}` : "appointment_notes_updated",
         target_table: "website.appointments",
         target_id: appointmentId,
-        metadata: { status: updated.status, doctorId: doctor?.id || lookupId },
+        metadata: { status: updated.status, doctorId: doctorProfile.id },
       });
     } catch {
       // ignore if audit_logs unavailable

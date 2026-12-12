@@ -244,11 +244,24 @@ export async function verifyPhoneOtp(
         };
       }
       devOtpFallbackPhones.delete(formattedPhone);
+
+      let verifiedSession = null;
+      let verifiedUser = devJson.user;
+      if (devJson.tokenHash) {
+        const { data: linkSession } = await supabase.auth
+          .verifyOtp({ token_hash: devJson.tokenHash, type: "magiclink" })
+          .catch(() => ({ data: null }));
+        if (linkSession?.session) {
+          verifiedSession = linkSession.session;
+          verifiedUser = linkSession.user || verifiedUser;
+        }
+      }
+
       return {
         success: true,
         formattedPhone,
-        user: devJson.user,
-        session: null,
+        user: verifiedUser,
+        session: verifiedSession,
       };
     }
 
@@ -347,32 +360,40 @@ async function ensureBrowserSessionAndMetadata(
   userId: string,
   email: string,
   password: string | undefined,
-  metadata: Record<string, unknown>
+  metadata: Record<string, unknown>,
+  alreadySyncedOnServer = false
 ) {
   try {
+    const cleanEmail = email.trim().toLowerCase();
     const { data: sessionData } = await supabase.auth.getSession();
     const currentUserId = sessionData?.session?.user?.id;
 
-    if (currentUserId !== userId) {
-      if (currentUserId) {
-        await supabase.auth.signOut({ scope: "local" });
-      }
-      if (password) {
-        await supabase.auth.signInWithPassword({
-          email: email.trim().toLowerCase(),
-          password,
-        });
-      }
+    if (currentUserId && currentUserId !== userId) {
+      await supabase.auth.signOut({ scope: "local" });
     }
 
-    const { data: afterSession } = await supabase.auth.getSession();
-    if (afterSession?.session?.user?.id === userId) {
-      await supabase.auth.updateUser({
-        data: {
-          ...metadata,
-          full_name: metadata.full_name || metadata.name,
-        },
-      });
+    // Setting password via auth.admin.updateUserById revokes existing server sessions,
+    // so re-authenticate with signInWithPassword to establish a fresh, valid browser JWT.
+    let hasFreshPasswordSession = false;
+    if (password && (alreadySyncedOnServer || currentUserId !== userId)) {
+      const { data: signInData, error: signInErr } =
+        await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+      hasFreshPasswordSession = Boolean(!signInErr && signInData?.session);
+    }
+
+    if (!alreadySyncedOnServer && !hasFreshPasswordSession) {
+      const { data: userRes, error: userErr } = await supabase.auth.getUser();
+      if (!userErr && userRes?.user?.id === userId) {
+        await supabase.auth.updateUser({
+          data: {
+            ...metadata,
+            full_name: metadata.full_name || metadata.name,
+          },
+        });
+      }
     }
   } catch (e) {
     console.warn("[Database] auth session/metadata warning:", e);
@@ -432,9 +453,14 @@ export async function savePatientDatabaseProfile(
     let serverError = "";
     if (typeof window !== "undefined") {
       try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
         const syncRes = await fetch("/api/auth/sync-credentials", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
           body: JSON.stringify({
             userId,
             email: data.email,
@@ -578,21 +604,27 @@ export async function savePatientDatabaseProfile(
     }
 
     // 3. Establish browser Supabase session & refresh user metadata
-    await ensureBrowserSessionAndMetadata(userId, data.email, data.password, {
-      name: data.fullName,
-      full_name: data.fullName,
-      email: data.email.trim().toLowerCase(),
-      role: "patient",
-      gender: data.gender,
-      age_group: data.ageGroup,
-      diet: data.diet,
-      goals: data.goals,
-      language: data.language,
-      sleep_hours: data.sleepHours,
-      activity: data.activity,
-      height: data.height ?? undefined,
-      weight: data.weight ?? undefined,
-    });
+    await ensureBrowserSessionAndMetadata(
+      userId,
+      data.email,
+      data.password,
+      {
+        name: data.fullName,
+        full_name: data.fullName,
+        email: data.email.trim().toLowerCase(),
+        role: "patient",
+        gender: data.gender,
+        age_group: data.ageGroup,
+        diet: data.diet,
+        goals: data.goals,
+        language: data.language,
+        sleep_hours: data.sleepHours,
+        activity: data.activity,
+        height: data.height ?? undefined,
+        weight: data.weight ?? undefined,
+      },
+      syncedOnServer
+    );
 
     return { success: true };
   } catch (err: unknown) {
@@ -641,9 +673,14 @@ export async function saveDoctorDatabaseProfile(
     let serverError = "";
     if (typeof window !== "undefined") {
       try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
         const syncRes = await fetch("/api/auth/sync-credentials", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
           body: JSON.stringify({
             userId,
             email: data.email,
@@ -725,18 +762,24 @@ export async function saveDoctorDatabaseProfile(
     }
 
     // 3. Establish browser Supabase session & refresh user metadata
-    await ensureBrowserSessionAndMetadata(userId, data.email, data.password, {
-      name: doctorName,
-      full_name: doctorName,
-      email: data.email.trim().toLowerCase(),
-      role: "doctor",
-      specialty: data.specialty,
-      medicalRegNo: data.medicalRegNo,
-      qualification: data.qualification,
-      experience: data.experience,
-      hospital: data.hospital,
-      languages: data.languages,
-    });
+    await ensureBrowserSessionAndMetadata(
+      userId,
+      data.email,
+      data.password,
+      {
+        name: doctorName,
+        full_name: doctorName,
+        email: data.email.trim().toLowerCase(),
+        role: "doctor",
+        specialty: data.specialty,
+        medicalRegNo: data.medicalRegNo,
+        qualification: data.qualification,
+        experience: data.experience,
+        hospital: data.hospital,
+        languages: data.languages,
+      },
+      syncedOnServer
+    );
 
     return { success: true };
   } catch (err: unknown) {
