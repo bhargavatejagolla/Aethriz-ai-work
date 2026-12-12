@@ -649,44 +649,7 @@ function BookingPageContent() {
           }}
         />
 
-        {/* ============ LOCKED TO BOOKED DOCTOR WHEN AN ACTIVE / UNRESCHEDULED BOOKING EXISTS ============ */}
-        {activeBooking ? (
-          <div className="bg-white rounded-[28px] p-6 sm:p-8 border border-slate-200/80 shadow-[0_8px_30px_rgba(29,31,34,0.04)] space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-[#C8161F] border border-rose-200 mb-2">
-                  BOOKED DOCTOR ONLY · ACTIVE CONSULTATION
-                </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-[#1D1F22]">
-                  {activeBooking.doctorName}
-                </h2>
-                <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
-                  {activeBooking.doctorSpecialty} ·{" "}
-                  {activeBooking.type === "offline" ? "In-clinic Visit" : "Video Consult"}
-                </p>
-              </div>
-              <div className="text-left sm:text-right">
-                <p className="text-xs text-[#64748B]">Scheduled For</p>
-                <p className="text-sm font-bold text-[#1D1F22]">
-                  {new Date(activeBooking.scheduledAt).toLocaleString("en-IN", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </p>
-                <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 capitalize">
-                  {activeBooking.status}
-                </span>
-              </div>
-            </div>
-            <p className="text-xs text-[#545B61]">
-              You already have an active consultation with <strong>{activeBooking.doctorName}</strong>. Complete or reschedule this consultation above before booking another doctor.
-            </p>
-          </div>
-        ) : (
-        /* ============ 2-COLUMN MAIN LAYOUT ============ */
+        {/* ============ 2-COLUMN MAIN LAYOUT ============ */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* ============ LEFT COLUMN: 4 BOOKING STEPS (7 COLS) ============ */}
@@ -1198,7 +1161,6 @@ function BookingPageContent() {
           </div>
 
         </div>
-        )}
 
       </main>
 
