@@ -21,6 +21,17 @@ import {
 } from "@/lib/doctorWorkspace";
 
 type ViewMode = "timeline" | "triage";
+type StatusFilter = "active" | "completed" | "cancelled" | "all";
+
+const RESCHEDULE_SLOTS = [
+  { label: "9:00 AM", hour: 9, min: 0 },
+  { label: "10:00 AM", hour: 10, min: 0 },
+  { label: "11:30 AM", hour: 11, min: 30 },
+  { label: "1:00 PM", hour: 13, min: 0 },
+  { label: "2:30 PM", hour: 14, min: 30 },
+  { label: "4:30 PM", hour: 16, min: 30 },
+  { label: "6:00 PM", hour: 18, min: 0 },
+];
 
 function getStatusBadge(status: DoctorAppointmentStatus): {
   label: string;
@@ -92,6 +103,11 @@ export default function DoctorAppointmentsPage() {
   const [workspace, setWorkspace] = useState<DoctorWorkspaceData>(EMPTY_WORKSPACE);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<ViewMode>("timeline");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
+  const [showArchived, setShowArchived] = useState(false);
+  const [rescheduleDayOffset, setRescheduleDayOffset] = useState(0);
+  const [rescheduleSlotIdx, setRescheduleSlotIdx] = useState(0);
+  const [rescheduleError, setRescheduleError] = useState("");
   const [selectedId, setSelectedId] = useState<string>("");
   const [waitTimer, setWaitTimer] = useState<number>(0);
   const [isMicMuted, setIsMicMuted] = useState(false);
@@ -133,16 +149,46 @@ export default function DoctorAppointmentsPage() {
     void loadWorkspace();
   }, [router, loadWorkspace]);
 
+  const statusCounts = useMemo(() => {
+    const active = workspace.appointments.filter(
+      (a) => a.status === "pending" || a.status === "confirmed"
+    ).length;
+    const completed = workspace.appointments.filter((a) => a.status === "completed").length;
+    const cancelled = workspace.appointments.filter((a) => a.status === "cancelled").length;
+    return {
+      active,
+      completed,
+      cancelled,
+      all: workspace.appointments.length,
+    };
+  }, [workspace.appointments]);
+
   const orderedAppointments = useMemo(() => {
-    const list = [...workspace.appointments];
+    const effectiveFilter: StatusFilter =
+      showArchived && statusFilter === "active" ? "all" : statusFilter;
+
+    const list = workspace.appointments.filter((a) => {
+      if (effectiveFilter === "active") {
+        return a.status === "pending" || a.status === "confirmed";
+      }
+      if (effectiveFilter === "completed") return a.status === "completed";
+      if (effectiveFilter === "cancelled") return a.status === "cancelled";
+      return true;
+    });
+
     if (activeTab === "triage") {
       const weight = { Attention: 0, Watch: 1, Optimal: 2 } as const;
       list.sort(
         (a, b) => weight[a.patient.severity] - weight[b.patient.severity]
       );
+    } else {
+      list.sort(
+        (a, b) =>
+          new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime()
+      );
     }
     return list;
-  }, [workspace.appointments, activeTab]);
+  }, [workspace.appointments, activeTab, statusFilter, showArchived]);
 
   const currentApt = useMemo(
     () =>
@@ -315,6 +361,57 @@ export default function DoctorAppointmentsPage() {
           onUpdated={() => void loadWorkspace()}
         />
 
+        {/* ==================== STATUS FILTER & SHOW/HIDE ARCHIVED BAR ==================== */}
+        {workspace.appointments.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white/80 rounded-2xl px-4 py-2.5 border border-black/[0.06] shadow-2xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "active", label: `Active (${statusCounts.active})` },
+                  { id: "completed", label: `Completed (${statusCounts.completed})` },
+                  { id: "cancelled", label: `Cancelled (${statusCounts.cancelled})` },
+                  { id: "all", label: `All (${statusCounts.all})` },
+                ] as const
+              ).map((tab) => {
+                const isSelected = statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(tab.id);
+                      if (tab.id !== "active") setShowArchived(false);
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                      isSelected
+                        ? "bg-[#1D1F22] text-white"
+                        : "bg-slate-100/80 text-[#64748B] hover:text-[#1D1F22]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {statusCounts.completed + statusCounts.cancelled > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showArchived;
+                  setShowArchived(next);
+                  setStatusFilter(next ? "all" : "active");
+                }}
+                className="text-xs font-semibold text-[#E11D48] hover:underline cursor-pointer"
+              >
+                {showArchived
+                  ? `Hide completed & cancelled (${statusCounts.completed + statusCounts.cancelled})`
+                  : `Show completed & cancelled (${statusCounts.completed + statusCounts.cancelled})`}
+              </button>
+            )}
+          </div>
+        )}
+
         {/* ==================== EMPTY / LOADING STATE ==================== */}
         {isLoading && orderedAppointments.length === 0 ? (
           <div className="bg-white/85 rounded-[28px] border border-white/90 p-10 text-center text-sm text-[#64748B]">
@@ -326,10 +423,14 @@ export default function DoctorAppointmentsPage() {
               0
             </div>
             <h2 className="text-xl font-bold text-[#1D1F22]">
-              No consultations booked yet
+              {workspace.appointments.length > 0
+                ? `No ${statusFilter} consultations`
+                : "No consultations booked yet"}
             </h2>
             <p className="text-xs sm:text-sm text-[#64748B] max-w-md mx-auto">
-              Your consultation queue starts at 0. As soon as a patient books an online video teleconsult or in-clinic visit with you, their live telemetry, AI summary, and encrypted video room will appear here.
+              {workspace.appointments.length > 0
+                ? "Switch to Completed, Cancelled, or All above to view past consultations."
+                : "Your consultation queue starts at 0. As soon as a patient books an online video teleconsult or in-clinic visit with you, their live telemetry, AI summary, and encrypted video room will appear here."}
             </p>
             <div className="pt-2">
               <Link
@@ -1015,42 +1116,156 @@ export default function DoctorAppointmentsPage() {
       {/* ==================== RESCHEDULE MODAL ==================== */}
       {showRescheduleModal && currentApt && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-gray-100">
-            <h3 className="text-base font-bold text-[#1D1F22] mb-2">
-              Reschedule {currentApt.patient.name}
-            </h3>
-            <p className="text-xs text-[#64748B] mb-4">
-              Select an alternative slot note to attach to this appointment.
-            </p>
-            <div className="space-y-2 mb-4 text-xs">
-              {["Tomorrow · 10:00 AM", "Tomorrow · 4:30 PM"].map((slotLabel) => (
-                <button
-                  type="button"
-                  key={slotLabel}
-                  onClick={async () => {
-                    const nextNote = `${clinicalNotes ? `${clinicalNotes}\n` : ""}Reschedule requested: ${slotLabel}`;
-                    setClinicalNotes(nextNote);
-                    await updateDoctorAppointment({
-                      appointmentId: currentApt.id,
-                      notes: nextNote,
-                    });
-                    setShowRescheduleModal(false);
-                    triggerBanner(`Reschedule note saved (${slotLabel}).`);
-                    await loadWorkspace();
-                  }}
-                  className="w-full p-2.5 rounded-xl bg-gray-50 hover:bg-rose-50 text-left font-medium border border-gray-200 cursor-pointer"
-                >
-                  {slotLabel}
-                </button>
-              ))}
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-gray-100 space-y-4">
+            <div>
+              <h3 className="text-base font-bold text-[#1D1F22]">
+                Reschedule {currentApt.patient.name}
+              </h3>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Pick a new date and available consultation time slot.
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowRescheduleModal(false)}
-              className="w-full py-2 rounded-xl bg-gray-100 text-[#64748B] text-xs font-medium cursor-pointer"
-            >
-              Cancel
-            </button>
+
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-2">
+                Select Date
+              </p>
+              <div className="grid grid-cols-5 gap-2">
+                {[0, 1, 2, 3, 4].map((offset) => {
+                  const dt = new Date();
+                  dt.setDate(dt.getDate() + offset);
+                  const active = rescheduleDayOffset === offset;
+                  return (
+                    <button
+                      key={offset}
+                      type="button"
+                      onClick={() => {
+                        setRescheduleDayOffset(offset);
+                        setRescheduleError("");
+                      }}
+                      className={`p-2 rounded-xl border text-center cursor-pointer transition-all ${
+                        active
+                          ? "bg-[#1D1F22] text-white border-[#1D1F22]"
+                          : "bg-slate-50 text-[#1D1F22] border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      <div className="text-[10px] opacity-75">
+                        {offset === 0 ? "Today" : dt.toLocaleDateString("en-IN", { weekday: "short" })}
+                      </div>
+                      <div className="text-xs font-bold">{dt.getDate()}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-2">
+                Select Time
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {RESCHEDULE_SLOTS.map((slot, idx) => {
+                  const candidate = new Date();
+                  candidate.setDate(candidate.getDate() + rescheduleDayOffset);
+                  candidate.setHours(slot.hour, slot.min, 0, 0);
+                  const isPast = candidate.getTime() <= Date.now() + 5 * 60 * 1000;
+                  const isBooked = workspace.appointments.some(
+                    (a) =>
+                      a.id !== currentApt.id &&
+                      a.status !== "cancelled" &&
+                      Math.abs(new Date(a.appointmentDate).getTime() - candidate.getTime()) < 60 * 1000
+                  );
+                  const disabled = isPast || isBooked;
+
+                  return (
+                    <button
+                      key={slot.label}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        setRescheduleSlotIdx(idx);
+                        setRescheduleError("");
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                        disabled
+                          ? "bg-slate-100 text-slate-300 border-slate-100 cursor-not-allowed line-through"
+                          : rescheduleSlotIdx === idx
+                          ? "bg-[#E11D48] text-white border-[#E11D48] cursor-pointer"
+                          : "bg-slate-50 text-[#475569] border-slate-200 hover:bg-slate-100 cursor-pointer"
+                      }`}
+                    >
+                      {slot.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {rescheduleError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-[#E11D48]">
+                {rescheduleError}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={async () => {
+                  const slot = RESCHEDULE_SLOTS[rescheduleSlotIdx] || RESCHEDULE_SLOTS[0];
+                  const candidate = new Date();
+                  candidate.setDate(candidate.getDate() + rescheduleDayOffset);
+                  candidate.setHours(slot.hour, slot.min, 0, 0);
+                  if (candidate.getTime() <= Date.now() + 5 * 60 * 1000) {
+                    setRescheduleError("Selected time slot has already passed. Please pick an upcoming slot.");
+                    return;
+                  }
+                  setIsSaving(true);
+                  setRescheduleError("");
+                  try {
+                    const res = await fetch("/api/appointments", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        appointmentId: currentApt.id,
+                        action: "reschedule",
+                        newScheduledAt: candidate.toISOString(),
+                      }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok || !json.success) {
+                      setRescheduleError(json?.error || "Unable to reschedule to this slot.");
+                      return;
+                    }
+                    setShowRescheduleModal(false);
+                    triggerBanner(
+                      `Rescheduled ${currentApt.patient.name} to ${candidate.toLocaleString("en-IN", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}.`
+                    );
+                    await loadWorkspace();
+                  } catch {
+                    setRescheduleError("Network error while rescheduling.");
+                  } finally {
+                    setIsSaving(false);
+                  }
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {isSaving ? "Saving..." : "Confirm Reschedule"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRescheduleModal(false);
+                  setRescheduleError("");
+                }}
+                className="px-4 py-2.5 rounded-xl bg-gray-100 text-[#64748B] text-xs font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}
