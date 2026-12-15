@@ -7,9 +7,8 @@ import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { useLanguage } from "@/lib/language";
 import {
   getArticleSubmissions,
-  saveArticleSubmission,
 } from "@/lib/patientStore";
-import { supabase } from "@backend/lib/supabase";
+import { fetchDoctors } from "@backend/lib/data";
 
 interface Article {
   id: string;
@@ -34,6 +33,16 @@ interface Article {
   symbol: string;
   body: string[];
   coverImage?: string | null;
+  doctorId?: string;
+}
+
+interface ContributingDoctor {
+  key: string;
+  id?: string;
+  name: string;
+  specialization: string;
+  initials: string;
+  articleCount: number;
 }
 
 interface MemberStory {
@@ -217,6 +226,19 @@ export default function HealthStoriesPage() {
   const [newStoryQuote, setNewStoryQuote] = useState("");
   const [newStoryPhoto, setNewStoryPhoto] = useState<string>("");
   const [publishedLocalArticles, setPublishedLocalArticles] = useState<Article[]>([]);
+  const [verifiedDoctors, setVerifiedDoctors] = useState<
+    Array<{ id: string; name: string; specialization: string }>
+  >([]);
+  const [followedDoctors, setFollowedDoctors] = useState<Record<string, boolean>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = localStorage.getItem("aethriz_followed_doctors");
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [selectedDoctorFilter, setSelectedDoctorFilter] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -247,6 +269,7 @@ export default function HealthStoriesPage() {
         const dbApproved: Article[] = (
           json.articles as Array<{
             id: string;
+            doctorId?: string;
             title: string;
             content: string;
             category: string;
@@ -291,6 +314,7 @@ export default function HealthStoriesPage() {
             symbol: "✦",
             body: art.content.split(/\n{2,}/).filter(Boolean),
             coverImage: art.coverImage || null,
+            doctorId: art.doctorId || undefined,
           };
         });
         const merged = [
@@ -298,6 +322,19 @@ export default function HealthStoriesPage() {
           ...localApproved.filter((l) => !dbApproved.some((d) => d.id === l.id)),
         ];
         setPublishedLocalArticles(merged);
+      })
+      .catch(() => {});
+
+    fetchDoctors({ verifiedOnly: true })
+      .then((docs) => {
+        if (!active || !Array.isArray(docs)) return;
+        setVerifiedDoctors(
+          docs.map((d) => ({
+            id: d.id,
+            name: d.name,
+            specialization: d.specialty || "Clinical Specialist",
+          }))
+        );
       })
       .catch(() => {});
 
@@ -327,6 +364,75 @@ export default function HealthStoriesPage() {
     triggerToast("Thank you for supporting this member's journey!");
   };
 
+  const toggleFollowDoctor = (docKey: string, docName: string) => {
+    setFollowedDoctors((prev) => {
+      const next = { ...prev, [docKey]: !prev[docKey] };
+      try {
+        localStorage.setItem("aethriz_followed_doctors", JSON.stringify(next));
+      } catch {
+        // ignore storage quota
+      }
+      triggerToast(
+        next[docKey]
+          ? `Following ${docName} — their new stories will be highlighted.`
+          : `Unfollowed ${docName}.`
+      );
+      return next;
+    });
+  };
+
+  const contributingDoctors = useMemo<ContributingDoctor[]>(() => {
+    const map = new Map<string, ContributingDoctor>();
+    const allStories = [...publishedLocalArticles, ...ARTICLES];
+
+    allStories.forEach((art) => {
+      const key = art.author.toLowerCase().trim();
+      if (!key || key === "aethriz contributor") return;
+      const existing = map.get(key);
+      if (existing) {
+        existing.articleCount += 1;
+        if (!existing.id && art.doctorId) existing.id = art.doctorId;
+      } else {
+        const matchedDb = verifiedDoctors.find(
+          (d) => d.name.toLowerCase().trim() === key
+        );
+        map.set(key, {
+          key,
+          id: art.doctorId || matchedDb?.id,
+          name: art.author,
+          specialization: art.authorRole || matchedDb?.specialization || "Clinical Specialist",
+          initials: art.authorAvatar || "DR",
+          articleCount: 1,
+        });
+      }
+    });
+
+    verifiedDoctors.forEach((d) => {
+      const key = d.name.toLowerCase().trim();
+      if (!map.has(key)) {
+        const initials =
+          d.name
+            .replace(/^Dr\.?\s*/i, "")
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((w) => w[0])
+            .join("")
+            .toUpperCase()
+            .slice(0, 2) || "DR";
+        map.set(key, {
+          key,
+          id: d.id,
+          name: d.name,
+          specialization: d.specialization,
+          initials,
+          articleCount: 0,
+        });
+      }
+    });
+
+    return Array.from(map.values());
+  }, [publishedLocalArticles, verifiedDoctors]);
+
   const filteredArticles = useMemo(() => {
     return [...publishedLocalArticles, ...ARTICLES].filter((art) => {
       const matchCat =
@@ -334,17 +440,22 @@ export default function HealthStoriesPage() {
         selectedCategory === "Member stories" ||
         art.category === selectedCategory;
 
+      const matchDoctor =
+        !selectedDoctorFilter ||
+        art.author.toLowerCase().trim() === selectedDoctorFilter;
+
       const q = searchQuery.toLowerCase().trim();
       const matchQuery =
         !q ||
         art.title.toLowerCase().includes(q) ||
         art.excerpt.toLowerCase().includes(q) ||
         art.subCategory.toLowerCase().includes(q) ||
-        art.category.toLowerCase().includes(q);
+        art.category.toLowerCase().includes(q) ||
+        art.author.toLowerCase().includes(q);
 
-      return matchCat && matchQuery;
+      return matchCat && matchDoctor && matchQuery;
     });
-  }, [selectedCategory, searchQuery, publishedLocalArticles]);
+  }, [selectedCategory, selectedDoctorFilter, searchQuery, publishedLocalArticles]);
 
   const handleStoryPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -684,101 +795,251 @@ export default function HealthStoriesPage() {
           </div>
         </div>
 
-        {/* ============ MIDDLE SECTION: GUIDES & BIOMARKER EXPLAINERS ============ */}
-        <div className="space-y-4">
-          <div className="flex items-end justify-between">
-            <div>
-              <h3 className="text-xl sm:text-2xl font-bold text-[#1D1F22]">
-                Guides & biomarker explainers
-              </h3>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                Written with specialists, turned into everyday steps.
-              </p>
+        {/* ============ MIDDLE SECTION: MEDIUM-STYLE STORIES FEED & CONTRIBUTING DOCTORS ============ */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* LEFT / CENTER COLUMN (8 COLS): LATEST STORIES EDITORIAL FEED */}
+          <div className="lg:col-span-8 space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-2 pb-3 border-b border-slate-200/80">
+              <div>
+                <h3 className="text-xl sm:text-2xl font-bold text-[#1D1F22]">
+                  Latest stories
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Doctor-reviewed guides &amp; real recovery insights — in plain language.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {selectedDoctorFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDoctorFilter(null)}
+                    className="px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-semibold text-[#E3202B] hover:bg-rose-100 cursor-pointer"
+                  >
+                    Clear doctor filter ✕
+                  </button>
+                )}
+                <span className="text-[11px] font-mono text-[#94A3B8]">
+                  {filteredArticles.length} stories
+                </span>
+              </div>
             </div>
-            <span className="text-[11px] font-mono text-[#94A3B8]">
-              Updated today
-            </span>
-          </div>
 
-          {/* 6 Article Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredArticles.map((article) => {
-              const isBookmarked = !!bookmarks[article.id];
+            {filteredArticles.length === 0 ? (
+              <div className="bg-white rounded-3xl p-8 border border-slate-200/80 text-center space-y-2">
+                <p className="text-sm font-bold text-[#1D1F22]">No matching stories found</p>
+                <p className="text-xs text-[#64748B]">
+                  Try clearing your search or doctor filter to view all published stories.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200/75 bg-white rounded-[28px] border border-slate-200/80 shadow-[0_10px_30px_rgba(29,31,34,0.03)] px-5 sm:px-7">
+                {filteredArticles.map((article) => {
+                  const isBookmarked = !!bookmarks[article.id];
+                  const docKey = article.author.toLowerCase().trim();
+                  const isFollowingAuthor = !!followedDoctors[docKey];
 
-              return (
-                <div
-                  key={article.id}
-                  className="bg-white rounded-[26px] p-5 border border-slate-200/80 shadow-[0_10px_25px_rgba(29,31,34,0.03)] flex flex-col justify-between hover:shadow-md hover:border-slate-300 transition-all group cursor-pointer"
-                  onClick={() => setActiveArticle(article)}
-                >
-                  <div className="space-y-3.5">
-                    {/* Top Cover Image or Abstract Visual Banner */}
-                    <div className={`w-full h-32 rounded-2xl bg-gradient-to-br ${article.accentBg} p-3 flex items-start justify-between relative overflow-hidden shadow-2xs`}>
-                      {article.coverImage ? (
-                        <>
+                  return (
+                    <article
+                      key={article.id}
+                      onClick={() => setActiveArticle(article)}
+                      className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5 group cursor-pointer"
+                    >
+                      <div className="flex-1 min-w-0 space-y-2.5">
+                        {/* Author Row */}
+                        <div className="flex items-center gap-2.5 flex-wrap text-xs">
+                          <div className="w-6 h-6 rounded-full bg-rose-100 text-[#E3202B] font-bold text-[10px] flex items-center justify-center flex-shrink-0">
+                            {article.authorAvatar}
+                          </div>
+                          <span className="font-semibold text-[#1D1F22]">
+                            {article.author}
+                          </span>
+                          <span className="text-[#94A3B8]">·</span>
+                          <span className="text-[#64748B] truncate">{article.authorRole}</span>
+                          <span className="text-[#94A3B8]">·</span>
+                          <span className="text-[#64748B]">{article.date}</span>
+                          {isFollowingAuthor && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                              Following
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Title & Excerpt */}
+                        <div>
+                          <h4 className="text-lg sm:text-xl font-bold text-[#1D1F22] leading-snug group-hover:text-[#E3202B] transition-colors">
+                            {article.title}
+                          </h4>
+                          <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed line-clamp-2 mt-1">
+                            {article.excerpt}
+                          </p>
+                        </div>
+
+                        {/* Footer Metadata & Actions */}
+                        <div className="flex items-center justify-between pt-1">
+                          <div className="flex items-center gap-2.5 flex-wrap text-[11px] text-[#64748B]">
+                            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#1D1F22] font-semibold">
+                              {article.category}
+                            </span>
+                            <span>{article.readTime} read</span>
+                            <span className="text-[#E3202B] font-semibold group-hover:underline">
+                              Read story →
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleBookmark(article.id, article.title);
+                            }}
+                            title="Bookmark story"
+                            className="text-slate-400 hover:text-[#E3202B] transition-colors p-1.5 rounded-full hover:bg-slate-100"
+                          >
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill={isBookmarked ? "#E3202B" : "none"}
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Right Editorial Thumbnail */}
+                      <div className="w-full sm:w-32 h-36 sm:h-24 rounded-2xl bg-gradient-to-br from-rose-50 to-slate-100 border border-slate-200/70 overflow-hidden relative flex-shrink-0 flex items-center justify-center">
+                        {article.coverImage ? (
                           <img
                             src={article.coverImage}
                             alt={article.title}
-                            className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/25 pointer-events-none" />
-                        </>
-                      ) : (
-                        <div className="w-12 h-12 rounded-2xl bg-white shadow-xs flex items-center justify-center font-bold text-xl my-auto mx-auto absolute inset-0">
-                          {article.symbol}
+                        ) : (
+                          <div className={`w-full h-full bg-gradient-to-br ${article.accentBg} flex items-center justify-center text-2xl font-bold`}>
+                            {article.symbol}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* RIGHT COLUMN (4 COLS): CONTRIBUTING DOCTORS TO FOLLOW */}
+          <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+            <div className="bg-white rounded-[28px] p-5 sm:p-6 border border-slate-200/80 shadow-[0_10px_30px_rgba(29,31,34,0.03)] space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#E3202B] font-bold block">
+                    CLINICAL AUTHORS
+                  </span>
+                  <h3 className="text-base font-bold text-[#1D1F22] mt-0.5">
+                    Contributing Doctors
+                  </h3>
+                </div>
+                <span className="text-[11px] font-mono text-[#94A3B8]">
+                  {contributingDoctors.length} specialists
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {contributingDoctors.map((doc) => {
+                  const isFollowing = !!followedDoctors[doc.key];
+                  const isFiltered = selectedDoctorFilter === doc.key;
+
+                  return (
+                    <div
+                      key={doc.key}
+                      className={`p-3 rounded-2xl border transition-all ${
+                        isFiltered
+                          ? "bg-rose-50/60 border-rose-200"
+                          : "bg-[#F8FAFC] border-slate-200/70 hover:bg-white"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedDoctorFilter(isFiltered ? null : doc.key)
+                          }
+                          className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                        >
+                          <div className="w-9 h-9 rounded-full bg-rose-100 text-[#E3202B] font-bold text-xs flex items-center justify-center flex-shrink-0">
+                            {doc.initials}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[#1D1F22] truncate hover:text-[#E3202B] transition-colors">
+                              {doc.name}
+                            </p>
+                            <p className="text-[11px] text-[#64748B] truncate">
+                              {doc.specialization}
+                              {doc.articleCount > 0 ? ` · ${doc.articleCount} ${doc.articleCount === 1 ? "story" : "stories"}` : ""}
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleFollowDoctor(doc.key, doc.name)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-semibold flex-shrink-0 transition-all cursor-pointer ${
+                            isFollowing
+                              ? "bg-[#1D1F22] text-white"
+                              : "bg-white border border-slate-300 text-[#1D1F22] hover:border-[#E3202B] hover:text-[#E3202B]"
+                          }`}
+                        >
+                          {isFollowing ? "Following ✓" : "Follow"}
+                        </button>
+                      </div>
+
+                      {doc.id && (
+                        <div className="flex items-center gap-3 mt-2 pt-2 border-t border-slate-200/60 text-[11px]">
+                          <Link
+                            href={`/doctor/profile?id=${encodeURIComponent(doc.id)}`}
+                            className="font-semibold text-[#64748B] hover:text-[#1D1F22]"
+                          >
+                            View Profile
+                          </Link>
+                          <Link
+                            href={`/booking?doctor=${encodeURIComponent(doc.id)}`}
+                            className="font-semibold text-[#E3202B] hover:underline ml-auto"
+                          >
+                            Book Consult →
+                          </Link>
                         </div>
                       )}
-
-                      <span className="relative z-10 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/90 backdrop-blur-xs text-[#1D1F22]">
-                        {article.category}
-                      </span>
-
-                      <span className="relative z-10 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-black/65 text-white ml-auto">
-                        ⏱ {article.readTime}
-                      </span>
                     </div>
+                  );
+                })}
+              </div>
+            </div>
 
-                    {/* Metadata line */}
-                    <p className="text-[11px] font-semibold text-[#64748B]">
-                      {article.date} · <span className="text-[#E3202B]">{article.subCategory}</span>
-                    </p>
-
-                    {/* Title */}
-                    <h4 className="text-base font-bold text-[#1D1F22] leading-snug group-hover:text-[#E3202B] transition-colors">
-                      {article.title}
-                    </h4>
-
-                    {/* Excerpt */}
-                    <p className="text-xs text-[#64748B] leading-relaxed line-clamp-2">
-                      {article.excerpt}
-                    </p>
-                  </div>
-
-                  {/* Card Footer: Read Link & Bookmark */}
-                  <div className="pt-4 mt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span className="text-xs font-bold text-[#E3202B] group-hover:underline flex items-center gap-1">
-                      <span>Read article</span>
-                      <span>→</span>
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleBookmark(article.id, article.title);
-                      }}
-                      title="Bookmark article"
-                      className="text-slate-400 hover:text-[#E3202B] transition-colors p-1"
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill={isBookmarked ? "#E3202B" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+            {/* Sidebar Share CTA */}
+            <div className="bg-gradient-to-br from-[#18191E] to-[#2B1216] text-white rounded-[28px] p-5 sm:p-6 shadow-md space-y-3">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-rose-300 font-bold block">
+                COMMUNITY VOICES
+              </span>
+              <h4 className="text-base font-bold leading-snug">
+                Have a health or recovery story to share?
+              </h4>
+              <p className="text-xs text-white/75 leading-relaxed">
+                Submit your experience for clinical &amp; admin moderation — help others learn from your journey.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsShareModalOpen(true)}
+                className="w-full py-2.5 rounded-full bg-white text-[#1D1F22] text-xs font-bold hover:bg-rose-50 transition-colors cursor-pointer"
+              >
+                Write a Story →
+              </button>
+            </div>
+          </aside>
         </div>
 
         {/* ============ BOTTOM SECTION: STORIES THAT BRING US TOGETHER ============ */}
