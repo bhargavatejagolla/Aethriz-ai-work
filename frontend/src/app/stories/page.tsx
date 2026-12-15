@@ -174,42 +174,6 @@ const ARTICLES: Article[] = [
   },
 ];
 
-const MEMBER_STORIES: MemberStory[] = [
-  {
-    id: "story-1",
-    author: "Rekha S.",
-    memberTenure: "Member for 1 year",
-    avatar: "RS",
-    title: "Bringing my HbA1c down with my mother's recipes",
-    quote: '"I didn\'t give up rotis. I changed the plate — more sabzi, less rice, and a walk after dinner."',
-    date: "Posted 12 Oct 2026",
-    likes: 48,
-    comments: 12,
-  },
-  {
-    id: "story-2",
-    author: "Imran K.",
-    memberTenure: "Member for 8 months",
-    avatar: "IK",
-    title: "Walking my way to lower blood pressure",
-    quote: '"Cutting pickles and papad was hard. Seeing my readings drop week after week kept me going."',
-    date: "Posted 9 Oct 2026",
-    likes: 62,
-    comments: 27,
-  },
-  {
-    id: "story-3",
-    author: "Priya R.",
-    memberTenure: "Member for 6 months",
-    avatar: "PR",
-    title: "Learning to rest after burnout",
-    quote: '"Ten minutes of quiet breathing at lunch changed my afternoons more than any coffee."',
-    date: "Posted 4 Oct 2026",
-    likes: 65,
-    comments: 19,
-  },
-];
-
 export default function HealthStoriesPage() {
   const [language] = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
@@ -234,6 +198,15 @@ export default function HealthStoriesPage() {
     try {
       const raw = localStorage.getItem("aethriz_followed_doctors");
       return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [doctorFollowerCounts, setDoctorFollowerCounts] = useState<Record<string, number>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = localStorage.getItem("aethriz_doctor_follower_counts");
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {};
     } catch {
       return {};
     }
@@ -365,20 +338,34 @@ export default function HealthStoriesPage() {
   };
 
   const toggleFollowDoctor = (docKey: string, docName: string) => {
-    setFollowedDoctors((prev) => {
-      const next = { ...prev, [docKey]: !prev[docKey] };
+    const currentlyFollowing = !!followedDoctors[docKey];
+    const nextFollowed = { ...followedDoctors, [docKey]: !currentlyFollowing };
+    setFollowedDoctors(nextFollowed);
+
+    setDoctorFollowerCounts((prevCounts) => {
+      const base = prevCounts[docKey] || 0;
+      const updated = {
+        ...prevCounts,
+        [docKey]: currentlyFollowing ? Math.max(0, base - 1) : base + 1,
+      };
       try {
-        localStorage.setItem("aethriz_followed_doctors", JSON.stringify(next));
+        localStorage.setItem("aethriz_doctor_follower_counts", JSON.stringify(updated));
       } catch {
         // ignore storage quota
       }
-      triggerToast(
-        next[docKey]
-          ? `Following ${docName} — their new stories will be highlighted.`
-          : `Unfollowed ${docName}.`
-      );
-      return next;
+      return updated;
     });
+
+    try {
+      localStorage.setItem("aethriz_followed_doctors", JSON.stringify(nextFollowed));
+    } catch {
+      // ignore storage quota
+    }
+    triggerToast(
+      !currentlyFollowing
+        ? `Following ${docName} — their new stories will be highlighted.`
+        : `Unfollowed ${docName}.`
+    );
   };
 
   const contributingDoctors = useMemo<ContributingDoctor[]>(() => {
@@ -599,103 +586,85 @@ export default function HealthStoriesPage() {
           </div>
         </div>
 
-        {/* ============ HERO CLINICAL SPOTLIGHT CARD ============ */}
-        <div className="bg-white rounded-[32px] p-6 sm:p-9 border border-slate-200/80 shadow-[0_16px_40px_rgba(29,31,34,0.04)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          
-          {/* Left Column: Article Spotlight Text */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-[#E3202B] border border-rose-200/60">
-                • CLINICAL SPOTLIGHT · NUTRITION
-              </span>
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Doctor reviewed
-              </span>
-            </div>
+        {/* ============ HERO CLINICAL SPOTLIGHT CARD (DYNAMIC) ============ */}
+        {publishedLocalArticles.length > 0 && (() => {
+          const spotlight = publishedLocalArticles[0];
+          return (
+            <div className="bg-white rounded-[32px] p-6 sm:p-9 border border-slate-200/80 shadow-[0_16px_40px_rgba(29,31,34,0.04)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              {/* Left Column: Article Spotlight Text */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-[#E3202B] border border-rose-200/60">
+                    • CLINICAL SPOTLIGHT · {spotlight.category.toUpperCase()}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Doctor reviewed
+                  </span>
+                </div>
 
-            <h2
-              className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-[#1D1F22] tracking-tight leading-snug"
-              style={{ fontFamily: "'Inter Tight', sans-serif" }}
-            >
-              The 10-minute walk: how a short stroll after meals steadies your blood sugar
-            </h2>
+                <h2
+                  className="text-2xl sm:text-3xl lg:text-[32px] font-bold text-[#1D1F22] tracking-tight leading-snug"
+                  style={{ fontFamily: "'Inter Tight', sans-serif" }}
+                >
+                  {spotlight.title}
+                </h2>
 
-            <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
-              Muscles soak up glucose when they move. Studies suggest short walks after lunch and dinner can soften post-meal spikes — no gym, no special diet.
-            </p>
+                <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+                  {spotlight.excerpt}
+                </p>
 
-            <div className="flex items-center gap-3 pt-1">
-              <div className="w-7 h-7 rounded-full bg-rose-100 text-[#E3202B] text-xs font-bold flex items-center justify-center">
-                AR
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="w-7 h-7 rounded-full bg-rose-100 text-[#E3202B] text-xs font-bold flex items-center justify-center">
+                    {spotlight.authorAvatar}
+                  </div>
+                  <span className="text-xs text-[#64748B]">
+                    <strong className="text-[#1D1F22]">{spotlight.author}</strong> · {spotlight.date} · {spotlight.readTime} read
+                  </span>
+                </div>
+
+                {/* Actions: Read Full Article, Bookmark, Share */}
+                <div className="flex items-center gap-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveArticle(spotlight)}
+                    className="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#1D1F22] hover:bg-black text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <span>Read full article</span>
+                    <span>→</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleBookmark(spotlight.id, spotlight.title)}
+                    title="Bookmark article"
+                    className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
+                      bookmarks[spotlight.id]
+                        ? "bg-red-50 border-red-300 text-[#E3202B]"
+                        : "bg-slate-50 hover:bg-slate-100 text-slate-500 border-slate-200"
+                    }`}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill={bookmarks[spotlight.id] ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => triggerToast("Article link copied to clipboard.")}
+                    title="Share article"
+                    className="w-9 h-9 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center transition-all cursor-pointer"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="18" cy="5" r="3" />
+                      <circle cx="6" cy="12" r="3" />
+                      <circle cx="18" cy="19" r="3" />
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                    </svg>
+                  </button>
+                </div>
               </div>
-              <span className="text-xs text-[#64748B]">
-                <strong className="text-[#1D1F22]">Dr. Ananya Rao</strong> · 28 Oct 2026 · 6 min read
-              </span>
-            </div>
-
-            {/* Actions: Read Full Article, Bookmark, Share */}
-            <div className="flex items-center gap-3 pt-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveArticle({
-                    id: "spotlight",
-                    category: "Nutrition",
-                    subCategory: "Metabolic clinical spotlight",
-                    readTime: "6 min",
-                    date: "28 Oct 2026",
-                    title: "The 10-minute walk: how a short stroll after meals steadies your blood sugar",
-                    excerpt: "Muscles soak up glucose when they move. Studies suggest short walks after lunch and dinner can soften post-meal spikes.",
-                    author: "Dr. Ananya Rao",
-                    authorRole: "Endocrinologist",
-                    authorAvatar: "AR",
-                    accentBg: "from-rose-100 to-amber-100 text-rose-900",
-                    symbol: "W",
-                    body: [
-                      "When you take a brisk 10 to 15-minute walk within 30 minutes of eating, skeletal muscle contractions activate GLUT4 transporters to take up glucose directly from the bloodstream, completely bypassing the need for an insulin surge.",
-                      "Continuous Glucose Monitoring (CGM) trials show that post-prandial glycemic excursions are reduced by an average of 22 to 34 mg/dL when a light stroll is completed after dinners.",
-                      "This simple habit also promotes gastric motility, reduces gastroesophageal reflux, and prevents the lethargy and brain fog commonly reported after carbohydrate-heavy lunches.",
-                    ],
-                  })
-                }
-                className="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#1D1F22] hover:bg-black text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
-              >
-                <span>Read full article</span>
-                <span>→</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleBookmark("spotlight", "The 10-minute walk")}
-                title="Bookmark article"
-                className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
-                  bookmarks["spotlight"]
-                    ? "bg-red-50 border-red-300 text-[#E3202B]"
-                    : "bg-slate-50 hover:bg-slate-100 text-slate-500 border-slate-200"
-                }`}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill={bookmarks["spotlight"] ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => triggerToast("Article link copied to clipboard.")}
-                title="Share article"
-                className="w-9 h-9 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center transition-all cursor-pointer"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="18" cy="5" r="3" />
-                  <circle cx="6" cy="12" r="3" />
-                  <circle cx="18" cy="19" r="3" />
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                </svg>
-              </button>
-            </div>
-          </div>
 
           {/* Right Column: Interactive Glucose After Dinner Graph Widget */}
           <div className="lg:col-span-5 p-5 rounded-3xl bg-[#F8FAFC] border border-slate-200/80 space-y-4">
@@ -771,6 +740,8 @@ export default function HealthStoriesPage() {
             </p>
           </div>
         </div>
+          );
+        })()}
 
         {/* ============ MIDDLE SECTION: MEDIUM-STYLE STORIES FEED & CONTRIBUTING DOCTORS ============ */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -935,6 +906,8 @@ export default function HealthStoriesPage() {
                   contributingDoctors.map((doc) => {
                   const isFollowing = !!followedDoctors[doc.key];
                   const isFiltered = selectedDoctorFilter === doc.key;
+                  const followerCount =
+                    doctorFollowerCounts[doc.key] ?? (isFollowing ? 1 : 0);
 
                   return (
                     <div
@@ -963,6 +936,9 @@ export default function HealthStoriesPage() {
                             <p className="text-[11px] text-[#64748B] truncate">
                               {doc.specialization}
                               {doc.articleCount > 0 ? ` · ${doc.articleCount} ${doc.articleCount === 1 ? "story" : "stories"}` : ""}
+                            </p>
+                            <p className="text-[10px] font-semibold text-[#E3202B] mt-0.5">
+                              {followerCount} {followerCount === 1 ? "follower" : "followers"}
                             </p>
                           </div>
                         </button>
@@ -1051,74 +1027,85 @@ export default function HealthStoriesPage() {
             <span>Personal stories aren&apos;t medical advice. Talk to your doctor before changing treatment.</span>
           </div>
 
-          {/* 3 Member Story Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {MEMBER_STORIES.map((story) => {
-              const extraLikes = storyLikes[story.id] || 0;
-
+          {/* Dynamic Member Story Cards (No Static Mock Data) */}
+          {(() => {
+            const communityStories = publishedLocalArticles.filter(
+              (a) =>
+                !a.doctorId ||
+                a.subCategory.toLowerCase().includes("community")
+            );
+            if (communityStories.length === 0) {
               return (
-                <div
-                  key={story.id}
-                  className="bg-white rounded-[26px] p-5 border border-slate-200/80 shadow-[0_10px_25px_rgba(29,31,34,0.03)] space-y-3 flex flex-col justify-between"
-                >
-                  <div className="space-y-3">
-                    {/* Header: Avatar, Name & Member Story badge */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-rose-100 text-[#E3202B] font-bold text-xs flex items-center justify-center">
-                          {story.avatar}
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold text-[#1D1F22] flex items-center gap-1">
-                            <span>{story.author}</span>
-                            <span className="text-emerald-600 text-[10px]">✓</span>
-                          </p>
-                          <p className="text-[10px] text-[#94A3B8]">
-                            {story.memberTenure}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-50 text-[#E3202B] border border-rose-200/60">
-                        Member story
-                      </span>
-                    </div>
-
-                    <h4 className="text-sm font-bold text-[#1D1F22] leading-snug">
-                      {story.title}
-                    </h4>
-
-                    <p className="text-xs text-[#64748B] italic leading-relaxed">
-                      {story.quote}
-                    </p>
-                  </div>
-
-                  {/* Footer: Date & Likes */}
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#94A3B8]">
-                    <span>{story.date}</span>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleLike(story.id)}
-                        className="flex items-center gap-1 hover:text-[#E3202B] transition-colors cursor-pointer"
-                      >
-                        <svg className="w-3.5 h-3.5 fill-[#E3202B] text-[#E3202B]" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                        </svg>
-                        <span>{story.likes + extraLikes}</span>
-                      </button>
-                      <span className="flex items-center gap-1">
-                        <svg className="w-3.5 h-3.5 text-[#94A3B8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                        </svg>
-                        <span>{story.comments}</span>
-                      </span>
-                    </div>
-                  </div>
+                <div className="bg-white rounded-[26px] p-8 border border-slate-200/80 text-center space-y-2">
+                  <p className="text-sm font-bold text-[#1D1F22]">No community stories published yet</p>
+                  <p className="text-xs text-[#64748B]">
+                    Real member journeys approved by our clinical moderation team will appear here.
+                  </p>
                 </div>
               );
-            })}
-          </div>
+            }
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {communityStories.map((story) => {
+                  const extraLikes = storyLikes[story.id] || 0;
+                  return (
+                    <div
+                      key={story.id}
+                      onClick={() => setActiveArticle(story)}
+                      className="bg-white rounded-[26px] p-5 border border-slate-200/80 shadow-[0_10px_25px_rgba(29,31,34,0.03)] space-y-3 flex flex-col justify-between cursor-pointer hover:border-rose-200 transition-colors"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-rose-100 text-[#E3202B] font-bold text-xs flex items-center justify-center">
+                              {story.authorAvatar}
+                            </div>
+                            <div>
+                              <p className="text-xs font-bold text-[#1D1F22] flex items-center gap-1">
+                                <span>{story.author}</span>
+                                <span className="text-emerald-600 text-[10px]">✓</span>
+                              </p>
+                              <p className="text-[10px] text-[#94A3B8]">
+                                {story.authorRole}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-50 text-[#E3202B] border border-rose-200/60">
+                            {story.category}
+                          </span>
+                        </div>
+
+                        <h4 className="text-sm font-bold text-[#1D1F22] leading-snug">
+                          {story.title}
+                        </h4>
+
+                        <p className="text-xs text-[#64748B] italic leading-relaxed line-clamp-3">
+                          {story.excerpt}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#94A3B8]">
+                        <span>{story.date}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleLike(story.id);
+                          }}
+                          className="flex items-center gap-1 hover:text-[#E3202B] transition-colors cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5 fill-[#E3202B] text-[#E3202B]" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                          </svg>
+                          <span>{extraLikes}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
 
         {/* ============ FOOTER NOTICE ============ */}
