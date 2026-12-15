@@ -39,22 +39,20 @@ export default function Hero3DAtlas() {
 
     const scene = new T.Scene();
     const isMobile = el.clientWidth < 640;
-    // Perspective camera framing full body from feet (Y=0) to skull crown (Y=1.73)
+    // Perspective camera framing full body from pedestal base (Y=-0.04) to skull crown (Y=1.73)
     const camera = new T.PerspectiveCamera(34, el.clientWidth / el.clientHeight, 0.01, 50);
-    camera.position.set(0, 0.865, isMobile ? 3.5 : 3.2);
+    camera.position.set(0, 0.82, isMobile ? 3.95 : 3.55);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.865, 0);
+    controls.target.set(0, 0.82, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.rotateSpeed = 0.85;
     controls.enablePan = false;
     controls.enableZoom = false;
-    // Lock vertical tilt and restrict horizontal rotation to 180° (left-to-right only)
+    // Lock vertical tilt and allow full 360° horizontal rotation
     controls.minPolarAngle = Math.PI / 2;
     controls.maxPolarAngle = Math.PI / 2;
-    controls.minAzimuthAngle = -Math.PI / 2;
-    controls.maxAzimuthAngle = Math.PI / 2;
     controls.autoRotate = false;
     controls.update();
 
@@ -257,7 +255,7 @@ export default function Hero3DAtlas() {
       {/* 3D Interaction Hint Badge */}
       <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xs text-[11px] text-[#545B61] pointer-events-none select-none flex items-center gap-1.5 font-medium">
         <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B] ae-pulse" />
-        <span>Drag to rotate 180°</span>
+        <span>Drag to rotate 360°</span>
       </div>
     </div>
   );

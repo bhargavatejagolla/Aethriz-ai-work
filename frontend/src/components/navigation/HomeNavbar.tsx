@@ -6,11 +6,8 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 
 const NAV_ITEMS = [
-  { id: "overview", label: "Overview" },
-  { id: "action-plan", label: "Action Plan" },
   { id: "technology", label: "Technology" },
   { id: "join-team", label: "Join the Team", href: "/doctor/join" },
-  { id: "how-it-works", label: "How It Works" },
   { id: "mission", label: "Mission" },
   { id: "faq", label: "FAQ" },
 ] as const;
@@ -19,7 +16,7 @@ export default function HomeNavbar() {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [activeSection, setActiveSection] = useState<string>("overview");
+  const [activeSection, setActiveSection] = useState<string>("technology");
 
   const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
     if (!isHome) {
@@ -47,7 +44,7 @@ export default function HomeNavbar() {
     <header className="fixed top-3 sm:top-4 left-0 right-0 z-40 px-3 sm:px-6 w-full">
       <nav
         aria-label="Main"
-        className="relative max-w-[1280px] mx-auto p-2 sm:p-2.5 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[920px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
         <Link href={isHome ? "#top" : "/"} className="flex items-center gap-2.5 group flex-shrink-0">
@@ -105,7 +102,7 @@ export default function HomeNavbar() {
               return (
                 <Link
                   key={item.id}
-                  href={item.id === "overview" ? "/" : `/#${item.id}`}
+                  href={`/#${item.id}`}
                   className={className}
                 >
                   {item.label}
@@ -235,45 +232,7 @@ export default function HomeNavbar() {
 
       {/* Mobile & Tablet Dropdown Menu Panel */}
       {mobileMenuOpen && (
-        <div className="lg:hidden mt-2.5 max-w-[1280px] mx-auto p-3.5 rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
-          {isHome ? (
-            <a
-              href="#overview"
-              onClick={(e) => scrollToSection(e, "overview")}
-              className="p-3 bg-slate-50/80 rounded-2xl font-semibold text-[#1D1F22] flex items-center justify-between"
-            >
-              <span>Overview</span>
-              <span className="text-xs text-[#C8161F] font-mono">HERO</span>
-            </a>
-          ) : (
-            <Link
-              href="/"
-              onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-slate-50/80 rounded-2xl font-semibold text-[#1D1F22] flex items-center justify-between"
-            >
-              <span>Overview</span>
-              <span className="text-xs text-[#C8161F] font-mono">HERO</span>
-            </Link>
-          )}
-
-          {isHome ? (
-            <a
-              href="#action-plan"
-              onClick={(e) => scrollToSection(e, "action-plan")}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
-            >
-              Action Plan
-            </a>
-          ) : (
-            <Link
-              href="/#action-plan"
-              onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
-            >
-              Action Plan
-            </Link>
-          )}
-
+        <div className="lg:hidden mt-2.5 max-w-[920px] mx-auto p-3.5 rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
           {isHome ? (
             <a
               href="#technology"
@@ -303,24 +262,6 @@ export default function HomeNavbar() {
           >
             Join the Team
           </Link>
-
-          {isHome ? (
-            <a
-              href="#how-it-works"
-              onClick={(e) => scrollToSection(e, "how-it-works")}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
-            >
-              How It Works
-            </a>
-          ) : (
-            <Link
-              href="/#how-it-works"
-              onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
-            >
-              How It Works
-            </Link>
-          )}
 
           {isHome ? (
             <a

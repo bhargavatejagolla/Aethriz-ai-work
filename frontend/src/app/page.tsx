@@ -563,28 +563,28 @@ export default function LandingPage() {
             </div>
 
             <div className="grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-19 items-center border-b border-[#D0D7DE] text-[15px]">
-              <span>HBA1C (GLYCATED HB)</span>
+              <span>3-Month Average Sugar (HbA1c)</span>
               <span>6.1 %</span>
               <span>4.0–5.6</span>
-              <span className="text-[#C8161F] font-bold">H</span>
+              <span className="text-[#C8161F] font-semibold">Medium</span>
             </div>
             <div className="grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-19 items-center border-b border-[#D0D7DE] text-[15px]">
-              <span>25-OH VITAMIN D</span>
+              <span>Vitamin D Level</span>
               <span>18.2 ng/mL</span>
               <span>30–100</span>
-              <span className="text-[#9A5A00] font-bold">L</span>
+              <span className="text-[#9A5A00] font-semibold">Low</span>
             </div>
             <div className="grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-19 items-center border-b border-[#D0D7DE] text-[15px]">
-              <span>LDL-C (DIRECT)</span>
+              <span>Bad Cholesterol (LDL)</span>
               <span>142 mg/dL</span>
               <span>&lt;100</span>
-              <span className="text-[#C8161F] font-bold">H</span>
+              <span className="text-[#C8161F] font-semibold">High</span>
             </div>
             <div className="grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-19 items-center text-[15px]">
-              <span>TSH (3RD GEN)</span>
+              <span>Thyroid Level (TSH)</span>
               <span>2.1 µIU/mL</span>
               <span>0.4–4.0</span>
-              <span>—</span>
+              <span className="text-[#1E7A4C] font-semibold">Normal</span>
             </div>
           </div>
 
@@ -643,7 +643,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <span className="flex-none px-3 py-1 rounded-full bg-[#FFF1F0] text-[#C8161F] text-xs font-semibold">
-                Borderline
+                Medium
               </span>
             </div>
 
@@ -702,7 +702,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <span className="flex-none px-3 py-1 rounded-full bg-[#FFF1F0] text-[#C8161F] text-xs font-semibold">
-                Elevated
+                High
               </span>
             </div>
 
@@ -732,7 +732,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <span className="flex-none px-3 py-1 rounded-full bg-[#EAF6EF] text-[#1E7A4C] text-xs font-semibold">
-                Balanced
+                Normal
               </span>
             </div>
           </div>
@@ -776,10 +776,10 @@ export default function LandingPage() {
         </div>
 
         {/* 4 Feature Columns */}
-        <div className="mt-16 sm:mt-20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 px-2">
+        <div className="mt-14 sm:mt-18 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 px-2">
           {/* Pillar 1: Personalized */}
-          <div>
-            <div className="w-14 h-14 rounded-[18px] bg-gradient-to-br from-white to-[#E9EDF2] shadow-[0_12px_24px_rgba(29,31,34,0.08),inset_0_1px_0_#FFFFFF,inset_0_-3px_6px_rgba(29,31,34,0.05)] flex items-center justify-center">
+          <div className="group p-5 rounded-3xl transition-all duration-300 hover:bg-white/85 hover:shadow-[0_18px_40px_rgba(29,31,34,0.06)] hover:-translate-y-1.5 border border-transparent hover:border-slate-200/80">
+            <div className="w-14 h-14 rounded-[18px] bg-gradient-to-br from-white to-[#E9EDF2] shadow-[0_12px_24px_rgba(29,31,34,0.08),inset_0_1px_0_#FFFFFF,inset_0_-3px_6px_rgba(29,31,34,0.05)] flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:shadow-[0_14px_28px_rgba(227,32,43,0.16)]">
               <svg
                 aria-hidden="true"
                 width="26"
@@ -814,8 +814,8 @@ export default function LandingPage() {
           </div>
 
           {/* Pillar 2: Multilingual */}
-          <div>
-            <div className="w-14 h-14 rounded-[18px] bg-gradient-to-br from-white to-[#E9EDF2] shadow-[0_12px_24px_rgba(29,31,34,0.08),inset_0_1px_0_#FFFFFF,inset_0_-3px_6px_rgba(29,31,34,0.05)] flex items-center justify-center">
+          <div className="group p-5 rounded-3xl transition-all duration-300 hover:bg-white/85 hover:shadow-[0_18px_40px_rgba(29,31,34,0.06)] hover:-translate-y-1.5 border border-transparent hover:border-slate-200/80">
+            <div className="w-14 h-14 rounded-[18px] bg-gradient-to-br from-white to-[#E9EDF2] shadow-[0_12px_24px_rgba(29,31,34,0.08),inset_0_1px_0_#FFFFFF,inset_0_-3px_6px_rgba(29,31,34,0.05)] flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:shadow-[0_14px_28px_rgba(227,32,43,0.16)]">
               <svg
                 aria-hidden="true"
                 width="26"
@@ -849,8 +849,8 @@ export default function LandingPage() {
           </div>
 
           {/* Pillar 3: Predictive */}
-          <div>
-            <div className="w-14 h-14 rounded-[18px] bg-gradient-to-br from-white to-[#E9EDF2] shadow-[0_12px_24px_rgba(29,31,34,0.08),inset_0_1px_0_#FFFFFF,inset_0_-3px_6px_rgba(29,31,34,0.05)] flex items-center justify-center">
+          <div className="group p-5 rounded-3xl transition-all duration-300 hover:bg-white/85 hover:shadow-[0_18px_40px_rgba(29,31,34,0.06)] hover:-translate-y-1.5 border border-transparent hover:border-slate-200/80">
+            <div className="w-14 h-14 rounded-[18px] bg-gradient-to-br from-white to-[#E9EDF2] shadow-[0_12px_24px_rgba(29,31,34,0.08),inset_0_1px_0_#FFFFFF,inset_0_-3px_6px_rgba(29,31,34,0.05)] flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:shadow-[0_14px_28px_rgba(227,32,43,0.16)]">
               <svg
                 aria-hidden="true"
                 width="26"
@@ -879,8 +879,8 @@ export default function LandingPage() {
           </div>
 
           {/* Pillar 4: Adaptive */}
-          <div>
-            <div className="w-14 h-14 rounded-[18px] bg-gradient-to-br from-white to-[#E9EDF2] shadow-[0_12px_24px_rgba(29,31,34,0.08),inset_0_1px_0_#FFFFFF,inset_0_-3px_6px_rgba(29,31,34,0.05)] flex items-center justify-center">
+          <div className="group p-5 rounded-3xl transition-all duration-300 hover:bg-white/85 hover:shadow-[0_18px_40px_rgba(29,31,34,0.06)] hover:-translate-y-1.5 border border-transparent hover:border-slate-200/80">
+            <div className="w-14 h-14 rounded-[18px] bg-gradient-to-br from-white to-[#E9EDF2] shadow-[0_12px_24px_rgba(29,31,34,0.08),inset_0_1px_0_#FFFFFF,inset_0_-3px_6px_rgba(29,31,34,0.05)] flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:shadow-[0_14px_28px_rgba(227,32,43,0.16)]">
               <svg
                 aria-hidden="true"
                 width="26"
@@ -2398,11 +2398,11 @@ export default function LandingPage() {
       <div id="bookings" className="scroll-mt-28" />
       <section
         id="register"
-        className="ae-rv max-w-[1240px] mx-auto px-6 pt-20 sm:pt-28 scroll-mt-28"
+        className="ae-rv w-full mt-16 sm:mt-24 py-10 sm:py-12 min-h-[calc(100vh-5rem)] flex flex-col justify-center relative overflow-hidden scroll-mt-24 bg-gradient-to-b from-transparent via-white/75 to-transparent"
       >
         <div
           id="contact"
-          className="relative overflow-hidden rounded-[40px] bg-white p-8 sm:p-14 lg:p-20 shadow-xs"
+          className="relative max-w-[920px] w-full mx-auto px-6"
         >
           {/* Subtle Ambient Radial Glow */}
           <div
@@ -2441,28 +2441,28 @@ export default function LandingPage() {
           />
 
           {/* Header Title & Emblem */}
-          <div className="relative text-center max-w-[640px] mx-auto">
-            <div className="ae-float inline-block w-18 h-18 rounded-[20px] overflow-hidden shadow-[0_20px_40px_rgba(29,31,34,0.14)]">
+          <div className="relative text-center max-w-[600px] mx-auto">
+            <div className="ae-float inline-block w-14 h-14 rounded-[16px] overflow-hidden shadow-[0_16px_32px_rgba(29,31,34,0.14)]">
               <Image
                 src="/brand/aethriz-hero-logo.png"
                 alt="AETHRIZ"
-                width={72}
-                height={72}
+                width={56}
+                height={56}
                 className="w-full h-full object-cover"
               />
             </div>
-            <p className="mt-6 mb-3.5 text-sm text-[#545B61] font-semibold tracking-wide">
+            <p className="mt-4 mb-2 text-xs text-[#545B61] font-semibold tracking-wide">
               AETHRIZ® Early Access
             </p>
             <h2
-              className="m-0 font-light text-[clamp(38px,4.6vw,62px)] leading-[1.02] tracking-tight text-[#1D1F22]"
+              className="m-0 font-light text-[clamp(34px,4vw,52px)] leading-[1.04] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
               Join the future of
               <br />
               health intelligence.
             </h2>
-            <p className="mt-5 text-[17px] text-[#545B61]">
+            <p className="mt-3 text-[15px] text-[#545B61]">
               Be among the first to experience AI-powered personalized health
               guidance. Register for exclusive access — or send us a
               message.
@@ -2494,9 +2494,9 @@ export default function LandingPage() {
           ) : (
             <form
               onSubmit={handleFormSubmit}
-              className="relative mt-12 max-w-[680px] mx-auto grid grid-cols-1 sm:grid-cols-2 gap-4"
+              className="relative mt-7 max-w-[660px] mx-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5"
             >
-              <label className="flex flex-col gap-2 text-sm text-[#32363A] font-medium">
+              <label className="flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
                 Full name
                 <input
                   type="text"
@@ -2506,11 +2506,11 @@ export default function LandingPage() {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   autoComplete="name"
-                  className="h-[52px] px-4.5 rounded-2xl border border-[#DCE2E8] bg-[#F7F9FB] text-[#1D1F22] text-base focus:outline-none focus:border-[#C8161F] focus:bg-white transition-colors"
+                  className="h-[46px] px-4 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors"
                 />
               </label>
 
-              <label className="flex flex-col gap-2 text-sm text-[#32363A] font-medium">
+              <label className="flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
                 Email address
                 <input
                   type="email"
@@ -2520,11 +2520,11 @@ export default function LandingPage() {
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   autoComplete="email"
-                  className="h-[52px] px-4.5 rounded-2xl border border-[#DCE2E8] bg-[#F7F9FB] text-[#1D1F22] text-base focus:outline-none focus:border-[#C8161F] focus:bg-white transition-colors"
+                  className="h-[46px] px-4 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors"
                 />
               </label>
 
-              <label className="flex flex-col gap-2 text-sm text-[#32363A] font-medium">
+              <label className="flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
                 Phone number
                 <input
                   type="tel"
@@ -2533,17 +2533,17 @@ export default function LandingPage() {
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   autoComplete="tel"
-                  className="h-[52px] px-4.5 rounded-2xl border border-[#DCE2E8] bg-[#F7F9FB] text-[#1D1F22] text-base focus:outline-none focus:border-[#C8161F] focus:bg-white transition-colors"
+                  className="h-[46px] px-4 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors"
                 />
               </label>
 
-              <label className="flex flex-col gap-2 text-sm text-[#32363A] font-medium">
+              <label className="flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
                 Preferred language
                 <select
                   name="language"
                   value={formData.language}
                   onChange={(e) => setFormData({ ...formData, language: e.target.value })}
-                  className="h-[52px] px-3.5 rounded-2xl border border-[#DCE2E8] bg-[#F7F9FB] text-[#1D1F22] text-base focus:outline-none focus:border-[#C8161F] focus:bg-white transition-colors cursor-pointer"
+                  className="h-[46px] px-3.5 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors cursor-pointer"
                 >
                   <option value="English">English</option>
                   <option value="हिन्दी">हिन्दी (Hindi)</option>
@@ -2555,15 +2555,15 @@ export default function LandingPage() {
                 </select>
               </label>
 
-              <label className="sm:col-span-2 flex flex-col gap-2 text-sm text-[#32363A] font-medium">
+              <label className="sm:col-span-2 flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
                 Message (optional)
                 <textarea
                   name="message"
-                  rows={4}
+                  rows={2}
                   placeholder="Tell us about your healthcare needs or clinical practice..."
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  className="p-4 rounded-2xl border border-[#DCE2E8] bg-[#F7F9FB] text-[#1D1F22] text-base focus:outline-none focus:border-[#C8161F] focus:bg-white transition-colors resize-y"
+                  className="p-3.5 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors resize-none"
                 />
               </label>
 

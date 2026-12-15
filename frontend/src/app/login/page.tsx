@@ -378,7 +378,7 @@ export default function LoginPage() {
       <header className="relative z-40 px-3 sm:px-6 pt-2 flex-shrink-0">
         <nav
           aria-label="Main"
-          className="relative max-w-[1200px] mx-auto p-1.5 sm:p-2 pl-3.5 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+          className="relative max-w-[920px] mx-auto p-1.5 sm:p-2 pl-3.5 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
           <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
