@@ -207,7 +207,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
         </div>
 
         {/* Center Navigation Links */}
-        <div className="hidden lg:flex items-center gap-1 text-[13px] font-medium text-[#545B61]">
+        <div className="hidden lg:flex items-center gap-1 text-[13px] font-medium text-[#545B61] whitespace-nowrap">
           {[
             { href: "/doctor-portal", label: "Dashboard", tab: "dashboard" },
             { href: "/doctor/appointments", label: "Appointments", tab: "appointments" },
@@ -217,7 +217,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
             <Link
               key={item.href}
               href={item.href}
-              className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === item.tab
                   ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
                   : "hover:text-[#1D1F22] hover:bg-slate-50"
@@ -308,22 +308,18 @@ export default function DoctorNavbar({ activeTab }: Props) {
             )}
           </div>
 
-          {/* Doctor Profile Pill: Dynamic initials, name, and specialty */}
+          {/* Doctor Profile Pill: Compact Avatar + Profile label (no name/specialty overflow) */}
           <Link
             href={profileHref}
-            className="flex items-center gap-2 pl-2 border-l border-slate-200 group cursor-pointer"
+            title={`${docDisplayName} · ${specialty}`}
+            className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200/70 transition-colors cursor-pointer flex-shrink-0"
           >
-            <div className="w-7 h-7 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-xs shadow-xs transition-transform group-hover:scale-105">
+            <span className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[10px] shadow-2xs">
               {initials}
-            </div>
-            <div className="hidden sm:flex flex-col text-left max-w-[150px]">
-              <span className="text-xs font-bold leading-tight text-[#1D1F22] group-hover:text-[#E3202B] transition-colors truncate">
-                {docDisplayName}
-              </span>
-              <span className="text-[10px] text-[#64748B] leading-none mt-0.5 truncate">
-                {specialty}
-              </span>
-            </div>
+            </span>
+            <span className="hidden sm:inline text-xs font-semibold text-[#1D1F22]">
+              Profile
+            </span>
           </Link>
 
           {/* Logout Button */}
