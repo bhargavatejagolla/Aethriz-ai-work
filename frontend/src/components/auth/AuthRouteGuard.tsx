@@ -5,8 +5,51 @@ import { usePathname, useRouter } from "next/navigation";
 import { clearSession, fetchCurrentSession, getSession, type UserRole } from "@/lib/auth";
 import AethrizLoader from "@/components/common/AethrizLoader";
 
-const SESSION_CACHE_TTL_MS = 60_000;
+const SESSION_CACHE_TTL_MS = 120_000;
+const SESSION_STORAGE_KEY = "aethriz_verified_guard_v1";
 let verifiedSessionCache: { role: UserRole; checkedAt: number } | null = null;
+
+function readCachedGuard(): { role: UserRole; checkedAt: number } | null {
+  if (verifiedSessionCache && Date.now() - verifiedSessionCache.checkedAt < SESSION_CACHE_TTL_MS) {
+    return verifiedSessionCache;
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { role: UserRole; checkedAt: number };
+    if (parsed?.role && Date.now() - parsed.checkedAt < SESSION_CACHE_TTL_MS) {
+      verifiedSessionCache = parsed;
+      return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function writeCachedGuard(role: UserRole | null) {
+  if (!role) {
+    verifiedSessionCache = null;
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+    }
+    return;
+  }
+  const entry = { role, checkedAt: Date.now() };
+  verifiedSessionCache = entry;
+  if (typeof window !== "undefined") {
+    try {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(entry));
+    } catch {
+      // ignore
+    }
+  }
+}
 
 const PATIENT_ROUTES = [
   "/dashboard",
@@ -65,12 +108,12 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
   const pathname = usePathname() || "/";
   const router = useRouter();
   const requiredRoles = getRequiredRoles(pathname);
+  const cachedGuard = readCachedGuard();
   const hasFreshCachedRole =
     requiredRoles !== null &&
-    verifiedSessionCache !== null &&
-    Date.now() - verifiedSessionCache.checkedAt < SESSION_CACHE_TTL_MS &&
-    requiredRoles.includes(verifiedSessionCache.role) &&
-    getSession()?.role === verifiedSessionCache.role;
+    cachedGuard !== null &&
+    requiredRoles.includes(cachedGuard.role) &&
+    getSession()?.role === cachedGuard.role;
   const [authorized, setAuthorized] = useState<boolean>(
     requiredRoles === null || hasFreshCachedRole
   );
@@ -84,11 +127,11 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
       return;
     }
 
+    const fresh = readCachedGuard();
     const isFresh =
-      verifiedSessionCache !== null &&
-      Date.now() - verifiedSessionCache.checkedAt < SESSION_CACHE_TTL_MS &&
-      rolesForPath.includes(verifiedSessionCache.role) &&
-      getSession()?.role === verifiedSessionCache.role;
+      fresh !== null &&
+      rolesForPath.includes(fresh.role) &&
+      getSession()?.role === fresh.role;
 
     if (isFresh) {
       setAuthorized(true);
@@ -109,7 +152,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
             if (res.ok) {
               const data = await res.json();
               if (data?.authenticated && data?.user?.role === "admin") {
-                verifiedSessionCache = { role: "admin", checkedAt: Date.now() };
+                writeCachedGuard("admin");
                 if (!cancelled) setAuthorized(true);
                 return;
               }
@@ -126,14 +169,14 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
         if (cancelled) return;
 
         if (!serverUser) {
-          verifiedSessionCache = null;
+          writeCachedGuard(null);
           clearSession();
           setAuthorized(false);
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
           return;
         }
 
-        verifiedSessionCache = { role: serverUser.role, checkedAt: Date.now() };
+        writeCachedGuard(serverUser.role);
 
         if (!rolesForPath.includes(serverUser.role)) {
           setAuthorized(false);
@@ -144,7 +187,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
         setAuthorized(true);
       } catch {
         if (!cancelled) {
-          verifiedSessionCache = null;
+          writeCachedGuard(null);
           setAuthorized(false);
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
         }
@@ -154,7 +197,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
     void verify(false);
 
     const handleSessionChange = () => {
-      verifiedSessionCache = null;
+      writeCachedGuard(null);
       void verify(true);
     };
 

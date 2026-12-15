@@ -10,14 +10,57 @@ import { supabase } from "@backend/lib/supabase";
 import DoctorPendingConfirmation from "@/components/auth/DoctorPendingConfirmation";
 import AethrizLoader from "@/components/common/AethrizLoader";
 
-const DOCTOR_CACHE_TTL_MS = 60_000;
-let verifiedDoctorCache: {
+const DOCTOR_CACHE_TTL_MS = 120_000;
+const DOCTOR_CACHE_KEY = "aethriz_verified_doctor_v1";
+type DoctorCacheEntry = {
   userId: string;
   verificationState: "verified" | "pending" | "rejected";
   doctorProfile: DoctorRecord | null;
   statusMeta: { name?: string; specialization?: string; registrationNo?: string };
   checkedAt: number;
-} | null = null;
+};
+let verifiedDoctorCache: DoctorCacheEntry | null = null;
+
+function readDoctorCache(userId?: string): DoctorCacheEntry | null {
+  if (
+    verifiedDoctorCache &&
+    Date.now() - verifiedDoctorCache.checkedAt < DOCTOR_CACHE_TTL_MS &&
+    (!userId || verifiedDoctorCache.userId === userId)
+  ) {
+    return verifiedDoctorCache;
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(DOCTOR_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DoctorCacheEntry;
+    if (
+      parsed?.userId &&
+      Date.now() - parsed.checkedAt < DOCTOR_CACHE_TTL_MS &&
+      (!userId || parsed.userId === userId)
+    ) {
+      verifiedDoctorCache = parsed;
+      return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function writeDoctorCache(entry: DoctorCacheEntry | null) {
+  verifiedDoctorCache = entry;
+  if (typeof window === "undefined") return;
+  try {
+    if (entry) {
+      sessionStorage.setItem(DOCTOR_CACHE_KEY, JSON.stringify(entry));
+    } else {
+      sessionStorage.removeItem(DOCTOR_CACHE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 export type DoctorNavTab = "dashboard" | "patients" | "appointments" | "nexus" | "articles";
 
@@ -28,31 +71,29 @@ interface Props {
 export default function DoctorNavbar({ activeTab }: Props) {
   const router = useRouter();
   const initialSession = typeof window !== "undefined" ? getSession() : null;
-  const hasFreshDoctorCache =
-    verifiedDoctorCache !== null &&
-    Date.now() - verifiedDoctorCache.checkedAt < DOCTOR_CACHE_TTL_MS &&
-    (!initialSession?.id || initialSession.id === verifiedDoctorCache.userId);
+  const cachedDoc = readDoctorCache(initialSession?.id);
+  const hasFreshDoctorCache = cachedDoc !== null;
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [session, setSession] = useState<UserProfile | null>(initialSession);
   const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(
-    hasFreshDoctorCache ? verifiedDoctorCache!.doctorProfile : null
+    hasFreshDoctorCache ? cachedDoc!.doctorProfile : null
   );
   const [alerts, setAlerts] = useState<AppointmentRecord[]>([]);
   const [verificationState, setVerificationState] = useState<
     "checking" | "verified" | "pending" | "rejected"
-  >(hasFreshDoctorCache ? verifiedDoctorCache!.verificationState : "checking");
+  >(hasFreshDoctorCache ? cachedDoc!.verificationState : "checking");
   const [statusMeta, setStatusMeta] = useState<{
     name?: string;
     specialization?: string;
     registrationNo?: string;
-  }>(hasFreshDoctorCache ? verifiedDoctorCache!.statusMeta : {});
+  }>(hasFreshDoctorCache ? cachedDoc!.statusMeta : {});
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
 
   const checkVerification = useCallback(
     async (manualRefresh = false) => {
       if (manualRefresh) {
-        verifiedDoctorCache = null;
+        writeDoctorCache(null);
         setIsRefreshingStatus(true);
       }
       try {
@@ -71,15 +112,11 @@ export default function DoctorNavbar({ activeTab }: Props) {
           return;
         }
 
-        if (
-          !manualRefresh &&
-          verifiedDoctorCache &&
-          verifiedDoctorCache.userId === targetId &&
-          Date.now() - verifiedDoctorCache.checkedAt < DOCTOR_CACHE_TTL_MS
-        ) {
-          setVerificationState(verifiedDoctorCache.verificationState);
-          setDoctorProfile(verifiedDoctorCache.doctorProfile);
-          setStatusMeta(verifiedDoctorCache.statusMeta);
+        const freshEntry = !manualRefresh ? readDoctorCache(targetId) : null;
+        if (freshEntry) {
+          setVerificationState(freshEntry.verificationState);
+          setDoctorProfile(freshEntry.doctorProfile);
+          setStatusMeta(freshEntry.statusMeta);
           const apts = await fetchAppointments({ userId: targetId, role: "doctor", status: "confirmed" }).catch(() => []);
           if (apts) setAlerts(apts);
           return;
@@ -120,13 +157,13 @@ export default function DoctorNavbar({ activeTab }: Props) {
         if (doc) setDoctorProfile(doc);
         if (apts) setAlerts(apts);
 
-        verifiedDoctorCache = {
+        writeDoctorCache({
           userId: targetId,
           verificationState: nextVerification,
           doctorProfile: doc || null,
           statusMeta: nextMeta,
           checkedAt: Date.now(),
-        };
+        });
       } catch (err) {
         console.warn("[DoctorNavbar] Error loading doctor data:", err);
         setVerificationState("pending");
@@ -145,7 +182,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
   }, [checkVerification]);
 
   const handleLogout = async () => {
-    verifiedDoctorCache = null;
+    writeDoctorCache(null);
     try {
       await supabase.auth.signOut();
     } catch {

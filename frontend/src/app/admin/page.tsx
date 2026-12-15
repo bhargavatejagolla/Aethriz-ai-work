@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import Footer from "@/components/navigation/Footer";
+import AethrizLoader from "@/components/common/AethrizLoader";
 import { useAuth } from "@/context/AuthContext";
 import { saveSession, clearSession } from "@/lib/auth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
@@ -708,15 +709,9 @@ export default function AdminDashboardPage() {
   // =========================================================================
   if (isCheckingAuth || !isAdminAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] relative flex items-center justify-center">
-        <div className="ae-top-nav-glow" />
-        <div className="relative z-10 flex flex-col items-center gap-4 bg-white px-8 py-6 rounded-3xl border border-slate-200 shadow-[0_20px_50px_rgba(29,31,34,0.08)]">
-          <div className="w-10 h-10 rounded-full border-2 border-[#E3202B] border-t-transparent animate-spin" />
-          <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#64748B]">
-            {isCheckingAuth ? "Loading Admin Portal..." : "Redirecting to Sign In..."}
-          </p>
-        </div>
-      </div>
+      <AethrizLoader
+        label={isCheckingAuth ? "Loading Admin Portal..." : "Redirecting to Sign In..."}
+      />
     );
   }
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { saveSession, type UserProfile } from "@/lib/auth";
+import AethrizLoader from "@/components/common/AethrizLoader";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -112,11 +113,7 @@ export default function AuthCallbackPage() {
             </Link>
           </>
         ) : (
-          <>
-            <div className="w-10 h-10 rounded-full border-2 border-[#E3202B] border-t-transparent animate-spin mx-auto" />
-            <p className="text-sm font-semibold text-[#1D1F22]">Completing Google Sign-In...</p>
-            <p className="text-xs text-[#64748B]">Syncing your AETHRIZ profile securely.</p>
-          </>
+          <AethrizLoader fullScreen={false} label="Completing Google Sign-In..." />
         )}
       </div>
     </div>
