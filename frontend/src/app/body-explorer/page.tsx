@@ -9,6 +9,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { getLatestHealthReport, PatientHealthReport } from "@/lib/patientStore";
 import {
   CLINICAL_DEFAULT_VISIBLE,
+  SYSTEMS,
   buildAnatomicalRegistry,
   getStructureExplanation,
   isPartCompatibleWithSex,
@@ -17,6 +18,7 @@ import {
   type Atlas,
   type BodySex,
   type Concept,
+  type Part,
   type SceneState,
   type SystemId,
   type View,
@@ -516,11 +518,10 @@ export default function BodyExplorerPage() {
     })();
   }, []);
 
-  // Selected concept for detail banner
-  const [selectedConcept, setSelectedConcept] = useState<{ id: string; name: string } | null>({
-    id: "NODE R-SHLD-409",
-    name: "Right shoulder · Tension cluster",
-  });
+  // Selected concept for detail drawer & studio panels
+  const [selectedConcept, setSelectedConcept] = useState<{ id: string; name: string } | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [systemsOpen, setSystemsOpen] = useState(false);
 
   // Care plan checklist
   const [carePlan, setCarePlan] = useState([
@@ -546,21 +547,6 @@ export default function BodyExplorerPage() {
           setFemaleAtlas(data);
         } else {
           setMaleAtlas(data);
-        }
-
-        // Pre-focus the right shoulder on initial load
-        const shoulderConcept = data.concepts.find(
-          (c) =>
-            c.name.toLowerCase().includes("intrinsic muscle of shoulder") ||
-            c.name.toLowerCase().includes("extrinsic muscle of shoulder") ||
-            c.name.toLowerCase().includes("deltoid")
-        );
-        if (shoulderConcept) {
-          setState((prev) => ({
-            ...prev,
-            selected: shoulderConcept.elements,
-            view: "front",
-          }));
         }
       })
       .catch((err) => {
@@ -597,6 +583,74 @@ export default function BodyExplorerPage() {
     }
     return null;
   }, [registryMap, state.selected]);
+
+  // Live anatomical system counts & part breakdown memos (ashemag-human-atlas style)
+  const systemCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    SYSTEMS.forEach((s) => {
+      counts[s.id] = 0;
+    });
+    if (!atlas) return counts;
+    atlas.parts.forEach((p) => {
+      if (isPartCompatibleWithSex(p, selectedSex)) {
+        counts[p.system] = (counts[p.system] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [atlas, selectedSex]);
+
+  const activeSystems = useMemo(
+    () => SYSTEMS.filter((s) => (systemCounts[s.id] || 0) > 0),
+    [systemCounts]
+  );
+
+  const selectedParts = useMemo<Part[]>(() => {
+    return state.selected
+      .map((id) => partsMap.get(id))
+      .filter((p): p is Part => !!p && isPartCompatibleWithSex(p, selectedSex));
+  }, [state.selected, partsMap, selectedSex]);
+
+  const primarySelectedPart = selectedParts[0] || null;
+
+  const selectedSystemMeta = useMemo(
+    () => (primarySelectedPart ? SYSTEMS.find((s) => s.id === primarySelectedPart.system) || null : null),
+    [primarySelectedPart]
+  );
+
+  // Parent Concept for vice-versa navigation (sub-part -> full concept -> sub-parts)
+  const parentConcept = useMemo<Concept | null>(() => {
+    if (!atlas || !primarySelectedPart) return null;
+    return (
+      atlas.concepts.find((c) => c.id === primarySelectedPart.conceptId) ||
+      atlas.concepts.find((c) => c.elements.includes(primarySelectedPart.id)) ||
+      null
+    );
+  }, [atlas, primarySelectedPart]);
+
+  // Sub-parts breakdown (if a concept is selected -> its elements; if 1 part -> sibling parts in same concept)
+  const subPartsBreakdown = useMemo<Part[]>(() => {
+    if (selectedParts.length > 1) return selectedParts;
+    if (parentConcept) {
+      return parentConcept.elements
+        .map((id) => partsMap.get(id))
+        .filter((p): p is Part => !!p && isPartCompatibleWithSex(p, selectedSex));
+    }
+    return selectedParts;
+  }, [selectedParts, parentConcept, partsMap, selectedSex]);
+
+  // Related parts in the same anatomical system for deeper exploration
+  const relatedSystemParts = useMemo<Part[]>(() => {
+    if (!atlas || !primarySelectedPart) return [];
+    const selectedSet = new Set(state.selected);
+    return atlas.parts
+      .filter(
+        (p) =>
+          p.system === primarySelectedPart.system &&
+          !selectedSet.has(p.id) &&
+          isPartCompatibleWithSex(p, selectedSex)
+      )
+      .slice(0, 18);
+  }, [atlas, primarySelectedPart, state.selected, selectedSex]);
 
   // Handle Layer switching (Surface, Muscle, Skeletal, Organ, All)
   const handleLayerSwitch = (layer: "Surface" | "Muscle" | "Skeletal" | "Organ" | "All") => {
@@ -640,7 +694,8 @@ export default function BodyExplorerPage() {
     if (key === "whole") {
       setActiveOrganKey("whole");
       handleLayerSwitch("All");
-      setSelectedConcept({ id: "NODE ATLAS-ALL", name: "Whole Body · 2,234 Modeled Parts" });
+      setSelectedConcept(null);
+      setInspectorOpen(false);
       setState((prev) => ({
         ...prev,
         selected: [],
@@ -674,7 +729,8 @@ export default function BodyExplorerPage() {
         c.name.toLowerCase().includes(organ.conceptQuery.toLowerCase())
       );
       if (match) {
-        setSelectedConcept({ id: organ.id, name: organ.name });
+        setSelectedConcept({ id: match.id, name: match.name });
+        setInspectorOpen(true);
         setState((prev) => ({
           ...prev,
           selected: match.elements,
@@ -683,6 +739,7 @@ export default function BodyExplorerPage() {
         }));
       } else {
         setSelectedConcept({ id: organ.id, name: organ.name });
+        setInspectorOpen(true);
       }
     }
   };
@@ -707,8 +764,9 @@ export default function BodyExplorerPage() {
 
     setSelectedConcept({
       id: part?.conceptId || id,
-      name: resolvedName,
+      name: part ? part.name : resolvedName,
     });
+    setInspectorOpen(true);
 
     // Check if it matches any organ in database
     const matchedKey = Object.keys(ORGAN_DATABASE).find(
@@ -725,6 +783,10 @@ export default function BodyExplorerPage() {
     setState((prev) => ({
       ...prev,
       selected: [id],
+      visible:
+        part && !prev.visible.includes(part.system)
+          ? [...prev.visible, part.system]
+          : prev.visible,
     }));
   };
 
@@ -734,9 +796,11 @@ export default function BodyExplorerPage() {
   };
 
   const handleReset = () => {
-    setState({ ...initialSceneState, reset: state.reset + 1 });
+    setState((prev) => ({ ...initialSceneState, sex: prev.sex, ageGroup: prev.ageGroup, reset: prev.reset + 1 }));
+    setSelectedConcept(null);
+    setInspectorOpen(false);
+    setSystemsOpen(false);
     handleLayerSwitch("Surface");
-    handleFocusShoulder();
   };
 
   const toggleCareItem = (id: number) => {
@@ -763,10 +827,25 @@ export default function BodyExplorerPage() {
   }, [atlas, query, partsMap, selectedSex]);
 
   const selectSearchConcept = (c: Concept) => {
+    const compatibleElements = c.elements.filter((elId) => {
+      const p = partsMap.get(elId);
+      return p ? isPartCompatibleWithSex(p, selectedSex) : false;
+    });
+    const targetElements = compatibleElements.length > 0 ? compatibleElements : c.elements;
+    const neededSystems = new Set<SystemId>();
+    targetElements.forEach((elId) => {
+      const p = partsMap.get(elId);
+      if (p) neededSystems.add(p.system);
+    });
+
     setSelectedConcept({ id: c.id, name: c.name });
+    setInspectorOpen(true);
     setState((prev) => ({
       ...prev,
-      selected: c.elements,
+      selected: targetElements,
+      visible: Array.from(new Set([...prev.visible, ...Array.from(neededSystems)])),
+      isolate: false,
+      rotate: false,
       reset: prev.reset + 1,
     }));
     setQuery("");
@@ -975,217 +1054,209 @@ export default function BodyExplorerPage() {
           </div>
         </div>
 
-        {/* ============ 3-COLUMN CORE EXPLORER GRID ============ */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          
-          {/* ============ LEFT COLUMN: ANATOMY SEARCH & GUIDE (3 COLS) ============ */}
-          <div className="lg:col-span-3 space-y-4">
-            <div className="bg-white rounded-[28px] p-5 border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-3.5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-semibold text-[#1D1F22]">Recorded issues</h3>
-                  <p className="text-[11px] text-[#64748B]">
-                    {livePatientRecord
-                      ? "Synced with your live patient record"
-                      : "2 sample locations connected to 3D atlas"}
-                  </p>
-                </div>
-                <div className="w-7 h-7 rounded-full bg-red-50 text-[#E3202B] flex items-center justify-center">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                </div>
-              </div>
-
-              {livePatientRecord ? (
-                livePatientRecord.medicalHistory || livePatientRecord.bp || (livePatientRecord.goals && livePatientRecord.goals.length > 0) ? (
-                  <div className="space-y-2.5">
-                    {livePatientRecord.medicalHistory && (
+        {/* ============ STUDIO 3D ANATOMY EXPLORER (FULL-WIDTH, CONCISE & DETAILED) ============ */}
+        <div className="relative">
+          <div className="w-full bg-white rounded-[28px] sm:rounded-[32px] p-4 sm:p-6 border border-slate-200/80 shadow-[0_12px_36px_rgba(29,31,34,0.04)] relative flex flex-col justify-between min-h-[540px] sm:min-h-[640px] lg:min-h-[720px]">
+            
+            {/* Top Toolbar: System Layers, Systems Drawer Toggle, Search & Node Indicator */}
+            <div className="space-y-3 z-20 pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* System layer switchers + Systems Breakdown button */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center bg-slate-100/80 p-1 rounded-2xl sm:rounded-full text-xs font-medium gap-1">
+                    {(["Surface", "Muscle", "Skeletal", "Organ", "All"] as const).map((layer) => (
+                      <button
+                        key={layer}
+                        type="button"
+                        onClick={() => handleLayerSwitch(layer)}
+                        className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                          activeLayer === layer
+                            ? "bg-[#E3202B] text-white font-semibold shadow-xs"
+                            : "text-[#64748B] hover:text-[#1D1F22]"
+                        }`}
+                      >
+                        {layer}
+                      </button>
+                    ))}
+                    {selectedSex === "female" && (
                       <button
                         type="button"
-                        onClick={handleFocusShoulder}
-                        className="w-full text-left p-3.5 rounded-2xl border bg-white border-[#E3202B] shadow-sm cursor-pointer"
+                        onClick={() => {
+                          const next = !pregnancyPreset;
+                          setPregnancyPreset(next);
+                          setState((prev) => ({
+                            ...prev,
+                            visible: next
+                              ? Array.from(new Set([...prev.visible, "pregnancy" as SystemId]))
+                              : prev.visible.filter((v) => v !== "pregnancy"),
+                          }));
+                        }}
+                        className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                          pregnancyPreset
+                            ? "bg-pink-600 text-white font-semibold shadow-xs"
+                            : "text-[#64748B] hover:text-pink-600"
+                        }`}
                       >
-                        <div className="flex items-center justify-between mb-1">
-                          <h4 className="text-xs font-bold text-[#1D1F22]">Clinical History</h4>
-                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-[#E3202B] text-white">
-                            LIVE RECORD
-                          </span>
-                        </div>
-                        <p className="text-[11.5px] text-[#475569] leading-snug">
-                          {livePatientRecord.medicalHistory}
-                        </p>
+                        Pregnancy
                       </button>
                     )}
-                    {livePatientRecord.bp && (
-                      <div className="p-3.5 rounded-2xl border bg-[#F8FAFC] border-slate-200">
-                        <div className="flex items-center justify-between mb-1">
-                          <h4 className="text-xs font-bold text-[#1D1F22]">Cardiovascular BP</h4>
-                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-emerald-100 text-emerald-700">
-                            {livePatientRecord.bp} mmHg
-                          </span>
-                        </div>
-                        <p className="text-[11.5px] text-[#475569]">
-                          BMI: {livePatientRecord.bmi ?? "—"} · Sleep: {livePatientRecord.sleepHours ? `${livePatientRecord.sleepHours}h` : "—"}
-                        </p>
+                  </div>
+
+                  {/* Systems Breakdown Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setSystemsOpen((v) => !v)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                      systemsOpen
+                        ? "bg-[#1D1F22] text-white border-[#1D1F22]"
+                        : "bg-white text-[#1D1F22] border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <span>Systems ({activeSystems.length})</span>
+                  </button>
+                </div>
+
+                {/* Live Find a Structure Search + Active Node Pill */}
+                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-64">
+                    <input
+                      type="text"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Find a structure (heart, deltoid, femur...)"
+                      className="w-full pl-8 pr-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs text-[#1D1F22] placeholder-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#E3202B] transition-all"
+                    />
+                    <svg className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    {searchResults.length > 0 && (
+                      <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl z-40 max-h-60 overflow-y-auto divide-y divide-slate-100">
+                        {searchResults.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => selectSearchConcept(c)}
+                            className="w-full text-left px-3.5 py-2 hover:bg-rose-50/70 flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer"
+                          >
+                            <span className="font-semibold text-[#1D1F22] truncate">{c.name}</span>
+                            <span className="text-[10px] font-mono text-[#64748B] flex-shrink-0">
+                              {c.elements.length} {c.elements.length === 1 ? "part" : "parts"}
+                            </span>
+                          </button>
+                        ))}
                       </div>
                     )}
                   </div>
-                ) : (
-                  <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-dashed border-slate-200 text-center space-y-1.5">
-                    <p className="text-xs font-semibold text-[#1D1F22]">0 recorded clinical issues</p>
-                    <p className="text-[11px] text-[#64748B]">
-                      Complete a Health Check-in or update your Profile to map live metrics onto your 3D atlas.
-                    </p>
-                  </div>
-                )
-              ) : (
-                <>
-                  {/* Sample Issue 1: Right shoulder (unauthenticated preview) */}
-                  <button
-                    type="button"
-                    onClick={handleFocusShoulder}
-                    className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                      activeOrganKey === "shoulder"
-                        ? "bg-white border-[#E3202B] shadow-sm ring-2 ring-[#E3202B]/15"
-                        : "bg-[#F8FAFC] border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <h4 className="text-xs font-bold text-[#1D1F22]">Right shoulder</h4>
-                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-[#E3202B] text-white">
-                        ACTIVE FOCUS
-                      </span>
-                    </div>
-                    <p className="text-[11.5px] text-[#475569] leading-snug">
-                      Dull ache after long hours at the desk. Pain 4/10.
-                    </p>
-                    <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[10.5px]">
-                      <span className="text-[#94A3B8]">Sample preview</span>
-                      <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                        <span>✓</span> Demo mode
-                      </span>
-                    </div>
-                  </button>
 
-                  {/* Sample Issue 2: Lower back (unauthenticated preview) */}
-                  <button
-                    type="button"
-                    onClick={handleFocusBack}
-                    className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                      activeOrganKey === "back"
-                        ? "bg-white border-[#E3202B] shadow-sm ring-2 ring-[#E3202B]/15"
-                        : "bg-[#F8FAFC] border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <h4 className="text-xs font-bold text-[#1D1F22]">Lower back</h4>
-                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-slate-200 text-slate-700">
-                        SAMPLE
-                      </span>
+                  {selectedConcept && (
+                    <button
+                      type="button"
+                      onClick={() => setInspectorOpen((v) => !v)}
+                      className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#E3202B] max-w-[220px] truncate bg-red-50/80 px-3 py-1.5 rounded-full border border-red-100 cursor-pointer hover:bg-red-100/70"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-[#E3202B] ae-pulse-glow flex-shrink-0" />
+                      <span className="truncate">{selectedConcept.name}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Collapsible Systems Breakdown Panel (ashemag-human-atlas style) */}
+              {systemsOpen && (
+                <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-3 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#1D1F22]">
+                      Anatomical Systems ({selectedSex === "female" ? "Female" : "Male"}) — Click a system to isolate or toggle
+                    </span>
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            visible: activeSystems.map((s) => s.id),
+                            selected: [],
+                            isolate: false,
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-full bg-white border border-slate-200 font-semibold text-[#1D1F22] hover:border-slate-300 cursor-pointer"
+                      >
+                        Show all
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            visible: [],
+                            selected: [],
+                            isolate: false,
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-full bg-white border border-slate-200 font-semibold text-[#64748B] hover:text-[#1D1F22] cursor-pointer"
+                      >
+                        Hide all
+                      </button>
                     </div>
-                    <p className="text-[11.5px] text-[#475569] leading-snug">
-                      Stiffness in the morning that eases with light stretching.
-                    </p>
-                  </button>
-                </>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                    {activeSystems.map((sys) => {
+                      const isEnabled = state.visible.includes(sys.id);
+                      return (
+                        <div
+                          key={sys.id}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs transition-all ${
+                            isEnabled
+                              ? "bg-white border-slate-300 shadow-2xs"
+                              : "bg-slate-100/60 border-slate-200/60 opacity-65"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setState((prev) => ({
+                                ...prev,
+                                visible: [sys.id],
+                                isolate: false,
+                                selected: [],
+                              }))
+                            }
+                            title={`Isolate ${sys.name}`}
+                            className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                              style={{ background: sys.color }}
+                            />
+                            <span className="font-semibold text-[#1D1F22] truncate">{sys.name}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setState((prev) => ({
+                                ...prev,
+                                visible: isEnabled
+                                  ? prev.visible.filter((v) => v !== sys.id)
+                                  : [...prev.visible, sys.id],
+                              }))
+                            }
+                            className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold flex-shrink-0 cursor-pointer ${
+                              isEnabled
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-slate-200 text-slate-500"
+                            }`}
+                          >
+                            {systemCounts[sys.id]}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
 
-              {/* Search any structure in the 3D Atlas */}
-              <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                  Find &amp; Connect Any Organ
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search heart, femur, liver, aorta…"
-                    className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-slate-200 text-xs text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#E3202B]"
-                  />
-                  {searchResults.length > 0 && (
-                    <div className="absolute left-0 right-0 top-full mt-1 bg-white rounded-xl border border-slate-200 shadow-xl max-h-48 overflow-y-auto z-30 p-1">
-                      {searchResults.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => selectSearchConcept(c)}
-                          className="w-full text-left p-2 rounded-lg text-xs hover:bg-slate-50 flex items-center justify-between cursor-pointer"
-                        >
-                          <span className="font-medium text-[#1D1F22] truncate">{c.name}</span>
-                          <span className="text-[10px] text-[#E3202B] font-mono">{c.elements.length} pcs</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-2.5 text-xs text-[#64748B]">
-              <LightbulbIcon className="w-4 h-4 text-[#E3202B] flex-shrink-0 mt-0.5" />
-              <p className="leading-snug">
-                <strong className="text-[#1D1F22]">Interactive Exploration:</strong> Tap directly on any muscle, bone, or organ in 3D to inspect its anatomical name, connected biomarkers, and clinical care plan.
-              </p>
-            </div>
-          </div>
-
-          {/* ============ CENTER COLUMN: REAL 3D ANATOMY ATLAS SCENE (6 COLS) ============ */}
-          <div className="lg:col-span-6 bg-white rounded-[28px] sm:rounded-[32px] p-4 sm:p-6 border border-slate-200/80 shadow-[0_12px_36px_rgba(29,31,34,0.04)] relative flex flex-col justify-between min-h-[440px] sm:min-h-[560px] lg:min-h-[640px]">
-            
-            {/* Top Toolbar: System Layers & Node Indicator */}
-            <div className="space-y-3 z-10 pb-2">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                {/* System layer switchers */}
-                <div className="flex flex-wrap items-center bg-slate-100/80 p-1 rounded-2xl sm:rounded-full text-xs font-medium gap-1">
-                  {(["Surface", "Muscle", "Skeletal", "Organ", "All"] as const).map((layer) => (
-                    <button
-                      key={layer}
-                      type="button"
-                      onClick={() => handleLayerSwitch(layer)}
-                      className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-                        activeLayer === layer
-                          ? "bg-[#E3202B] text-white font-semibold shadow-xs"
-                          : "text-[#64748B] hover:text-[#1D1F22]"
-                      }`}
-                    >
-                      {layer}
-                    </button>
-                  ))}
-                  {selectedSex === "female" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !pregnancyPreset;
-                        setPregnancyPreset(next);
-                        setState((prev) => ({
-                          ...prev,
-                          visible: next
-                            ? Array.from(new Set([...prev.visible, "pregnancy" as SystemId]))
-                            : prev.visible.filter((v) => v !== "pregnancy"),
-                        }));
-                      }}
-                      className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
-                        pregnancyPreset
-                          ? "bg-pink-600 text-white font-semibold shadow-xs"
-                          : "text-[#64748B] hover:text-pink-600"
-                      }`}
-                    >
-                      Pregnancy
-                    </button>
-                  )}
-                </div>
-
-                {/* Dynamic Target Node ID */}
-                <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#E3202B] max-w-[220px] truncate bg-red-50/80 px-2.5 py-1 rounded-full border border-red-100">
-                  <span className="w-2 h-2 rounded-full bg-[#E3202B] ae-pulse-glow flex-shrink-0" />
-                  <span className="truncate">{selectedConcept?.id || "NODE ACTIVE"}</span>
-                </div>
-              </div>
-
-              {/* Innovative Quick-Jump Anatomical Zones Carousel Bar */}
+              {/* Quick-Jump Anatomical Zones Bar */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-medium text-[#545B61]">
                 <button
                   type="button"
@@ -1411,125 +1482,212 @@ export default function BodyExplorerPage() {
                 </button>
               </div>
 
-              {/* Skin / X-Ray Transparency Slider */}
-              <div className="flex items-center gap-3 px-4 py-1.5 rounded-full bg-slate-50 border border-slate-200/80 text-[11px] text-[#475569]">
-                <span className="font-semibold text-[#1D1F22]">X-Ray / Skin Opacity</span>
-                <input
-                  type="range"
-                  min={10}
-                  max={95}
-                  value={Math.round((state.skinOpacity ?? 0.65) * 100)}
-                  onChange={(e) =>
-                    setState((prev) => ({
-                      ...prev,
-                      skinOpacity: Number(e.target.value) / 100,
-                      visible: prev.visible.includes("integumentary")
-                        ? prev.visible
-                        : ["integumentary", ...prev.visible],
-                    }))
-                  }
-                  className="w-28 accent-[#E3202B] cursor-pointer"
-                  aria-label="Skin opacity"
-                />
-                <span className="font-mono text-[10px] text-[#64748B] w-8 text-right">
-                  {Math.round((state.skinOpacity ?? 0.65) * 100)}%
-                </span>
+              {/* Explode Anatomy & Skin Opacity Sliders */}
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-50 border border-slate-200/80 text-[11px] text-[#475569]">
+                  <span className="font-semibold text-[#1D1F22]">Explode Parts</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(state.explode * 100)}
+                    onChange={(e) =>
+                      setState((prev) => ({
+                        ...prev,
+                        explode: Number(e.target.value) / 100,
+                        view: Number(e.target.value) > 80 ? "front" : prev.view,
+                        rotate: false,
+                      }))
+                    }
+                    className="w-28 accent-[#E3202B] cursor-pointer"
+                    aria-label="Explode anatomy parts"
+                  />
+                  <span className="font-mono text-[10px] text-[#64748B] w-8 text-right">
+                    {Math.round(state.explode * 100)}%
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-50 border border-slate-200/80 text-[11px] text-[#475569]">
+                  <span className="font-semibold text-[#1D1F22]">X-Ray / Skin Opacity</span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={95}
+                    value={Math.round((state.skinOpacity ?? 0.65) * 100)}
+                    onChange={(e) =>
+                      setState((prev) => ({
+                        ...prev,
+                        skinOpacity: Number(e.target.value) / 100,
+                        visible: prev.visible.includes("integumentary")
+                          ? prev.visible
+                          : ["integumentary", ...prev.visible],
+                      }))
+                    }
+                    className="w-28 accent-[#E3202B] cursor-pointer"
+                    aria-label="Skin opacity"
+                  />
+                  <span className="font-mono text-[10px] text-[#64748B] w-8 text-right">
+                    {Math.round((state.skinOpacity ?? 0.65) * 100)}%
+                  </span>
+                </div>
               </div>
 
               <p className="text-[11px] text-[#94A3B8]">
-                Left-click to orbit 360° · Scroll to zoom · Click any structure to inspect or isolate
+                Drag to orbit 360° · Scroll to zoom · Click any structure to inspect &amp; break down sub-parts
               </p>
             </div>
           </div>
 
-          {/* ============ RIGHT COLUMN: ANATOMICAL DETAILS (3 COLS) ============ */}
-          <div className="lg:col-span-3 space-y-4">
-            <div className="bg-white rounded-[28px] p-5 border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-4">
-              {/* ============ ORGAN INTELLIGENCE & ANATOMICAL DETAILS ============ */}
-              <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] font-mono uppercase text-[#E3202B] font-bold tracking-wider">
-                        {currentOrgan.id}
+          {/* ============ PART BREAKDOWN & VICE-VERSA INSPECTOR DRAWER (ON SELECTION ONLY) ============ */}
+          {inspectorOpen && selectedParts.length > 0 && primarySelectedPart && (
+            <aside className="mt-4 lg:mt-0 lg:absolute lg:top-20 lg:right-5 lg:w-[340px] bg-white/95 backdrop-blur-md rounded-[26px] p-5 border border-slate-200 shadow-2xl z-30 max-h-[540px] flex flex-col gap-3.5 animate-in fade-in slide-in-from-right-4 duration-200">
+              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                      style={{ background: selectedSystemMeta?.color || "#E3202B" }}
+                    />
+                    <span className="text-[10px] font-mono uppercase font-bold text-[#E3202B] tracking-wider truncate">
+                      {selectedSystemMeta?.name || primarySelectedPart.system}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-[#1D1F22] leading-snug mt-0.5">
+                    {selectedConcept?.name || primarySelectedPart.name}
+                  </h3>
+                  <p className="text-[10px] font-mono text-[#94A3B8] mt-0.5">
+                    {selectedRegistryEntry?.sourceStructureId || primarySelectedPart.conceptId} · {selectedParts.length}{" "}
+                    {selectedParts.length === 1 ? "modeled part" : "modeled parts"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInspectorOpen(false)}
+                  className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold flex-shrink-0 cursor-pointer"
+                  aria-label="Close breakdown inspector"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="overflow-y-auto pr-1 space-y-3.5 flex-1">
+                {/* Anatomical Description */}
+                <p className="text-xs text-[#475569] leading-relaxed bg-[#F8FAFC] p-3 rounded-xl border border-slate-100">
+                  {getStructureExplanation(
+                    selectedConcept?.name || primarySelectedPart.name,
+                    primarySelectedPart.system
+                  )}
+                </p>
+
+                {/* Vice-Versa: Sub-Part -> Parent Concept */}
+                {parentConcept && selectedParts.length === 1 && parentConcept.elements.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => selectSearchConcept(parentConcept)}
+                    className="w-full text-left p-2.5 rounded-xl bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200/80 transition-colors cursor-pointer flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[9.5px] font-mono uppercase text-[#E3202B] font-bold block">
+                        Parent Structure (Expand)
                       </span>
-                      <h3 className="text-sm font-bold text-[#1D1F22]">{currentOrgan.name}</h3>
-                      <p className="text-[11px] text-[#64748B] font-medium">{currentOrgan.vernacular}</p>
+                      <span className="text-xs font-bold text-[#1D1F22] truncate block">
+                        {parentConcept.name}
+                      </span>
                     </div>
-                    <div className="w-8 h-8 rounded-xl bg-red-50 text-[#E3202B] flex items-center justify-center border border-red-100/60 shadow-2xs">
-                      {renderOrganIcon(currentOrgan.icon, "w-4 h-4")}
+                    <span className="text-[10px] font-mono font-semibold text-[#E3202B] flex-shrink-0">
+                      {parentConcept.elements.length} parts ↑
+                    </span>
+                  </button>
+                )}
+
+                {/* Break Down Into Sub-Parts */}
+                {subPartsBreakdown.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748B] font-bold block">
+                      {selectedParts.length > 1
+                        ? `Sub-Parts Breakdown (${subPartsBreakdown.length})`
+                        : `Related Parts in Concept (${subPartsBreakdown.length})`}
+                    </span>
+                    <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
+                      {subPartsBreakdown.slice(0, 60).map((sub) => {
+                        const isActiveSub = state.selected.length === 1 && state.selected[0] === sub.id;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => handleSelectPart(sub.id)}
+                            className={`w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                              isActiveSub
+                                ? "bg-[#1D1F22] text-white border-[#1D1F22] font-semibold"
+                                : "bg-white hover:bg-slate-50 text-[#1D1F22] border-slate-200/80"
+                            }`}
+                          >
+                            <span className="truncate">{sub.name}</span>
+                            <span className={`text-[10px] font-mono flex-shrink-0 ${isActiveSub ? "text-rose-300" : "text-[#94A3B8]"}`}>
+                              →
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
+                )}
 
-                  {/* System & Registry Metadata */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ background: currentOrgan.color }} />
-                      <span className="font-semibold text-[#1D1F22]">
-                        {selectedRegistryEntry?.anatomicalRegion || currentOrgan.systemName}
-                      </span>
-                    </div>
-                    {selectedRegistryEntry && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white border border-slate-200 text-[#475569]">
-                        {selectedRegistryEntry.anatomicalApplicability} · {selectedRegistryEntry.sourceStructureId}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Educational Anatomical Metadata */}
-                  <div className="space-y-1">
-                    <h4 className="text-xs font-semibold text-[#1D1F22] flex items-center justify-between">
-                      <span>Biological Function</span>
-                      <span className="text-[9.5px] font-mono text-[#94A3B8]">EDUCATIONAL ATLAS</span>
-                    </h4>
-                    <p className="text-xs text-[#545B61] leading-relaxed bg-[#F8FAFC] p-3 rounded-xl border border-slate-100">
-                      {selectedRegistryEntry
-                        ? `${selectedRegistryEntry.canonicalName} (${selectedRegistryEntry.anatomicalSystem}, ${selectedRegistryEntry.anatomicalRegion}) — ${getStructureExplanation(selectedRegistryEntry.canonicalName, selectedRegistryEntry.anatomicalSystem)} Source: ${selectedRegistryEntry.sourceDataset} (${selectedRegistryEntry.licence}).`
-                        : currentOrgan.description}
-                    </p>
-                  </div>
-
-                  {/* Biomarkers: Live Patient Telemetry vs Sample Demo */}
-                  <div className="space-y-2 pt-1">
-                    <h4 className="text-xs font-semibold text-[#1D1F22] flex items-center justify-between">
-                      <span>Connected Biomarkers</span>
-                      <span className={`text-[10px] font-mono ${healthReport ? "text-emerald-600" : "text-amber-600"}`}>
-                        {healthReport ? "PATIENT TELEMETRY" : "SAMPLE PREVIEW"}
-                      </span>
-                    </h4>
-                    <div className="space-y-1.5">
-                      {currentOrgan.biomarkers.map((b, idx) => (
-                        <div
-                          key={idx}
-                          className="p-2.5 rounded-xl border border-slate-200/80 bg-white flex items-center justify-between text-xs"
+                {/* Deeper System Structures */}
+                {relatedSystemParts.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748B] font-bold block">
+                      More in {selectedSystemMeta?.name || primarySelectedPart.system}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {relatedSystemParts.map((rel) => (
+                        <button
+                          key={rel.id}
+                          type="button"
+                          onClick={() => handleSelectPart(rel.id)}
+                          className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-[#E3202B] text-[11px] font-medium text-[#475569] transition-colors cursor-pointer truncate max-w-[150px]"
                         >
-                          <span className="text-[#64748B]">{b.label}</span>
-                          <span className={`font-semibold ${
-                            b.status === "attention"
-                              ? "text-red-600 font-bold"
-                              : b.status === "watch"
-                              ? "text-amber-600 font-bold"
-                              : "text-emerald-600 font-bold"
-                          }`}>
-                            {b.value}
-                          </span>
-                        </div>
+                          {rel.name}
+                        </button>
                       ))}
                     </div>
                   </div>
+                )}
+              </div>
 
-                  {/* AI Clinical Action Protocol */}
-                  <div className="p-3 rounded-2xl bg-red-50/70 border border-red-100 space-y-1 text-xs">
-                    <span className="font-bold text-[#E3202B] flex items-center gap-1.5">
-                      <ZapIcon className="w-3.5 h-3.5 text-[#E3202B] flex-shrink-0" />
-                      <span>Clinical Next Step</span>
-                    </span>
-                    <p className="text-[#1D1F22] text-[11.5px] leading-snug">
-                      {currentOrgan.careRecommendation}
-                    </p>
-                  </div>
-                </div>
-            </div>
-          </div>
+              {/* Inspector Actions */}
+              <div className="pt-2.5 border-t border-slate-100 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      isolate: !prev.isolate,
+                      explode: 0,
+                    }))
+                  }
+                  className={`flex-1 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    state.isolate
+                      ? "bg-[#E3202B] text-white"
+                      : "bg-[#1D1F22] text-white hover:bg-black"
+                  }`}
+                >
+                  {state.isolate ? "Show Surrounding" : "Isolate Structure"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setState((prev) => ({ ...prev, selected: [], isolate: false }));
+                    setSelectedConcept(null);
+                    setInspectorOpen(false);
+                  }}
+                  className="px-3.5 py-2 rounded-full border border-slate-200 text-xs font-semibold text-[#64748B] hover:text-[#1D1F22] cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            </aside>
+          )}
 
         </div>
 
