@@ -383,7 +383,7 @@ export default function HealthStoriesPage() {
 
   const contributingDoctors = useMemo<ContributingDoctor[]>(() => {
     const map = new Map<string, ContributingDoctor>();
-    const allStories = [...publishedLocalArticles, ...ARTICLES];
+    const allStories = publishedLocalArticles;
 
     allStories.forEach((art) => {
       const key = art.author.toLowerCase().trim();
@@ -434,7 +434,7 @@ export default function HealthStoriesPage() {
   }, [publishedLocalArticles, verifiedDoctors]);
 
   const filteredArticles = useMemo(() => {
-    return [...publishedLocalArticles, ...ARTICLES].filter((art) => {
+    return publishedLocalArticles.filter((art) => {
       const matchCat =
         selectedCategory === "All" ||
         selectedCategory === "Member stories" ||
@@ -842,9 +842,9 @@ export default function HealthStoriesPage() {
                     <article
                       key={article.id}
                       onClick={() => setActiveArticle(article)}
-                      className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5 group cursor-pointer"
+                      className="py-6 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_136px] gap-4 sm:gap-5 items-start group cursor-pointer"
                     >
-                      <div className="flex-1 min-w-0 space-y-2.5">
+                      <div className="min-w-0 space-y-2.5">
                         {/* Author Row */}
                         <div className="flex items-center gap-2.5 flex-wrap text-xs">
                           <div className="w-6 h-6 rounded-full bg-rose-100 text-[#E3202B] font-bold text-[10px] flex items-center justify-center flex-shrink-0">
@@ -912,7 +912,7 @@ export default function HealthStoriesPage() {
                       </div>
 
                       {/* Right Editorial Thumbnail */}
-                      <div className="w-full sm:w-32 h-36 sm:h-24 rounded-2xl bg-gradient-to-br from-rose-50 to-slate-100 border border-slate-200/70 overflow-hidden relative flex-shrink-0 flex items-center justify-center">
+                      <div className="w-full sm:w-[136px] h-40 sm:h-[96px] rounded-2xl bg-gradient-to-br from-rose-50 to-slate-100 border border-slate-200/70 overflow-hidden relative flex items-center justify-center">
                         {article.coverImage ? (
                           <img
                             src={article.coverImage}
