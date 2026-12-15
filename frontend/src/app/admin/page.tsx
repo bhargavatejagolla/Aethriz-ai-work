@@ -828,7 +828,7 @@ export default function AdminDashboardPage() {
 
       {/* Sticky Glass Admin Topbar */}
       <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
-        <nav className="max-w-[960px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl sm:rounded-full border border-slate-200/80 bg-white/95 shadow-[0_4px_24px_rgba(29,31,34,0.04)]">
+        <nav className="max-w-[840px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl sm:rounded-full border border-slate-200/80 bg-white/95 shadow-[0_4px_24px_rgba(29,31,34,0.04)]">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
               <div className="relative w-8 h-8 rounded-[9px] overflow-hidden shadow-2xs flex-shrink-0 transition-transform group-hover:scale-105">

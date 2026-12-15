@@ -259,7 +259,7 @@ export default function RegisterPage() {
       <header className="sticky top-4 z-40 px-4 sm:px-6">
         <nav
           aria-label="Main"
-          className="relative max-w-[960px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-4 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+          className="relative max-w-[840px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-4 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
           <Link href="/" className="flex items-center gap-3 group">
