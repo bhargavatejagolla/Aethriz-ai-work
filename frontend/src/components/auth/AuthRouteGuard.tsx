@@ -2,7 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { clearSession, fetchCurrentSession, type UserRole } from "@/lib/auth";
+import { clearSession, fetchCurrentSession, getSession, type UserRole } from "@/lib/auth";
+import AethrizLoader from "@/components/common/AethrizLoader";
+
+const SESSION_CACHE_TTL_MS = 60_000;
+let verifiedSessionCache: { role: UserRole; checkedAt: number } | null = null;
 
 const PATIENT_ROUTES = [
   "/dashboard",
@@ -61,7 +65,15 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
   const pathname = usePathname() || "/";
   const router = useRouter();
   const requiredRoles = getRequiredRoles(pathname);
-  const [authorized, setAuthorized] = useState<boolean>(requiredRoles === null);
+  const hasFreshCachedRole =
+    requiredRoles !== null &&
+    verifiedSessionCache !== null &&
+    Date.now() - verifiedSessionCache.checkedAt < SESSION_CACHE_TTL_MS &&
+    requiredRoles.includes(verifiedSessionCache.role) &&
+    getSession()?.role === verifiedSessionCache.role;
+  const [authorized, setAuthorized] = useState<boolean>(
+    requiredRoles === null || hasFreshCachedRole
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -72,9 +84,20 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
       return;
     }
 
-    setAuthorized(false);
+    const isFresh =
+      verifiedSessionCache !== null &&
+      Date.now() - verifiedSessionCache.checkedAt < SESSION_CACHE_TTL_MS &&
+      rolesForPath.includes(verifiedSessionCache.role) &&
+      getSession()?.role === verifiedSessionCache.role;
 
-    const verify = async () => {
+    if (isFresh) {
+      setAuthorized(true);
+    } else {
+      setAuthorized(false);
+    }
+
+    const verify = async (forceRefresh = false) => {
+      if (!forceRefresh && isFresh) return;
       try {
         // 1. Check httpOnly admin cookie first when visiting admin routes
         if (rolesForPath.includes("admin")) {
@@ -86,6 +109,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
             if (res.ok) {
               const data = await res.json();
               if (data?.authenticated && data?.user?.role === "admin") {
+                verifiedSessionCache = { role: "admin", checkedAt: Date.now() };
                 if (!cancelled) setAuthorized(true);
                 return;
               }
@@ -102,11 +126,14 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
         if (cancelled) return;
 
         if (!serverUser) {
+          verifiedSessionCache = null;
           clearSession();
           setAuthorized(false);
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
           return;
         }
+
+        verifiedSessionCache = { role: serverUser.role, checkedAt: Date.now() };
 
         if (!rolesForPath.includes(serverUser.role)) {
           setAuthorized(false);
@@ -117,16 +144,18 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
         setAuthorized(true);
       } catch {
         if (!cancelled) {
+          verifiedSessionCache = null;
           setAuthorized(false);
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
         }
       }
     };
 
-    void verify();
+    void verify(false);
 
     const handleSessionChange = () => {
-      void verify();
+      verifiedSessionCache = null;
+      void verify(true);
     };
 
     window.addEventListener("aethriz-session-change", handleSessionChange);
@@ -140,16 +169,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
   }, [pathname, router]);
 
   if (requiredRoles && !authorized) {
-    return (
-      <div className="min-h-screen bg-[#F7F8FA] flex items-center justify-center p-6">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="w-9 h-9 rounded-full border-2 border-slate-200 border-t-[#E3202B] animate-spin" />
-          <p className="text-xs font-semibold text-[#545B61]">
-            Verifying your session…
-          </p>
-        </div>
-      </div>
-    );
+    return <AethrizLoader label="Verifying your session..." />;
   }
 
   return <>{children}</>;

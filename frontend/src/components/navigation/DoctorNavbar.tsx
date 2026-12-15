@@ -8,6 +8,16 @@ import { clearSession, getSession, type UserProfile } from "@/lib/auth";
 import { fetchDoctorById, fetchAppointments, DoctorRecord, AppointmentRecord } from "@backend/lib/data";
 import { supabase } from "@backend/lib/supabase";
 import DoctorPendingConfirmation from "@/components/auth/DoctorPendingConfirmation";
+import AethrizLoader from "@/components/common/AethrizLoader";
+
+const DOCTOR_CACHE_TTL_MS = 60_000;
+let verifiedDoctorCache: {
+  userId: string;
+  verificationState: "verified" | "pending" | "rejected";
+  doctorProfile: DoctorRecord | null;
+  statusMeta: { name?: string; specialization?: string; registrationNo?: string };
+  checkedAt: number;
+} | null = null;
 
 export type DoctorNavTab = "dashboard" | "patients" | "appointments" | "nexus" | "articles";
 
@@ -17,23 +27,34 @@ interface Props {
 
 export default function DoctorNavbar({ activeTab }: Props) {
   const router = useRouter();
+  const initialSession = typeof window !== "undefined" ? getSession() : null;
+  const hasFreshDoctorCache =
+    verifiedDoctorCache !== null &&
+    Date.now() - verifiedDoctorCache.checkedAt < DOCTOR_CACHE_TTL_MS &&
+    (!initialSession?.id || initialSession.id === verifiedDoctorCache.userId);
+
   const [showNotifications, setShowNotifications] = useState(false);
-  const [session, setSession] = useState<UserProfile | null>(null);
-  const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(null);
+  const [session, setSession] = useState<UserProfile | null>(initialSession);
+  const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(
+    hasFreshDoctorCache ? verifiedDoctorCache!.doctorProfile : null
+  );
   const [alerts, setAlerts] = useState<AppointmentRecord[]>([]);
   const [verificationState, setVerificationState] = useState<
     "checking" | "verified" | "pending" | "rejected"
-  >("checking");
+  >(hasFreshDoctorCache ? verifiedDoctorCache!.verificationState : "checking");
   const [statusMeta, setStatusMeta] = useState<{
     name?: string;
     specialization?: string;
     registrationNo?: string;
-  }>({});
+  }>(hasFreshDoctorCache ? verifiedDoctorCache!.statusMeta : {});
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
 
   const checkVerification = useCallback(
     async (manualRefresh = false) => {
-      if (manualRefresh) setIsRefreshingStatus(true);
+      if (manualRefresh) {
+        verifiedDoctorCache = null;
+        setIsRefreshingStatus(true);
+      }
       try {
         const s = getSession();
         if (s) setSession(s);
@@ -50,6 +71,20 @@ export default function DoctorNavbar({ activeTab }: Props) {
           return;
         }
 
+        if (
+          !manualRefresh &&
+          verifiedDoctorCache &&
+          verifiedDoctorCache.userId === targetId &&
+          Date.now() - verifiedDoctorCache.checkedAt < DOCTOR_CACHE_TTL_MS
+        ) {
+          setVerificationState(verifiedDoctorCache.verificationState);
+          setDoctorProfile(verifiedDoctorCache.doctorProfile);
+          setStatusMeta(verifiedDoctorCache.statusMeta);
+          const apts = await fetchAppointments({ userId: targetId, role: "doctor", status: "confirmed" }).catch(() => []);
+          if (apts) setAlerts(apts);
+          return;
+        }
+
         const statusRes = await fetch(
           `/api/doctor/status?userId=${encodeURIComponent(targetId)}`,
           {
@@ -58,25 +93,25 @@ export default function DoctorNavbar({ activeTab }: Props) {
           }
         );
         const statusJson = await statusRes.json().catch(() => ({}));
+        let nextVerification: "verified" | "pending" | "rejected" = "pending";
+        let nextMeta: { name?: string; specialization?: string; registrationNo?: string } = {};
         if (statusRes.ok && statusJson.success) {
           if (statusJson.doctor) {
-            setStatusMeta({
+            nextMeta = {
               name: statusJson.doctor.name,
               specialization: statusJson.doctor.specialization,
               registrationNo: statusJson.doctor.registrationNo,
-            });
+            };
+            setStatusMeta(nextMeta);
           }
           const v = statusJson.verificationStatus;
           if (v === "verified") {
-            setVerificationState("verified");
+            nextVerification = "verified";
           } else if (v === "rejected") {
-            setVerificationState("rejected");
-          } else {
-            setVerificationState("pending");
+            nextVerification = "rejected";
           }
-        } else {
-          setVerificationState("pending");
         }
+        setVerificationState(nextVerification);
 
         const [doc, apts] = await Promise.all([
           fetchDoctorById(targetId),
@@ -84,6 +119,14 @@ export default function DoctorNavbar({ activeTab }: Props) {
         ]);
         if (doc) setDoctorProfile(doc);
         if (apts) setAlerts(apts);
+
+        verifiedDoctorCache = {
+          userId: targetId,
+          verificationState: nextVerification,
+          doctorProfile: doc || null,
+          statusMeta: nextMeta,
+          checkedAt: Date.now(),
+        };
       } catch (err) {
         console.warn("[DoctorNavbar] Error loading doctor data:", err);
         setVerificationState("pending");
@@ -102,6 +145,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
   }, [checkVerification]);
 
   const handleLogout = async () => {
+    verifiedDoctorCache = null;
     try {
       await supabase.auth.signOut();
     } catch {
@@ -146,14 +190,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
   const profileHref = doctorProfile?.id ? `/doctor/profile?id=${doctorProfile.id}` : "/doctor/profile";
 
   if (verificationState === "checking") {
-    return (
-      <div className="fixed inset-0 z-50 bg-[#F4F6F9] flex flex-col items-center justify-center gap-3">
-        <div className="w-10 h-10 rounded-full border-2 border-[#E3202B] border-t-transparent animate-spin" />
-        <p className="text-xs font-mono uppercase tracking-[0.2em] text-[#64748B]">
-          Verifying clinician approval status...
-        </p>
-      </div>
-    );
+    return <AethrizLoader label="Verifying clinician status..." />;
   }
 
   if (verificationState !== "verified") {
