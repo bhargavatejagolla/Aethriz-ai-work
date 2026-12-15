@@ -108,15 +108,8 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
   const pathname = usePathname() || "/";
   const router = useRouter();
   const requiredRoles = getRequiredRoles(pathname);
-  const cachedGuard = readCachedGuard();
-  const hasFreshCachedRole =
-    requiredRoles !== null &&
-    cachedGuard !== null &&
-    requiredRoles.includes(cachedGuard.role) &&
-    getSession()?.role === cachedGuard.role;
-  const [authorized, setAuthorized] = useState<boolean>(
-    requiredRoles === null || hasFreshCachedRole
-  );
+  // Deterministic initial state for SSR/CSR hydration parity; cache is read in useEffect
+  const [authorized, setAuthorized] = useState<boolean>(requiredRoles === null);
 
   useEffect(() => {
     let cancelled = false;

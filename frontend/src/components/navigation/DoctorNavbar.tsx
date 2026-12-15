@@ -70,24 +70,19 @@ interface Props {
 
 export default function DoctorNavbar({ activeTab }: Props) {
   const router = useRouter();
-  const initialSession = typeof window !== "undefined" ? getSession() : null;
-  const cachedDoc = readDoctorCache(initialSession?.id);
-  const hasFreshDoctorCache = cachedDoc !== null;
-
+  // Deterministic initial state for SSR/CSR hydration parity; cache is read in checkVerification effect
   const [showNotifications, setShowNotifications] = useState(false);
-  const [session, setSession] = useState<UserProfile | null>(initialSession);
-  const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(
-    hasFreshDoctorCache ? cachedDoc!.doctorProfile : null
-  );
+  const [session, setSession] = useState<UserProfile | null>(null);
+  const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(null);
   const [alerts, setAlerts] = useState<AppointmentRecord[]>([]);
   const [verificationState, setVerificationState] = useState<
     "checking" | "verified" | "pending" | "rejected"
-  >(hasFreshDoctorCache ? cachedDoc!.verificationState : "checking");
+  >("checking");
   const [statusMeta, setStatusMeta] = useState<{
     name?: string;
     specialization?: string;
     registrationNo?: string;
-  }>(hasFreshDoctorCache ? cachedDoc!.statusMeta : {});
+  }>({});
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
 
   const checkVerification = useCallback(
@@ -262,7 +257,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
     <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
       <nav
         aria-label="Doctor Navigation"
-        className="relative max-w-[840px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Left: Brand Logo */}
         <div className="flex items-center gap-2.5 flex-shrink-0">
@@ -422,7 +417,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
       </nav>
 
       {/* Mobile & Tablet Horizontal Scrollable Navigation Strip */}
-      <div className="lg:hidden max-w-[840px] mx-auto mt-2 overflow-x-auto no-scrollbar">
+      <div className="lg:hidden max-w-[900px] mx-auto mt-2 overflow-x-auto no-scrollbar">
         <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/95 border border-slate-200/80 shadow-xs text-xs font-medium text-[#545B61] whitespace-nowrap">
           {(
             [

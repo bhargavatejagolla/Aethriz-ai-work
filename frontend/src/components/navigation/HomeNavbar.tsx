@@ -44,7 +44,7 @@ export default function HomeNavbar() {
     <header className="fixed top-3 sm:top-4 left-0 right-0 z-40 px-3 sm:px-6 w-full">
       <nav
         aria-label="Main"
-        className="relative max-w-[840px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
         <Link href={isHome ? "#top" : "/"} className="flex items-center gap-2.5 group flex-shrink-0">

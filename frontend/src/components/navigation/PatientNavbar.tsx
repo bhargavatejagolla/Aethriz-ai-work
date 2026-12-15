@@ -65,7 +65,7 @@ export default function PatientNavbar({ activeTab }: Props) {
     <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
       <nav
         aria-label="Main Navigation"
-        className="relative max-w-[840px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
         <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
@@ -93,7 +93,7 @@ export default function PatientNavbar({ activeTab }: Props) {
         </Link>
 
         {/* Center Navigation Pills */}
-        <div className="hidden lg:flex items-center gap-1 text-[13px] font-medium text-[#545B61]">
+        <div className="hidden lg:flex items-center gap-0.5 text-[12.5px] font-medium text-[#545B61] whitespace-nowrap">
           {[
             { href: "/dashboard", label: "AI Health", tab: "dashboard" },
             { href: "/health-analysis", label: "Analysis", tab: "analysis" },
@@ -105,7 +105,7 @@ export default function PatientNavbar({ activeTab }: Props) {
             <Link
               key={item.href}
               href={item.href}
-              className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-full transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === item.tab
                   ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
                   : "hover:text-[#1D1F22] hover:bg-slate-50"
@@ -168,7 +168,7 @@ export default function PatientNavbar({ activeTab }: Props) {
 
       {/* Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden max-w-[840px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+        <div className="lg:hidden max-w-[900px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
           {[
             { href: "/dashboard", label: "AI Health", tab: "dashboard" },
             { href: "/health-analysis", label: "Analysis", tab: "analysis" },

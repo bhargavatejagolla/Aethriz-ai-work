@@ -378,7 +378,7 @@ export default function LoginPage() {
       <header className="relative z-40 px-3 sm:px-6 pt-2 flex-shrink-0">
         <nav
           aria-label="Main"
-          className="relative max-w-[840px] mx-auto p-1.5 sm:p-2 pl-3.5 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+          className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3.5 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
           <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
@@ -422,7 +422,7 @@ export default function LoginPage() {
       </header>
 
       {/* ============ MAIN SPLIT CONTENT (FITS IN 100dvh WITHOUT SCROLL) ============ */}
-      <main className="relative z-10 max-w-[840px] w-full mx-auto px-4 sm:px-6 py-2 sm:py-3 flex-1 min-h-0 flex items-center justify-center">
+      <main className="relative z-10 max-w-[900px] w-full mx-auto px-4 sm:px-6 py-2 sm:py-3 flex-1 min-h-0 flex items-center justify-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
           {/* ============ LEFT COLUMN: SIGN IN FORM ============ */}
