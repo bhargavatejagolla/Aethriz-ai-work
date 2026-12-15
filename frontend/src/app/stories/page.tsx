@@ -407,30 +407,7 @@ export default function HealthStoriesPage() {
       }
     });
 
-    verifiedDoctors.forEach((d) => {
-      const key = d.name.toLowerCase().trim();
-      if (!map.has(key)) {
-        const initials =
-          d.name
-            .replace(/^Dr\.?\s*/i, "")
-            .split(/\s+/)
-            .filter(Boolean)
-            .map((w) => w[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2) || "DR";
-        map.set(key, {
-          key,
-          id: d.id,
-          name: d.name,
-          specialization: d.specialization,
-          initials,
-          articleCount: 0,
-        });
-      }
-    });
-
-    return Array.from(map.values());
+    return Array.from(map.values()).sort((a, b) => b.articleCount - a.articleCount);
   }, [publishedLocalArticles, verifiedDoctors]);
 
   const filteredArticles = useMemo(() => {
@@ -832,7 +809,7 @@ export default function HealthStoriesPage() {
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-200/75 bg-white rounded-[28px] border border-slate-200/80 shadow-[0_10px_30px_rgba(29,31,34,0.03)] px-5 sm:px-7">
+              <div className="divide-y divide-slate-200/75 bg-white rounded-[28px] border border-slate-200/80 shadow-[0_10px_30px_rgba(29,31,34,0.03)] px-5 sm:px-7 max-h-[72vh] overflow-y-auto overscroll-contain">
                 {filteredArticles.map((article) => {
                   const isBookmarked = !!bookmarks[article.id];
                   const docKey = article.author.toLowerCase().trim();
@@ -949,8 +926,13 @@ export default function HealthStoriesPage() {
                 </span>
               </div>
 
-              <div className="space-y-3">
-                {contributingDoctors.map((doc) => {
+              <div className="space-y-3 max-h-[420px] overflow-y-auto overscroll-contain pr-1">
+                {contributingDoctors.length === 0 ? (
+                  <p className="text-xs text-[#64748B] py-4 text-center">
+                    No doctors have published stories yet.
+                  </p>
+                ) : (
+                  contributingDoctors.map((doc) => {
                   const isFollowing = !!followedDoctors[doc.key];
                   const isFiltered = selectedDoctorFilter === doc.key;
 
@@ -1016,7 +998,8 @@ export default function HealthStoriesPage() {
                       )}
                     </div>
                   );
-                })}
+                  })
+                )}
               </div>
             </div>
 
