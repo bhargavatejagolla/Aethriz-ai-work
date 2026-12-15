@@ -15,7 +15,7 @@ export default function HealthAnalysisPage() {
   useEffect(() => {
     const session = getSession();
     if (session?.role === "doctor") {
-      router.push("/doctor/nexus");
+      router.push("/doctor-portal");
     }
   }, [router]);
 

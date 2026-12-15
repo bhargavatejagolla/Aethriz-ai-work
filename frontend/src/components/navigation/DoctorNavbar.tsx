@@ -296,7 +296,6 @@ export default function DoctorNavbar({ activeTab }: Props) {
           {[
             { href: "/doctor-portal", label: "Dashboard", tab: "dashboard" },
             { href: "/doctor/appointments", label: "Appointments", tab: "appointments" },
-            { href: "/doctor/nexus", label: "AI Analysis", tab: "nexus" },
             { href: "/doctor/articles", label: "Articles", tab: "articles" },
           ].map((item) => (
             <Link
@@ -429,7 +428,6 @@ export default function DoctorNavbar({ activeTab }: Props) {
             [
               { tab: "dashboard", href: "/doctor-portal", label: "Dashboard" },
               { tab: "appointments", href: "/doctor/appointments", label: "Appointments" },
-              { tab: "nexus", href: "/doctor/nexus", label: "AI Analysis" },
               { tab: "articles", href: "/doctor/articles", label: "Articles" },
             ] as const
           ).map((item) => (

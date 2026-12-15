@@ -172,8 +172,8 @@ export default function DoctorPortalPage() {
                 Today: {metrics.consultsToday} consultations ({metrics.videoConsultsToday} video),{" "}
                 {metrics.flaggedTriage} triage flags and {metrics.pendingConsults} active bookings.
               </span>
-              <Link href="/doctor/nexus" className="text-[#E3202B] hover:underline font-bold ml-1">
-                View triage queue →
+              <Link href="/doctor/appointments" className="text-[#E3202B] hover:underline font-bold ml-1">
+                View appointments →
               </Link>
             </div>
           </div>
@@ -630,10 +630,10 @@ export default function DoctorPortalPage() {
                       {triageAcknowledged ? "✓ Acknowledged" : "Acknowledge"}
                     </button>
                     <Link
-                      href="/doctor/nexus"
+                      href="/doctor/appointments"
                       className="flex-1 py-2.5 rounded-full text-xs font-semibold border border-white/20 text-white hover:bg-white/10 text-center transition-all cursor-pointer"
                     >
-                      Open Nexus
+                      View Appointments
                     </Link>
                   </div>
                 </div>
@@ -654,17 +654,17 @@ export default function DoctorPortalPage() {
               </h3>
               <div className="grid grid-cols-2 gap-2.5">
                 <Link
-                  href="/doctor/nexus"
+                  href="/doctor/appointments"
                   className="p-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 hover:bg-slate-100 transition-all cursor-pointer block"
                 >
                   <svg className="w-4 h-4 text-[#E3202B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14 2 14 8 20 8" />
-                    <line x1="16" y1="13" x2="8" y2="13" />
-                    <line x1="16" y1="17" x2="8" y2="17" />
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
                   </svg>
-                  <h4 className="text-xs font-bold text-[#1D1F22] mt-1.5">AI Nexus</h4>
-                  <p className="text-[10px] text-[#64748B]">{metrics.flaggedTriage} flagged</p>
+                  <h4 className="text-xs font-bold text-[#1D1F22] mt-1.5">Appointments</h4>
+                  <p className="text-[10px] text-[#64748B]">{metrics.pendingConsults} active</p>
                 </Link>
 
                 <Link
