@@ -522,6 +522,7 @@ export default function BodyExplorerPage() {
   const [selectedConcept, setSelectedConcept] = useState<{ id: string; name: string } | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [systemsOpen, setSystemsOpen] = useState(false);
+  const [zoomCommand, setZoomCommand] = useState<{ dir: -1 | 1; seq: number } | null>(null);
 
   // Care plan checklist
   const [carePlan, setCarePlan] = useState([
@@ -1395,6 +1396,7 @@ export default function BodyExplorerPage() {
                   onSelect={handleSelectPart}
                   onProgress={setProgress}
                   onError={setLoadError}
+                  zoomCommand={zoomCommand}
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center p-8 text-center text-xs text-[#64748B]">
@@ -1404,13 +1406,25 @@ export default function BodyExplorerPage() {
                 </div>
               )}
 
-              {/* Floating Active Target Badge in 3D Space */}
-              <div className="absolute top-4 right-4 pointer-events-none hidden sm:block">
-                <div className="bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#E3202B] animate-ping" />
-                  <span className="text-[11px] font-bold text-[#1D1F22]">{currentOrgan.name}</span>
+              {/* Floating Active Target / Isolated Indicator */}
+              {state.isolate && (
+                <button
+                  type="button"
+                  onClick={() => setState((prev) => ({ ...prev, isolate: false }))}
+                  className="absolute top-4 left-4 z-20 bg-[#1D1F22] hover:bg-black text-white px-3.5 py-1.5 rounded-full text-[11px] font-semibold shadow-md flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Isolated: {selectedConcept?.name || "Structure"}</span>
+                  <span className="text-rose-300">Show Full Body ✕</span>
+                </button>
+              )}
+              {selectedConcept && (
+                <div className="absolute top-4 right-4 pointer-events-none hidden sm:block">
+                  <div className="bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#E3202B] animate-ping" />
+                    <span className="text-[11px] font-bold text-[#1D1F22]">{selectedConcept.name}</span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Bottom 3D Viewport Controls Pill & X-Ray / Explode Controls */}
@@ -1468,6 +1482,28 @@ export default function BodyExplorerPage() {
                   }`}
                 >
                   {state.explode > 0 ? "Assembled" : "Explode"}
+                </button>
+
+                <span className="w-px h-4 bg-slate-300 mx-1" />
+
+                {/* Explicit Zoom +/- Controls (wheel scrolls page cleanly) */}
+                <button
+                  type="button"
+                  onClick={() => setZoomCommand((z) => ({ dir: 1, seq: (z?.seq || 0) + 1 }))}
+                  className="px-2.5 py-1 rounded-full text-xs font-bold text-[#1D1F22] hover:bg-white/80 cursor-pointer"
+                  title="Zoom in"
+                  aria-label="Zoom in"
+                >
+                  Zoom +
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomCommand((z) => ({ dir: -1, seq: (z?.seq || 0) + 1 }))}
+                  className="px-2.5 py-1 rounded-full text-xs font-bold text-[#1D1F22] hover:bg-white/80 cursor-pointer"
+                  title="Zoom out"
+                  aria-label="Zoom out"
+                >
+                  Zoom −
                 </button>
 
                 <span className="w-px h-4 bg-slate-300 mx-1" />
@@ -1532,8 +1568,8 @@ export default function BodyExplorerPage() {
                 </div>
               </div>
 
-              <p className="text-[11px] text-[#94A3B8]">
-                Drag to orbit 360° · Scroll to zoom · Click any structure to inspect &amp; break down sub-parts
+              <p className="text-[11px] text-[#94A3B8] text-center">
+                Drag to orbit 360° · Use Zoom + / − or Ctrl+Scroll to zoom · Normal scroll moves page · Click any structure to break down sub-parts
               </p>
             </div>
           </div>

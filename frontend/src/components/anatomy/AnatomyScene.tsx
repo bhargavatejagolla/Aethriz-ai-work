@@ -16,16 +16,24 @@ interface Props {
   onSelect: (id: string) => void;
   onProgress: (n: number) => void;
   onError: (s: string) => void;
+  zoomCommand?: { dir: -1 | 1; seq: number } | null;
 }
 
-export default function AnatomyScene({ atlas, state, onSelect, onProgress, onError }: Props) {
+export default function AnatomyScene({ atlas, state, onSelect, onProgress, onError, zoomCommand }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [chunkPct, setChunkPct] = useState(0);
   const latest = useRef(state);
   const select = useRef(onSelect);
+  const zoomHelperRef = useRef<((dir: -1 | 1) => void) | null>(null);
   latest.current = state;
   select.current = onSelect;
   const isNativeFemaleAtlas = atlas.sex === 'female';
+
+  useEffect(() => {
+    if (zoomCommand && zoomHelperRef.current) {
+      zoomHelperRef.current(zoomCommand.dir);
+    }
+  }, [zoomCommand]);
 
   useEffect(() => {
     setChunkPct(0);
@@ -71,6 +79,7 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     controls.target.set(0, 0.92, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.085;
+    controls.enableZoom = false; // Allow page scrolling over canvas; use +/- buttons or Ctrl+Scroll/pinch to zoom
     controls.minDistance = 0.5;
     controls.maxDistance = 8;
     controls.maxPolarAngle = Math.PI * 0.96;
@@ -78,6 +87,23 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     controls.addEventListener('change', () => {
       dirty = true;
     });
+
+    const applyZoomFactor = (factor: number) => {
+      const offset = camera.position.clone().sub(controls.target);
+      const nextLen = T.MathUtils.clamp(offset.length() * factor, controls.minDistance, controls.maxDistance);
+      offset.setLength(nextLen);
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+      dirty = true;
+    };
+    zoomHelperRef.current = (dir: -1 | 1) => applyZoomFactor(dir > 0 ? 0.82 : 1.22);
+
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      applyZoomFactor(e.deltaY > 0 ? 1.12 : 0.89);
+    };
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
     const pmrem = new T.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
@@ -705,6 +731,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.12, 0.18), partSelected * 
 
     return () => {
       disposed = true;
+      zoomHelperRef.current = null;
+      renderer.domElement.removeEventListener('wheel', onWheel);
       abort.abort();
       cancelAnimationFrame(frame);
       observer.disconnect();
