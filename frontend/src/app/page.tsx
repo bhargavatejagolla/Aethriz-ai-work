@@ -1839,7 +1839,6 @@ export default function LandingPage() {
       </section>
 
       {/* ============ HOW IT WORKS / PIPELINE ============ */}
-      <div id="food-scanner" className="scroll-mt-24" />
       <section
         id="how-it-works"
         className="ae-rv max-w-[1240px] mx-auto px-6 mt-20 sm:mt-28 scroll-mt-24"

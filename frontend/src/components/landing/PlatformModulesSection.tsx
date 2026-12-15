@@ -55,23 +55,6 @@ export default function PlatformModulesSection() {
       )
     },
     {
-      id: "03",
-      title: "AI Food Scanner",
-      desc: "Scan meals and explore nutrition, ingredients, and allergen information.",
-      cta: "Scan Meal Image",
-      href: "/food-scanner",
-      icon: Scan,
-      accent: "text-emerald-600",
-      badge: "Optical LiDAR",
-      diagram: (
-        // Minimal optical reticle
-        <div className="flex items-center gap-1 text-[10px] font-mono text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span>LiDAR CV: 98.4%</span>
-        </div>
-      )
-    },
-    {
       id: "04",
       title: "3D Body Explorer",
       desc: "Explore body systems and learn about organs with an interactive 3D view.",

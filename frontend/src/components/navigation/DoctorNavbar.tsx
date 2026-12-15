@@ -176,11 +176,11 @@ export default function DoctorNavbar({ activeTab }: Props) {
   return (
     <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
       <nav
-        aria-label="Doctor Portal Navigation"
-        className="relative max-w-[1280px] mx-auto p-2 sm:p-2.5 pl-4 sm:pl-5 flex items-center justify-between gap-3 sm:gap-4 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        aria-label="Doctor Navigation"
+        className="relative max-w-[960px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
-        {/* Left: Brand Logo & Doctor Portal Tag */}
-        <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
+        {/* Left: Brand Logo */}
+        <div className="flex items-center gap-2.5 flex-shrink-0">
           <Link href="/doctor-portal" className="flex items-center gap-2.5 group">
             <div className="relative w-8 h-8 rounded-[9px] overflow-hidden shadow-xs flex-shrink-0 transition-transform group-hover:scale-105">
               <Image
@@ -192,24 +192,24 @@ export default function DoctorNavbar({ activeTab }: Props) {
                 priority
               />
             </div>
-            <span
-              className="font-bold text-[16px] tracking-[0.14em] text-[#1D1F22]"
-              style={{ fontFamily: "'Inter Tight', sans-serif" }}
-            >
-              AETHRIZ
+            <span className="flex flex-col leading-none">
+              <span
+                className="font-bold text-[16px] tracking-[0.14em] text-[#1D1F22]"
+                style={{ fontFamily: "'Inter Tight', sans-serif" }}
+              >
+                AETHRIZ
+              </span>
+              <span className="text-[8.5px] tracking-[0.22em] text-[#C8161F] mt-[2px] font-mono">
+                BIO-HEALTH AI
+              </span>
             </span>
           </Link>
-
-          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-[#1D1F22] text-[10px] font-bold text-white tracking-[0.12em] font-mono">
-            DOCTOR PORTAL
-          </span>
         </div>
 
         {/* Center Navigation Links */}
         <div className="hidden lg:flex items-center gap-1 text-[13px] font-medium text-[#545B61]">
           {[
             { href: "/doctor-portal", label: "Dashboard", tab: "dashboard" },
-            { href: "/doctor/patients", label: "Patients", tab: "patients" },
             { href: "/doctor/appointments", label: "Appointments", tab: "appointments" },
             { href: "/doctor/nexus", label: "AI Analysis", tab: "nexus" },
             { href: "/doctor/articles", label: "Articles", tab: "articles" },
@@ -342,12 +342,11 @@ export default function DoctorNavbar({ activeTab }: Props) {
       </nav>
 
       {/* Mobile & Tablet Horizontal Scrollable Navigation Strip */}
-      <div className="lg:hidden max-w-[1280px] mx-auto mt-2 overflow-x-auto no-scrollbar">
+      <div className="lg:hidden max-w-[960px] mx-auto mt-2 overflow-x-auto no-scrollbar">
         <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/95 border border-slate-200/80 shadow-xs text-xs font-medium text-[#545B61] whitespace-nowrap">
           {(
             [
               { tab: "dashboard", href: "/doctor-portal", label: "Dashboard" },
-              { tab: "patients", href: "/doctor/patients", label: "Patients" },
               { tab: "appointments", href: "/doctor/appointments", label: "Appointments" },
               { tab: "nexus", href: "/doctor/nexus", label: "AI Analysis" },
               { tab: "articles", href: "/doctor/articles", label: "Articles" },
