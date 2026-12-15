@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Stethoscope, ArrowRight, Camera } from "lucide-react";
+import { Stethoscope, ArrowRight } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import HealthLifestylePanel from "@/components/ai/HealthLifestylePanel";
@@ -58,23 +58,7 @@ export default function HealthAnalysisPage() {
         <HealthLifestylePanel />
 
         {/* Clean Next-Step Strip */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Link
-            href="/food-scanner"
-            className="group bg-white rounded-3xl p-5 border border-slate-200/80 hover:border-emerald-200 hover:shadow-md transition-all flex items-center justify-between gap-4"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                <Camera className="w-6 h-6" />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-[#1D1F22]">Scan Your Next Meal</h2>
-                <p className="text-xs text-[#545B61]">Check calories, protein, and fibre from a photo.</p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:translate-x-1 group-hover:text-emerald-600 transition-all" />
-          </Link>
-
+        <div className="max-w-xl">
           <Link
             href="/doctors"
             className="group bg-white rounded-3xl p-5 border border-slate-200/80 hover:border-rose-200 hover:shadow-md transition-all flex items-center justify-between gap-4"

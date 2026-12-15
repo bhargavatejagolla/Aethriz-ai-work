@@ -31,13 +31,6 @@ const QUICK_ACTIONS = [
     accent: "bg-rose-50 text-[#E3202B] border-rose-100",
   },
   {
-    href: "/food-scanner",
-    title: "Scan Food",
-    subtitle: "Calories, protein & fibre",
-    icon: Camera,
-    accent: "bg-emerald-50 text-emerald-600 border-emerald-100",
-  },
-  {
     href: "/body-explorer",
     title: "3D Body Explorer",
     subtitle: "Interactive organs & age view",

@@ -58,7 +58,7 @@ export default function PatientNavbar({ activeTab }: Props) {
     <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
       <nav
         aria-label="Main Navigation"
-        className="relative max-w-[1280px] mx-auto p-2 sm:p-2.5 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[960px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
         <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
@@ -92,7 +92,6 @@ export default function PatientNavbar({ activeTab }: Props) {
             { href: "/health-analysis", label: "Analysis", tab: "analysis" },
             { href: "/doctors", label: "Doctors", tab: "doctors" },
             { href: "/booking", label: "Bookings", tab: "bookings" },
-            { href: "/food-scanner", label: "Food Scanner", tab: "food-scanner" },
             { href: "/body-explorer", label: "Body Explorer", tab: "body-explorer" },
             { href: "/stories", label: "Stories", tab: "stories" },
           ].map((item) => (
@@ -162,13 +161,12 @@ export default function PatientNavbar({ activeTab }: Props) {
 
       {/* Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden max-w-[1280px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+        <div className="lg:hidden max-w-[960px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
           {[
             { href: "/dashboard", label: "AI Health", tab: "dashboard" },
             { href: "/health-analysis", label: "Analysis", tab: "analysis" },
             { href: "/doctors", label: "Doctors", tab: "doctors" },
             { href: "/booking", label: "Bookings", tab: "bookings" },
-            { href: "/food-scanner", label: "Food Scanner", tab: "food-scanner" },
             { href: "/body-explorer", label: "Body Explorer", tab: "body-explorer" },
             { href: "/stories", label: "Stories", tab: "stories" },
           ].map((item) => (
