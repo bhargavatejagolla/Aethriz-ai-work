@@ -123,8 +123,21 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
     const rolesForPath = getRequiredRoles(pathname);
 
     if (!rolesForPath) {
+      try {
+        if (pathname === "/login") sessionStorage.removeItem("aethriz_logging_out");
+      } catch {
+        // ignore
+      }
       setAuthorized(true);
       return;
+    }
+
+    try {
+      if (sessionStorage.getItem("aethriz_logging_out") === "1") {
+        return;
+      }
+    } catch {
+      // ignore
     }
 
     const fresh = readCachedGuard();
@@ -197,6 +210,11 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
     void verify(false);
 
     const handleSessionChange = () => {
+      try {
+        if (sessionStorage.getItem("aethriz_logging_out") === "1") return;
+      } catch {
+        // ignore
+      }
       writeCachedGuard(null);
       void verify(true);
     };

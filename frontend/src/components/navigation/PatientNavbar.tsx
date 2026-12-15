@@ -39,8 +39,15 @@ export default function PatientNavbar({ activeTab }: Props) {
     });
   }, []);
 
-  const handleLogout = async () => {
-    await logoutSession();
+  const handleLogout = () => {
+    try {
+      sessionStorage.setItem("aethriz_logging_out", "1");
+      sessionStorage.removeItem("aethriz_verified_guard_v1");
+      sessionStorage.removeItem("aethriz_verified_doctor_v1");
+    } catch {
+      // ignore
+    }
+    void logoutSession().catch(() => {});
     window.location.replace("/login");
   };
 

@@ -92,6 +92,9 @@ export default function DoctorNavbar({ activeTab }: Props) {
 
   const checkVerification = useCallback(
     async (manualRefresh = false) => {
+      if (typeof window !== "undefined" && sessionStorage.getItem("aethriz_logging_out") === "1") {
+        return;
+      }
       if (manualRefresh) {
         writeDoctorCache(null);
         setIsRefreshingStatus(true);
@@ -181,14 +184,22 @@ export default function DoctorNavbar({ activeTab }: Props) {
     return () => window.clearTimeout(timer);
   }, [checkVerification]);
 
-  const handleLogout = async () => {
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
     writeDoctorCache(null);
     try {
-      await supabase.auth.signOut();
+      sessionStorage.setItem("aethriz_logging_out", "1");
+      sessionStorage.removeItem("aethriz_verified_guard_v1");
+      sessionStorage.removeItem("aethriz_verified_doctor_v1");
     } catch {
       // ignore
     }
     clearSession();
+    // Use local scope signOut (instant, non-blocking) so slow network never freezes logout
+    void supabase.auth.signOut({ scope: "local" }).catch(() => {});
     window.location.replace("/login");
   };
 
