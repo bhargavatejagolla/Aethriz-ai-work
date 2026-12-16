@@ -1,12 +1,28 @@
-﻿"use client";
+"use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Mail, Phone, MapPin, ShieldCheck, FileCheck, ArrowUpRight } from "lucide-react";
 import ScrollReveal from "@/components/ui/ScrollReveal";
+import { getRoleHomePath, getSession } from "@/lib/auth";
 
 export default function Footer() {
+  const [brandHref, setBrandHref] = useState<string>("/");
+
+  useEffect(() => {
+    const syncBrandTarget = () => {
+      const s = getSession();
+      setBrandHref(s?.role ? getRoleHomePath(s.role) : "/");
+    };
+    syncBrandTarget();
+    window.addEventListener("aethriz-session-change", syncBrandTarget);
+    window.addEventListener("storage", syncBrandTarget);
+    return () => {
+      window.removeEventListener("aethriz-session-change", syncBrandTarget);
+      window.removeEventListener("storage", syncBrandTarget);
+    };
+  }, []);
   return (
     <footer className="bg-[#111318] text-gray-400 text-xs border-t border-gray-800 pt-16 pb-12 relative z-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -15,7 +31,7 @@ export default function Footer() {
           {/* Column 1 & 2: Corporate Identity & Address */}
           <div className="lg:col-span-2 space-y-4">
             {/* Official Corporate Logo */}
-            <Link href="/" className="inline-flex items-center gap-2.5 group">
+            <Link href={brandHref} className="inline-flex items-center gap-2.5 group">
               <div className="relative w-9 h-9 rounded-[10px] overflow-hidden shadow-2xs flex-shrink-0 transition-transform group-hover:scale-105">
                 <Image
                   src="/brand/aethriz-hero-logo.png"

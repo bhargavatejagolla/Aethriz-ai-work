@@ -69,6 +69,11 @@ Deno.serve(async (req: Request) => {
   const bmi = Number((Number(p.weightKg) / Math.pow(Number(p.heightCm) / 100, 2)).toFixed(1));
 
   return runWithAiGateway(req, "health_analysis", async ({ userId, admin }) => {
+    const extraDetails =
+      typeof p.moreHealthDetails === "string" && p.moreHealthDetails.trim()
+        ? `, MoreHealthDetails=${p.moreHealthDetails.trim()}`
+        : "";
+
     const prompt = `You are AETHRIZ Wellness AI, a non-diagnostic preventive health educator.
 Generate a personalized health and lifestyle analysis in ${languageName}.
 RULES:
@@ -77,7 +82,7 @@ RULES:
 - Preserve all numbers and measurement units.
 - Include a clear non-diagnostic medical disclaimer in ${languageName}.
 
-Profile: Age=${p.age}, Height=${p.heightCm}cm, Weight=${p.weightKg}kg, BMI=${bmi}, Activity=${p.activityLevel}, Diet=${p.dietaryPreferences}, Food=${p.foodPreferences}, Water=${p.dailyWaterLiters}L, Sleep=${p.sleepHours}h, Exercise=${p.exerciseFrequencyPerWeek}/wk, Habits=${p.lifestyleHabits}, Goals=${(p.healthGoals || []).join(", ")}.
+Profile: Age=${p.age}, Height=${p.heightCm}cm, Weight=${p.weightKg}kg, BMI=${bmi}, Activity=${p.activityLevel}, Diet=${p.dietaryPreferences}, Food=${p.foodPreferences}, Water=${p.dailyWaterLiters}L, Sleep=${p.sleepHours}h, Exercise=${p.exerciseFrequencyPerWeek}/wk, Habits=${p.lifestyleHabits}, Goals=${(p.healthGoals || []).join(", ")}${extraDetails}.
 
 Return ONLY valid JSON:
 {

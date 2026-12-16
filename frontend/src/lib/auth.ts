@@ -84,6 +84,21 @@ export function parseAethrizEmailIdentity(email: string): {
   return { role, displayName, redirect };
 }
 
+export function getRoleHomePath(role?: UserRole | null): string {
+  switch (role) {
+    case "admin":
+      return "/admin";
+    case "doctor":
+      return "/doctor-portal";
+    case "nurse":
+      return "/nurse-queue";
+    case "patient":
+      return "/dashboard";
+    default:
+      return "/";
+  }
+}
+
 export function getSession(): UserProfile | null {
   if (typeof window === "undefined") return null;
   const raw = localStorage.getItem("aethriz_session");

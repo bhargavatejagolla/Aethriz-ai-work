@@ -224,6 +224,12 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (insertErr) {
+      if (insertErr.code === "23505") {
+        return NextResponse.json(
+          { success: false, error: "This consultation slot is already booked. Please choose another time." },
+          { status: 409 }
+        );
+      }
       return NextResponse.json(
         { success: false, error: insertErr.message },
         { status: 500 }
@@ -283,8 +289,14 @@ export async function PATCH(req: NextRequest) {
       doctorProfile?.verification_status === "verified" &&
       (existing.doctor_id === doctorProfile.id || existing.doctor_id === doctorProfile.user_id);
 
-    const patientOnlyActions = new Set(["join_patient", "cancel", "reschedule"]);
+    const patientOnlyActions = new Set([
+      "join_patient",
+      "cancel",
+      "reschedule",
+      "submit_feedback",
+    ]);
     const doctorOnlyActions = new Set(["join_doctor", "doctor_missed_reason", "mark_patient_missed"]);
+    const participantActions = new Set(["call_connected", "end_call"]);
 
     if (patientOnlyActions.has(action) && !isAppointmentPatient) {
       return NextResponse.json(
@@ -300,13 +312,83 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    if (participantActions.has(action) && !isAppointmentPatient && !isAssignedVerifiedDoctor) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Only consultation participants can update call state." },
+        { status: 403 }
+      );
+    }
+
     const { cleanNotes, meta } = parseAppointmentNotes(existing.notes);
     const nowIso = new Date().toISOString();
+    let nextStatus: string | null = null;
 
     if (action === "join_patient") {
       meta.patientJoinedAt = meta.patientJoinedAt || nowIso;
     } else if (action === "join_doctor") {
       meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
+    } else if (action === "call_connected") {
+      meta.callStartedAt = meta.callStartedAt || nowIso;
+      if (isAppointmentPatient) meta.patientJoinedAt = meta.patientJoinedAt || nowIso;
+      if (isAssignedVerifiedDoctor) meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
+      if (existing.status === "pending") {
+        nextStatus = "confirmed";
+      }
+    } else if (action === "end_call") {
+      meta.callEndedAt = nowIso;
+      const clientDuration =
+        typeof body.durationSec === "number" && Number.isFinite(body.durationSec)
+          ? Math.max(0, Math.round(body.durationSec))
+          : null;
+      const startedMs = meta.callStartedAt ? new Date(meta.callStartedAt).getTime() : NaN;
+      const derivedDuration =
+        Number.isFinite(startedMs) && startedMs <= Date.now()
+          ? Math.max(0, Math.round((Date.now() - startedMs) / 1000))
+          : 0;
+      const resolvedDuration = Math.max(meta.callDurationSec ?? 0, clientDuration ?? derivedDuration);
+      if (resolvedDuration > 0) {
+        meta.callDurationSec = resolvedDuration;
+      }
+      if (body.markCompleted === true && isAssignedVerifiedDoctor && existing.status !== "cancelled") {
+        nextStatus = "completed";
+      }
+    } else if (action === "submit_feedback") {
+      if (existing.status === "cancelled") {
+        return NextResponse.json(
+          { success: false, error: "Feedback cannot be submitted for a cancelled appointment." },
+          { status: 400 }
+        );
+      }
+      const isMeetingDone =
+        existing.status === "completed" ||
+        Boolean(meta.callStartedAt) ||
+        Boolean(meta.callEndedAt);
+      if (!isMeetingDone) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Feedback can be shared once your consultation has been completed.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const rawRating = Number(body.rating);
+      if (!Number.isInteger(rawRating) || rawRating < 1 || rawRating > 5) {
+        return NextResponse.json(
+          { success: false, error: "Please select a star rating between 1 and 5." },
+          { status: 400 }
+        );
+      }
+
+      const feedbackText =
+        typeof body.feedback === "string" ? body.feedback.trim().slice(0, 1000) : "";
+      const sharePublicly = body.sharePublicly !== false;
+
+      meta.patientRating = rawRating;
+      meta.patientFeedback = feedbackText;
+      meta.patientFeedbackAt = nowIso;
+      meta.patientFeedbackPublic = sharePublicly;
     } else if (action === "doctor_missed_reason") {
       const reason = typeof body.reason === "string" ? body.reason.trim() : "";
       if (!reason) {
@@ -392,6 +474,12 @@ export async function PATCH(req: NextRequest) {
         .single();
 
       if (updateErr) {
+        if (updateErr.code === "23505") {
+          return NextResponse.json(
+            { success: false, error: "This slot is already booked. Please choose another time." },
+            { status: 409 }
+          );
+        }
         return NextResponse.json(
           { success: false, error: updateErr.message },
           { status: 500 }
@@ -411,12 +499,16 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updatedNotes = serializeAppointmentNotes(cleanNotes, meta);
+    const updatePayload: Record<string, unknown> = {
+      notes: updatedNotes,
+      updated_at: nowIso,
+    };
+    if (nextStatus) {
+      updatePayload.status = nextStatus;
+    }
     const { data: updated, error: saveErr } = await supabaseAdmin
       .from("appointments")
-      .update({
-        notes: updatedNotes,
-        updated_at: nowIso,
-      })
+      .update(updatePayload)
       .eq("id", appointmentId)
       .select("id, patient_id, doctor_id, appointment_date, status, type, notes")
       .single();
@@ -426,6 +518,125 @@ export async function PATCH(req: NextRequest) {
         { success: false, error: saveErr.message },
         { status: 500 }
       );
+    }
+
+    if (action === "submit_feedback") {
+      try {
+        const { data: docRow } = await supabaseAdmin
+          .from("doctor_profiles")
+          .select("id, user_id, availability")
+          .or(`id.eq.${existing.doctor_id},user_id.eq.${existing.doctor_id}`)
+          .maybeSingle();
+
+        if (docRow) {
+          const docFilterIds = Array.from(
+            new Set([existing.doctor_id, docRow.id, docRow.user_id].filter(Boolean) as string[])
+          );
+          const { data: docAppts } = await supabaseAdmin
+            .from("appointments")
+            .select("id, patient_id, notes, updated_at")
+            .in("doctor_id", docFilterIds)
+            .neq("status", "cancelled")
+            .order("updated_at", { ascending: false });
+
+          const ratedEntries: Array<{
+            id: string;
+            patientId: string;
+            rating: number;
+            feedback: string;
+            sharePublicly: boolean;
+            createdAt: string;
+          }> = [];
+
+          (docAppts || []).forEach((row) => {
+            const parsed = parseAppointmentNotes(row.notes).meta;
+            if (
+              typeof parsed.patientRating === "number" &&
+              parsed.patientRating >= 1 &&
+              parsed.patientRating <= 5
+            ) {
+              ratedEntries.push({
+                id: row.id,
+                patientId: row.patient_id,
+                rating: parsed.patientRating,
+                feedback: (parsed.patientFeedback || "").trim(),
+                sharePublicly: parsed.patientFeedbackPublic !== false,
+                createdAt: parsed.patientFeedbackAt || row.updated_at || nowIso,
+              });
+            }
+          });
+
+          const reviewCount = ratedEntries.length;
+          const averageRating =
+            reviewCount > 0
+              ? Number(
+                  (
+                    ratedEntries.reduce((acc, item) => acc + item.rating, 0) /
+                    reviewCount
+                  ).toFixed(1)
+                )
+              : 4.9;
+
+          const publicEntries = ratedEntries
+            .filter((item) => item.sharePublicly && item.feedback.length > 0)
+            .slice(0, 10);
+
+          const patientNames = new Map<string, string>();
+          if (publicEntries.length > 0) {
+            const pIds = Array.from(new Set(publicEntries.map((e) => e.patientId)));
+            const { data: pProfs } = await supabaseAdmin
+              .from("user_profiles")
+              .select("user_id, name")
+              .in("user_id", pIds);
+            (pProfs || []).forEach((p) => {
+              const first = (p.name || "").trim().split(/\s+/)[0];
+              if (first) patientNames.set(p.user_id, first);
+            });
+          }
+
+          const reviews = publicEntries.map((item) => ({
+            id: item.id,
+            rating: item.rating,
+            feedback: item.feedback,
+            patientLabel: patientNames.get(item.patientId) || "Verified Patient",
+            createdAt: item.createdAt,
+          }));
+
+          const existingAvail =
+            typeof docRow.availability === "object" &&
+            docRow.availability !== null &&
+            !Array.isArray(docRow.availability)
+              ? (docRow.availability as Record<string, unknown>)
+              : {};
+
+          await supabaseAdmin
+            .from("doctor_profiles")
+            .update({
+              availability: {
+                ...existingAvail,
+                rating: averageRating,
+                reviewCount,
+                reviews,
+              },
+            })
+            .eq("id", docRow.id);
+        }
+
+        await supabaseAdmin.from("audit_logs").insert({
+          actor_id: auth.userId,
+          actor_role: "patient",
+          action: "doctor_feedback_submitted",
+          target_table: "website.appointments",
+          target_id: appointmentId,
+          metadata: {
+            doctorId: existing.doctor_id,
+            rating: meta.patientRating,
+            sharePublicly: meta.patientFeedbackPublic !== false,
+          },
+        });
+      } catch (aggErr) {
+        console.warn("[Feedback Aggregate Warning]:", aggErr);
+      }
     }
 
     return NextResponse.json({

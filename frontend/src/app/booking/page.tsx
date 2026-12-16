@@ -7,6 +7,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
+import DoctorFeedbackModal from "@/components/appointments/DoctorFeedbackModal";
 import { parseAppointmentNotes } from "@/lib/appointmentAttendance";
 import { getSession, getAuthHeaders, UserProfile } from "@/lib/auth";
 import {
@@ -324,6 +325,13 @@ function BookingPageContent() {
     doctorName: string;
     doctorSpecialty: string;
     scheduledAt: string;
+  } | null>(null);
+  const [feedbackBooking, setFeedbackBooking] = useState<{
+    id: string;
+    doctorName: string;
+    initialRating?: number;
+    initialFeedback?: string;
+    initialSharePublicly?: boolean;
   } | null>(null);
 
   const activeBooking = useMemo(
@@ -649,14 +657,6 @@ function BookingPageContent() {
                                       doctorSpecialty: b.doctorSpecialty,
                                       scheduledAt: when,
                                     });
-                                    void fetch("/api/appointments", {
-                                      method: "PATCH",
-                                      headers: { "Content-Type": "application/json" },
-                                      body: JSON.stringify({
-                                        appointmentId: b.id,
-                                        action: "join_patient",
-                                      }),
-                                    }).catch(() => {});
                                   }}
                                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#c81922] text-white text-[11px] font-semibold transition-colors cursor-pointer"
                                 >
@@ -667,6 +667,45 @@ function BookingPageContent() {
                                 </button>
                               </div>
                             )}
+                            {(() => {
+                              const parsedMeta = parseAppointmentNotes(b.notes).meta;
+                              const canReview =
+                                b.status === "completed" ||
+                                Boolean(parsedMeta.callStartedAt) ||
+                                Boolean(parsedMeta.callEndedAt);
+                              if (!canReview || b.status === "cancelled") return null;
+                              const hasRated = typeof parsedMeta.patientRating === "number";
+                              return (
+                                <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                                  {hasRated ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
+                                      <span>★ {parsedMeta.patientRating}/5</span>
+                                      <span className="text-amber-600">· Feedback shared</span>
+                                    </span>
+                                  ) : (
+                                    <span className="text-[11px] text-[#64748B]">
+                                      Consultation completed
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setFeedbackBooking({
+                                        id: b.id,
+                                        doctorName: b.doctorName,
+                                        initialRating: parsedMeta.patientRating ?? 5,
+                                        initialFeedback: parsedMeta.patientFeedback ?? "",
+                                        initialSharePublicly:
+                                          parsedMeta.patientFeedbackPublic !== false,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-[#1D1F22] hover:text-[#E3202B] text-[11px] font-semibold transition-colors cursor-pointer"
+                                  >
+                                    <span>{hasRated ? "Edit Feedback" : "Share Feedback"}</span>
+                                  </button>
+                                </div>
+                              );
+                            })()}
                           </div>
                         );
                       })}
@@ -1298,6 +1337,23 @@ function BookingPageContent() {
           localName={patientUser?.name || "Patient"}
           remoteName={activeVideoBooking.doctorName}
           onClose={() => setActiveVideoBooking(null)}
+          onCallUpdated={() => {
+            void loadMyBookings();
+          }}
+        />
+      )}
+
+      {feedbackBooking && (
+        <DoctorFeedbackModal
+          appointmentId={feedbackBooking.id}
+          doctorName={feedbackBooking.doctorName}
+          initialRating={feedbackBooking.initialRating}
+          initialFeedback={feedbackBooking.initialFeedback}
+          initialSharePublicly={feedbackBooking.initialSharePublicly}
+          onClose={() => setFeedbackBooking(null)}
+          onSubmitted={() => {
+            void loadMyBookings();
+          }}
         />
       )}
     </div>

@@ -33,6 +33,13 @@ interface DoctorFullProfile {
   institute: string;
   registrationNumber: string;
   fellowship: string;
+  reviews?: Array<{
+    id: string;
+    rating: number;
+    feedback: string;
+    patientLabel: string;
+    createdAt: string;
+  }>;
 }
 
 const DOCTORS_PROFILES: Record<string, DoctorFullProfile> = {
@@ -370,8 +377,9 @@ function DoctorProfileInner() {
           headline: `${d.specialization || "Clinical Specialist"} · ${d.qualification || "Verified Clinician"}`,
           qualifications: `${d.qualification || "MBBS"} · ${d.experienceLabel || `${d.experience || 0} years`}`,
           experienceYears: Number(d.experience) || 0,
-          rating: 4.9,
-          reviewCount: 0,
+          rating: typeof d.rating === "number" ? d.rating : 4.9,
+          reviewCount: typeof d.reviewCount === "number" ? d.reviewCount : 0,
+          reviews: Array.isArray(d.reviews) ? d.reviews : [],
           hospitalName: d.hospital || "AETHRIZ Clinical Network",
           languages: Array.isArray(d.languages) && d.languages.length > 0 ? d.languages : ["English"],
           modalities: "Video & in-clinic",
@@ -749,6 +757,44 @@ function DoctorProfileInner() {
                 </div>
               </div>
             </div>
+
+            {/* Consented Patient Feedback & Reviews */}
+            {doctor.reviews && doctor.reviews.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <h4 className="text-[11px] font-mono uppercase tracking-widest text-[#94A3B8] font-bold">
+                  PATIENT FEEDBACK ({doctor.reviewCount})
+                </h4>
+                <div className="space-y-2.5">
+                  {doctor.reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#1D1F22]">{rev.patientLabel}</span>
+                        <span className="text-amber-500 font-bold">
+                          {"★".repeat(Math.max(1, Math.min(5, rev.rating)))} ({rev.rating}/5)
+                        </span>
+                      </div>
+                      {rev.feedback && (
+                        <p className="text-xs text-[#475569] leading-relaxed">
+                          &ldquo;{rev.feedback}&rdquo;
+                        </p>
+                      )}
+                      {rev.createdAt && (
+                        <p className="text-[10px] text-[#94A3B8]">
+                          {new Date(rev.createdAt).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Privacy Callout */}
             <div className="p-3.5 rounded-2xl bg-[#FFF8F8] border border-red-100 flex items-center gap-3 text-xs text-[#64748B]">

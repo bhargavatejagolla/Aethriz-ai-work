@@ -327,6 +327,7 @@ export default function DoctorMissedConsultPanel({
             localName={getSession()?.name || "Doctor"}
             remoteName={activeCallAppt.patient.name}
             onClose={() => setActiveCallAppt(null)}
+            onCallUpdated={onUpdated}
           />
         )}
       </AnimatePresence>

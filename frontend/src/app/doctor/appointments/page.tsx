@@ -1008,20 +1008,38 @@ export default function DoctorAppointmentsPage() {
                     </div>
                   </div>
 
+                  {(() => {
+                    const feedbackMeta = parseAppointmentNotes(currentApt.notes).meta;
+                    if (typeof feedbackMeta.patientRating !== "number") return null;
+                    return (
+                      <div className="bg-amber-50/70 rounded-2xl p-4 border border-amber-200/80 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                            Patient Feedback
+                          </span>
+                          <span className="text-xs font-bold text-amber-600">
+                            ★ {feedbackMeta.patientRating}/5
+                          </span>
+                        </div>
+                        {feedbackMeta.patientFeedback ? (
+                          <p className="text-xs text-[#1D1F22] leading-relaxed">
+                            &ldquo;{feedbackMeta.patientFeedback}&rdquo;
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-amber-800/80">
+                            Patient submitted a {feedbackMeta.patientRating}-star rating.
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   {/* Primary Call Action & Split Aux Actions */}
                   <div className="flex flex-col gap-2.5">
                     <button
                       type="button"
                       onClick={() => {
                         setInCallModal(true);
-                        void fetch("/api/appointments", {
-                          method: "PATCH",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            appointmentId: currentApt.id,
-                            action: "join_doctor",
-                          }),
-                        }).then(() => void loadWorkspace()).catch(() => {});
                       }}
                       className="w-full py-3.5 px-6 rounded-2xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-bold text-sm tracking-wide shadow-[0_12px_28px_rgba(225,29,72,0.35)] hover:shadow-[0_16px_36px_rgba(225,29,72,0.45)] hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer flex items-center justify-center gap-2"
                     >
@@ -1063,6 +1081,9 @@ export default function DoctorAppointmentsPage() {
           localName={doctorName}
           remoteName={currentApt.patient.name}
           onClose={() => setInCallModal(false)}
+          onCallUpdated={() => {
+            void loadWorkspace();
+          }}
         />
       )}
 

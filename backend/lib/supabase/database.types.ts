@@ -6,12 +6,23 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
+export type DoctorPublicReview = {
+  id: string;
+  rating: number;
+  feedback: string;
+  patientLabel: string;
+  createdAt: string;
+};
+
 export type DoctorAvailability = {
   hospital?: string;
   location?: string;
   languages?: string[];
   videoFee?: number;
   clinicFee?: number;
+  rating?: number;
+  reviewCount?: number;
+  reviews?: DoctorPublicReview[];
   document?: string;
   documentPath?: string;
   documentMime?: string;

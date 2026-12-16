@@ -3,6 +3,13 @@ export type MissedByRole = "patient" | "doctor" | null;
 export interface AppointmentAttendanceMeta {
   patientJoinedAt?: string;
   doctorJoinedAt?: string;
+  callStartedAt?: string;
+  callEndedAt?: string;
+  callDurationSec?: number;
+  patientRating?: number;
+  patientFeedback?: string;
+  patientFeedbackAt?: string;
+  patientFeedbackPublic?: boolean;
   missedBy?: MissedByRole;
   doctorReason?: string;
   doctorNotifiedAt?: string;

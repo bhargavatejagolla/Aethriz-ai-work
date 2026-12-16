@@ -541,6 +541,10 @@ export default function PatientMissedConsultBanner({
             localName={getSession()?.name || "Patient"}
             remoteName={activeCallAppt.doctorName}
             onClose={() => setActiveCallAppt(null)}
+            onCallUpdated={() => {
+              void loadAppointments();
+              onUpdated?.();
+            }}
           />
         )}
       </AnimatePresence>

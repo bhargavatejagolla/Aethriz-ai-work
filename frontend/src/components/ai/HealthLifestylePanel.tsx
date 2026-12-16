@@ -48,6 +48,7 @@ export default function HealthLifestylePanel() {
   const [lifestyleHabits, setLifestyleHabits] = useState(
     "Desk work 8 hrs/day, light evening walk"
   );
+  const [moreHealthDetails, setMoreHealthDetails] = useState("");
   const [healthGoals, setHealthGoals] = useState<string[]>([
     "Blood sugar balance",
     "Better sleep",
@@ -90,6 +91,7 @@ export default function HealthLifestylePanel() {
           if (p.exerciseFrequencyPerWeek !== undefined)
             setExerciseFrequencyPerWeek(Number(p.exerciseFrequencyPerWeek));
           if (p.lifestyleHabits) setLifestyleHabits(String(p.lifestyleHabits));
+          if (p.moreHealthDetails) setMoreHealthDetails(String(p.moreHealthDetails));
           if (Array.isArray(p.healthGoals)) setHealthGoals(p.healthGoals as string[]);
           if (d.consentGiven) setConsentGiven(true);
         }
@@ -142,6 +144,9 @@ export default function HealthLifestylePanel() {
               sleepHours: Number(sleepHours),
               exerciseFrequencyPerWeek: Number(exerciseFrequencyPerWeek),
               lifestyleHabits,
+              ...(moreHealthDetails.trim()
+                ? { moreHealthDetails: moreHealthDetails.trim() }
+                : {}),
               healthGoals,
               consentGiven: true,
             },
@@ -382,6 +387,19 @@ export default function HealthLifestylePanel() {
             value={lifestyleHabits}
             onChange={(e) => setLifestyleHabits(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
+          />
+        </div>
+
+        <div className="md:col-span-3">
+          <label className="block text-xs font-semibold text-slate-600 mb-1">
+            More health details <span className="font-normal text-slate-400">(Optional)</span>
+          </label>
+          <textarea
+            rows={2}
+            value={moreHealthDetails}
+            onChange={(e) => setMoreHealthDetails(e.target.value)}
+            placeholder="Any symptoms, allergies, medications, recent lab notes, or medical context..."
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626] resize-y"
           />
         </div>
 

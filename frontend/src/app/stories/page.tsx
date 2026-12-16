@@ -34,6 +34,17 @@ interface Article {
   body: string[];
   coverImage?: string | null;
   doctorId?: string;
+  createdAtMs?: number;
+}
+
+function isArticleFromFollowedDoctor(
+  art: Article,
+  followedMap: Record<string, boolean>
+): boolean {
+  const authorKey = art.author.toLowerCase().trim();
+  return Boolean(
+    followedMap[authorKey] || (art.doctorId ? followedMap[art.doctorId] : false)
+  );
 }
 
 interface ContributingDoctor {
@@ -193,25 +204,29 @@ export default function HealthStoriesPage() {
   const [verifiedDoctors, setVerifiedDoctors] = useState<
     Array<{ id: string; name: string; specialization: string }>
   >([]);
-  const [followedDoctors, setFollowedDoctors] = useState<Record<string, boolean>>(() => {
-    if (typeof window === "undefined") return {};
-    try {
-      const raw = localStorage.getItem("aethriz_followed_doctors");
-      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
-    } catch {
-      return {};
-    }
-  });
-  const [doctorFollowerCounts, setDoctorFollowerCounts] = useState<Record<string, number>>(() => {
-    if (typeof window === "undefined") return {};
-    try {
-      const raw = localStorage.getItem("aethriz_doctor_follower_counts");
-      return raw ? (JSON.parse(raw) as Record<string, number>) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [followedDoctors, setFollowedDoctors] = useState<Record<string, boolean>>({});
+  const [doctorFollowerCounts, setDoctorFollowerCounts] = useState<Record<string, number>>({});
   const [selectedDoctorFilter, setSelectedDoctorFilter] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncFollowedFromStorage = () => {
+      try {
+        const rawFollows = localStorage.getItem("aethriz_followed_doctors");
+        if (rawFollows) {
+          setFollowedDoctors(JSON.parse(rawFollows) as Record<string, boolean>);
+        }
+        const rawCounts = localStorage.getItem("aethriz_doctor_follower_counts");
+        if (rawCounts) {
+          setDoctorFollowerCounts(JSON.parse(rawCounts) as Record<string, number>);
+        }
+      } catch {
+        // ignore storage parse error
+      }
+    };
+    syncFollowedFromStorage();
+    window.addEventListener("storage", syncFollowedFromStorage);
+    return () => window.removeEventListener("storage", syncFollowedFromStorage);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -231,6 +246,7 @@ export default function HealthStoriesPage() {
         accentBg: "from-emerald-100 to-teal-100 text-emerald-900",
         symbol: "✦",
         body: [s.content],
+        createdAtMs: Date.parse(s.createdAt) || 0,
       }));
 
     setPublishedLocalArticles(localApproved);
@@ -288,6 +304,7 @@ export default function HealthStoriesPage() {
             body: art.content.split(/\n{2,}/).filter(Boolean),
             coverImage: art.coverImage || null,
             doctorId: art.doctorId || undefined,
+            createdAtMs: Date.parse(art.createdAt) || 0,
           };
         });
         const merged = [
@@ -363,7 +380,7 @@ export default function HealthStoriesPage() {
     }
     triggerToast(
       !currentlyFollowing
-        ? `Following ${docName} — their new stories will be highlighted.`
+        ? `Following ${docName} — their latest posts will appear first.`
         : `Unfollowed ${docName}.`
     );
   };
@@ -397,8 +414,17 @@ export default function HealthStoriesPage() {
     return Array.from(map.values()).sort((a, b) => b.articleCount - a.articleCount);
   }, [publishedLocalArticles, verifiedDoctors]);
 
+  const orderedArticles = useMemo(() => {
+    return [...publishedLocalArticles].sort((a, b) => {
+      const aFollowed = isArticleFromFollowedDoctor(a, followedDoctors) ? 1 : 0;
+      const bFollowed = isArticleFromFollowedDoctor(b, followedDoctors) ? 1 : 0;
+      if (aFollowed !== bFollowed) return bFollowed - aFollowed;
+      return (b.createdAtMs || 0) - (a.createdAtMs || 0);
+    });
+  }, [publishedLocalArticles, followedDoctors]);
+
   const filteredArticles = useMemo(() => {
-    return publishedLocalArticles.filter((art) => {
+    return orderedArticles.filter((art) => {
       const matchCat =
         selectedCategory === "All" ||
         selectedCategory === "Member stories" ||
@@ -419,7 +445,7 @@ export default function HealthStoriesPage() {
 
       return matchCat && matchDoctor && matchQuery;
     });
-  }, [selectedCategory, selectedDoctorFilter, searchQuery, publishedLocalArticles]);
+  }, [selectedCategory, selectedDoctorFilter, searchQuery, orderedArticles]);
 
   const handleStoryPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -572,8 +598,9 @@ export default function HealthStoriesPage() {
         </div>
 
         {/* ============ HERO CLINICAL SPOTLIGHT CARD (DYNAMIC) ============ */}
-        {publishedLocalArticles.length > 0 && (() => {
-          const spotlight = publishedLocalArticles[0];
+        {orderedArticles.length > 0 && (() => {
+          const spotlight = orderedArticles[0];
+          const isSpotlightFollowed = isArticleFromFollowedDoctor(spotlight, followedDoctors);
           return (
             <div className="bg-white rounded-[32px] p-6 sm:p-9 border border-slate-200/80 shadow-[0_16px_40px_rgba(29,31,34,0.04)] grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               {/* Left Column: Article Spotlight Text */}
@@ -586,6 +613,11 @@ export default function HealthStoriesPage() {
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     Doctor reviewed
                   </span>
+                  {isSpotlightFollowed && (
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#1D1F22] text-white">
+                      From Followed Doctor
+                    </span>
+                  )}
                 </div>
 
                 <h2

@@ -1,8 +1,24 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { PhoneOff, ShieldCheck, ExternalLink } from "lucide-react";
+import {
+  CheckCircle2,
+  Mic,
+  MicOff,
+  MonitorOff,
+  MonitorUp,
+  PhoneOff,
+  RefreshCw,
+  ShieldCheck,
+  Video,
+  VideoOff,
+  AlertTriangle,
+} from "lucide-react";
+import { getAuthHeaders } from "@/lib/auth";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { DoctorFeedbackForm } from "./DoctorFeedbackModal";
 
 interface ConsultationVideoRoomProps {
   appointmentId: string;
@@ -10,28 +26,820 @@ interface ConsultationVideoRoomProps {
   localName: string;
   remoteName: string;
   onClose: () => void;
+  onCallUpdated?: () => void;
 }
+
+type CallStatus =
+  | "authorizing"
+  | "waiting"
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "error";
+
+interface VideoSessionConfig {
+  appointmentId: string;
+  role: "patient" | "doctor";
+  roomChannel: string;
+  localDisplayName: string;
+  remoteDisplayName: string;
+  remoteSpecialty?: string | null;
+  iceServers: RTCIceServer[];
+}
+
+type SignalPayload =
+  | { type: "ready"; from: "patient" | "doctor" }
+  | { type: "offer"; from: "patient" | "doctor"; sdp: RTCSessionDescriptionInit }
+  | { type: "answer"; from: "patient" | "doctor"; sdp: RTCSessionDescriptionInit }
+  | { type: "ice-candidate"; from: "patient" | "doctor"; candidate: RTCIceCandidateInit }
+  | { type: "hangup"; from: "patient" | "doctor"; completed?: boolean };
 
 export default function ConsultationVideoRoom({
   appointmentId,
+  role,
   localName,
   remoteName,
   onClose,
+  onCallUpdated,
 }: ConsultationVideoRoomProps) {
+  const [callStatus, setCallStatus] = useState<CallStatus>("authorizing");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [mediaNotice, setMediaNotice] = useState<string | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [micMuted, setMicMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const [screenSharing, setScreenSharing] = useState(false);
+  const [remoteConnected, setRemoteConnected] = useState(false);
+  const [remoteHasVideo, setRemoteHasVideo] = useState(false);
+  const [sessionConfig, setSessionConfig] = useState<VideoSessionConfig | null>(null);
+  const [retryCounter, setRetryCounter] = useState(0);
+  const [ending, setEnding] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
 
-  useEffect(() => {
-    const t = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => window.clearInterval(t);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const peerRef = useRef<RTCPeerConnection | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const reportedConnectedRef = useRef(false);
+  const closingRef = useRef(false);
+  const configRef = useRef<VideoSessionConfig | null>(null);
+  const onCallUpdatedRef = useRef(onCallUpdated);
+  const localNameRef = useRef(localName);
+  const remoteNameRef = useRef(remoteName);
+  onCallUpdatedRef.current = onCallUpdated;
+  localNameRef.current = localName;
+  remoteNameRef.current = remoteName;
+
+  const attachLocalStream = useCallback(() => {
+    if (localVideoRef.current && localStreamRef.current) {
+      localVideoRef.current.srcObject = localStreamRef.current;
+    }
   }, []);
 
-  const safeRoomId = appointmentId.replace(/[^a-zA-Z0-9_-]/g, "");
-  const roomName = `AethrizConsult-${safeRoomId}`;
-  const encodedName = encodeURIComponent(localName || "Aethriz User");
-  const jitsiUrl = `https://meet.jit.si/${roomName}#userInfo.displayName="${encodedName}"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false&interfaceConfig.SHOW_JITSI_WATERMARK=false`;
+  const attachRemoteStream = useCallback(() => {
+    if (remoteVideoRef.current && remoteStreamRef.current) {
+      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+    }
+  }, []);
+
+  const sendSignal = useCallback((payload: SignalPayload) => {
+    const ch = channelRef.current;
+    if (!ch) return;
+    void ch.send({
+      type: "broadcast",
+      event: "signal",
+      payload,
+    });
+  }, []);
+
+  const cleanupPeerOnly = useCallback(() => {
+    if (peerRef.current) {
+      try {
+        peerRef.current.onicecandidate = null;
+        peerRef.current.ontrack = null;
+        peerRef.current.onconnectionstatechange = null;
+        peerRef.current.close();
+      } catch {
+        // ignore close errors
+      }
+      peerRef.current = null;
+    }
+    pendingCandidatesRef.current = [];
+    remoteStreamRef.current = null;
+    setRemoteConnected(false);
+    setRemoteHasVideo(false);
+    if (remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const cleanupAll = useCallback(() => {
+    cleanupPeerOnly();
+
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((t) => t.stop());
+      screenStreamRef.current = null;
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    if (localVideoRef.current) {
+      localVideoRef.current.srcObject = null;
+    }
+
+    const ch = channelRef.current;
+    channelRef.current = null;
+    if (ch) {
+      const sb = getSupabaseClient();
+      if (sb) {
+        void sb.removeChannel(ch);
+      } else {
+        void ch.unsubscribe();
+      }
+    }
+  }, [cleanupPeerOnly]);
+
+  const reportCallConnected = useCallback(async () => {
+    if (reportedConnectedRef.current) return;
+    reportedConnectedRef.current = true;
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      await fetch("/api/appointments", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          appointmentId,
+          action: "call_connected",
+        }),
+      });
+      onCallUpdatedRef.current?.();
+    } catch {
+      // non-fatal background telemetry
+    }
+  }, [appointmentId]);
+
+  const createPeerConnection = useCallback(
+    (cfg: VideoSessionConfig) => {
+      cleanupPeerOnly();
+
+      const pc = new RTCPeerConnection({
+        iceServers: cfg.iceServers,
+      });
+
+      const remoteMedia = new MediaStream();
+      remoteStreamRef.current = remoteMedia;
+
+      if (localStreamRef.current) {
+        const activeScreenTrack = screenStreamRef.current?.getVideoTracks()[0];
+        localStreamRef.current.getTracks().forEach((track) => {
+          if (track.kind === "video" && activeScreenTrack) {
+            pc.addTrack(activeScreenTrack, screenStreamRef.current!);
+          } else {
+            pc.addTrack(track, localStreamRef.current!);
+          }
+        });
+      }
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          sendSignal({
+            type: "ice-candidate",
+            from: cfg.role,
+            candidate: event.candidate.toJSON(),
+          });
+        }
+      };
+
+      pc.ontrack = (event) => {
+        if (event.streams && event.streams[0]) {
+          event.streams[0].getTracks().forEach((t) => {
+            if (!remoteMedia.getTracks().some((existing) => existing.id === t.id)) {
+              remoteMedia.addTrack(t);
+            }
+          });
+        } else if (event.track) {
+          remoteMedia.addTrack(event.track);
+        }
+        setRemoteHasVideo(remoteMedia.getVideoTracks().length > 0);
+        attachRemoteStream();
+      };
+
+      pc.onconnectionstatechange = () => {
+        const state = pc.connectionState;
+        if (state === "connecting") {
+          setCallStatus("connecting");
+        } else if (state === "connected") {
+          setCallStatus("connected");
+          setRemoteConnected(true);
+          attachRemoteStream();
+          void reportCallConnected();
+        } else if (state === "disconnected") {
+          setCallStatus("reconnecting");
+          setRemoteConnected(false);
+        } else if (state === "failed") {
+          setCallStatus("reconnecting");
+          setRemoteConnected(false);
+        }
+      };
+
+      peerRef.current = pc;
+      return pc;
+    },
+    [attachRemoteStream, cleanupPeerOnly, reportCallConnected, sendSignal]
+  );
+
+  const flushPendingCandidates = useCallback(async (pc: RTCPeerConnection) => {
+    const queued = [...pendingCandidatesRef.current];
+    pendingCandidatesRef.current = [];
+    for (const candidate of queued) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch {
+        // ignore stale ICE candidate
+      }
+    }
+  }, []);
+
+  const startOffer = useCallback(
+    async (cfg: VideoSessionConfig) => {
+      if (closingRef.current) return;
+      try {
+        setCallStatus("connecting");
+        const pc = createPeerConnection(cfg);
+        const offer = await pc.createOffer({
+          offerToReceiveAudio: true,
+          offerToReceiveVideo: true,
+        });
+        await pc.setLocalDescription(offer);
+        sendSignal({
+          type: "offer",
+          from: cfg.role,
+          sdp: offer,
+        });
+      } catch (err) {
+        console.warn("[WebRTC] Failed to create offer:", err);
+        setCallStatus("reconnecting");
+      }
+    },
+    [createPeerConnection, sendSignal]
+  );
+
+  // Elapsed timer runs while session is active (or connected)
+  useEffect(() => {
+    if (callStatus === "authorizing" || callStatus === "error") return;
+    const t = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [callStatus]);
+
+  useEffect(() => {
+    attachLocalStream();
+  }, [attachLocalStream, callStatus, camOff, screenSharing]);
+
+  useEffect(() => {
+    attachRemoteStream();
+  }, [attachRemoteStream, remoteConnected, remoteHasVideo]);
+
+  useEffect(() => {
+    let cancelled = false;
+    closingRef.current = false;
+    reportedConnectedRef.current = false;
+
+    async function initRoom() {
+      setCallStatus("authorizing");
+      setErrorMsg(null);
+      setMediaNotice(null);
+
+      // 1. Authorize room + retrieve signed Realtime channel & ICE servers from backend
+      let cfg: VideoSessionConfig;
+      try {
+        const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+        const res = await fetch("/api/appointments/video-session", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ appointmentId }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "Unable to authorize consultation video room.");
+        }
+        cfg = {
+          appointmentId: json.appointmentId,
+          role: json.role === "doctor" ? "doctor" : "patient",
+          roomChannel: json.roomChannel,
+          localDisplayName: json.localDisplayName || localNameRef.current,
+          remoteDisplayName: json.remoteDisplayName || remoteNameRef.current,
+          remoteSpecialty: json.remoteSpecialty || null,
+          iceServers: Array.isArray(json.iceServers)
+            ? json.iceServers
+            : [{ urls: "stun:stun.l.google.com:19302" }],
+        };
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setCallStatus("error");
+          setErrorMsg(
+            err instanceof Error
+              ? err.message
+              : "Could not start authorized video session."
+          );
+        }
+        return;
+      }
+
+      if (cancelled) return;
+      configRef.current = cfg;
+      setSessionConfig(cfg);
+
+      // 2. Acquire local camera & microphone (try HD -> standard -> audio-only)
+      const describeMediaError = (err: unknown): string => {
+        const name =
+          err && typeof err === "object" && "name" in err
+            ? String((err as { name?: unknown }).name || "")
+            : "";
+        if (name === "NotReadableError" || name === "TrackStartError") {
+          return "Camera is already in use by another tab or app (common when testing Doctor & Patient on the same device). Turn off the other tab's camera or test on a second device, then click the camera button.";
+        }
+        if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+          return "Camera permission is blocked in your browser. Allow camera access in the address bar and click the camera button.";
+        }
+        if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          return "No camera device was detected on this system.";
+        }
+        return "Camera unavailable — connected with audio only. Click the camera button to retry.";
+      };
+
+      if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+        let acquiredStream: MediaStream | null = null;
+        let lastCamErr: unknown = null;
+
+        try {
+          acquiredStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              facingMode: "user",
+            },
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+            },
+          });
+        } catch (err1) {
+          lastCamErr = err1;
+          try {
+            acquiredStream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: true,
+            });
+          } catch (err2) {
+            lastCamErr = err2;
+          }
+        }
+
+        if (acquiredStream) {
+          if (cancelled) {
+            acquiredStream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          localStreamRef.current = acquiredStream;
+          setCamOff(acquiredStream.getVideoTracks().length === 0);
+          setMicMuted(acquiredStream.getAudioTracks().length === 0);
+          attachLocalStream();
+        } else {
+          try {
+            const audioOnly = await navigator.mediaDevices.getUserMedia({
+              video: false,
+              audio: true,
+            });
+            if (cancelled) {
+              audioOnly.getTracks().forEach((t) => t.stop());
+              return;
+            }
+            localStreamRef.current = audioOnly;
+            setCamOff(true);
+            setMicMuted(audioOnly.getAudioTracks().length === 0);
+            setMediaNotice(describeMediaError(lastCamErr));
+          } catch {
+            setCamOff(true);
+            setMicMuted(true);
+            setMediaNotice(
+              "Camera and microphone permissions are blocked or unavailable. You can still view/hear the other participant."
+            );
+          }
+        }
+      } else {
+        setCamOff(true);
+        setMicMuted(true);
+        setMediaNotice("Browser media devices unavailable (HTTPS/localhost required).");
+      }
+
+      if (cancelled) return;
+
+      // 3. Connect to Supabase Realtime Broadcast + Presence channel
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        setCallStatus("error");
+        setErrorMsg("Realtime signaling service is not configured.");
+        return;
+      }
+
+      setCallStatus("waiting");
+      const channel = supabase.channel(cfg.roomChannel, {
+        config: {
+          broadcast: { self: false },
+          presence: { key: cfg.role },
+        },
+      });
+      channelRef.current = channel;
+
+      channel
+        .on("presence", { event: "sync" }, () => {
+          const state = channel.presenceState();
+          const otherRole = cfg.role === "doctor" ? "patient" : "doctor";
+          const otherPresent = Boolean(state[otherRole]?.length);
+          if (otherPresent && cfg.role === "doctor") {
+            const currentState = peerRef.current?.connectionState;
+            if (!currentState || currentState === "disconnected" || currentState === "failed" || currentState === "closed") {
+              void startOffer(cfg);
+            }
+          }
+        })
+        .on("presence", { event: "leave" }, ({ key }) => {
+          const otherRole = cfg.role === "doctor" ? "patient" : "doctor";
+          if (key === otherRole) {
+            cleanupPeerOnly();
+            setCallStatus("waiting");
+          }
+        })
+        .on("broadcast", { event: "signal" }, async ({ payload }) => {
+          const sig = payload as SignalPayload;
+          if (!sig || sig.from === cfg.role || closingRef.current) return;
+
+          if (sig.type === "ready" && cfg.role === "doctor") {
+            await startOffer(cfg);
+            return;
+          }
+
+          if (sig.type === "offer" && cfg.role === "patient") {
+            try {
+              setCallStatus("connecting");
+              const pc = createPeerConnection(cfg);
+              await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+              await flushPendingCandidates(pc);
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              sendSignal({
+                type: "answer",
+                from: cfg.role,
+                sdp: answer,
+              });
+            } catch (err) {
+              console.warn("[WebRTC] Failed to handle offer:", err);
+              setCallStatus("reconnecting");
+            }
+            return;
+          }
+
+          if (sig.type === "answer" && cfg.role === "doctor") {
+            const pc = peerRef.current;
+            if (pc && pc.signalingState === "have-local-offer") {
+              try {
+                await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+                await flushPendingCandidates(pc);
+              } catch (err) {
+                console.warn("[WebRTC] Failed to set remote answer:", err);
+              }
+            }
+            return;
+          }
+
+          if (sig.type === "ice-candidate") {
+            const pc = peerRef.current;
+            if (pc && pc.remoteDescription) {
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
+              } catch {
+                // ignore stale candidate
+              }
+            } else {
+              pendingCandidatesRef.current.push(sig.candidate);
+            }
+            return;
+          }
+
+          if (sig.type === "hangup") {
+            const wasConnected = reportedConnectedRef.current;
+            cleanupPeerOnly();
+            if (cfg.role === "patient" && sig.completed && wasConnected) {
+              closingRef.current = true;
+              cleanupAll();
+              onCallUpdatedRef.current?.();
+              setShowFeedback(true);
+            } else {
+              setCallStatus("waiting");
+            }
+          }
+        })
+        .subscribe(async (status) => {
+          if (status === "SUBSCRIBED" && !cancelled) {
+            await channel.track({
+              role: cfg.role,
+              name: cfg.localDisplayName,
+              joinedAt: new Date().toISOString(),
+            });
+            if (cfg.role === "patient") {
+              sendSignal({ type: "ready", from: "patient" });
+            }
+          }
+        });
+    }
+
+    void initRoom();
+
+    return () => {
+      cancelled = true;
+      closingRef.current = true;
+      cleanupAll();
+    };
+  }, [
+    appointmentId,
+    attachLocalStream,
+    cleanupAll,
+    cleanupPeerOnly,
+    createPeerConnection,
+    flushPendingCandidates,
+    retryCounter,
+    sendSignal,
+    startOffer,
+  ]);
+
+  const renegotiateAfterNewTrack = useCallback(() => {
+    const cfg = configRef.current;
+    if (!cfg || !peerRef.current) return;
+    if (cfg.role === "doctor") {
+      void startOffer(cfg);
+    } else {
+      sendSignal({ type: "ready", from: "patient" });
+    }
+  }, [sendSignal, startOffer]);
+
+  const toggleMic = async () => {
+    const tracks = (localStreamRef.current?.getAudioTracks() || []).filter(
+      (t) => t.readyState === "live"
+    );
+    if (tracks.length > 0) {
+      const nextMuted = !micMuted;
+      tracks.forEach((t) => {
+        t.enabled = !nextMuted;
+      });
+      setMicMuted(nextMuted);
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setMediaNotice("Microphone is not supported in this browser context.");
+      return;
+    }
+    try {
+      const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioTrack = audioStream.getAudioTracks()[0];
+      if (!audioTrack) return;
+
+      if (!localStreamRef.current) {
+        localStreamRef.current = new MediaStream();
+      }
+      localStreamRef.current.addTrack(audioTrack);
+
+      const pc = peerRef.current;
+      if (pc) {
+        const sender = pc.getSenders().find((s) => s.track?.kind === "audio");
+        if (sender) {
+          await sender.replaceTrack(audioTrack);
+        } else {
+          pc.addTrack(audioTrack, localStreamRef.current);
+          renegotiateAfterNewTrack();
+        }
+      }
+      setMicMuted(false);
+    } catch {
+      setMediaNotice("Unable to turn on microphone. Check browser mic permissions.");
+    }
+  };
+
+  const toggleCamera = async () => {
+    if (screenSharing) {
+      await stopScreenShare();
+    }
+
+    const liveTracks = (localStreamRef.current?.getVideoTracks() || []).filter(
+      (t) => t.readyState === "live"
+    );
+
+    if (liveTracks.length > 0) {
+      const nextOff = !camOff;
+      liveTracks.forEach((t) => {
+        t.enabled = !nextOff;
+      });
+      setCamOff(nextOff);
+      return;
+    }
+
+    // No live video track yet (e.g., started in audio-only mode or camera was busy): acquire now
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setMediaNotice("Camera is not supported in this browser context.");
+      return;
+    }
+
+    try {
+      let camStream: MediaStream;
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+        });
+      } catch {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      }
+      const videoTrack = camStream.getVideoTracks()[0];
+      if (!videoTrack) return;
+
+      if (!localStreamRef.current) {
+        localStreamRef.current = new MediaStream();
+      }
+      localStreamRef.current.addTrack(videoTrack);
+      setMediaNotice(null);
+      setCamOff(false);
+      attachLocalStream();
+
+      const pc = peerRef.current;
+      if (pc) {
+        const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+        if (sender) {
+          await sender.replaceTrack(videoTrack);
+        } else {
+          pc.addTrack(videoTrack, localStreamRef.current);
+          renegotiateAfterNewTrack();
+        }
+      }
+    } catch (err: unknown) {
+      const name =
+        err && typeof err === "object" && "name" in err
+          ? String((err as { name?: unknown }).name || "")
+          : "";
+      if (name === "NotReadableError" || name === "TrackStartError") {
+        setMediaNotice(
+          "Camera is busy in another browser tab or app. Turn off the other tab's camera (or use two devices) and click the camera button again."
+        );
+      } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setMediaNotice(
+          "Camera permission is blocked. Allow camera access in your browser bar and click the camera button again."
+        );
+      } else {
+        setMediaNotice("Could not access camera. Check browser permissions or connected webcam.");
+      }
+    }
+  };
+
+  const stopScreenShare = useCallback(async () => {
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((t) => t.stop());
+      screenStreamRef.current = null;
+    }
+    const camTrack = localStreamRef.current?.getVideoTracks()[0] || null;
+    const sender = peerRef.current
+      ?.getSenders()
+      .find((s) => s.track?.kind === "video");
+    if (sender && camTrack) {
+      await sender.replaceTrack(camTrack).catch(() => { });
+    }
+    setScreenSharing(false);
+    attachLocalStream();
+  }, [attachLocalStream]);
+
+  const toggleScreenShare = async () => {
+    if (screenSharing) {
+      await stopScreenShare();
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
+      setMediaNotice("Screen sharing is not supported in this browser.");
+      return;
+    }
+    try {
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+      const screenTrack = displayStream.getVideoTracks()[0];
+      if (!screenTrack) return;
+
+      screenStreamRef.current = displayStream;
+      const sender = peerRef.current
+        ?.getSenders()
+        .find((s) => s.track?.kind === "video");
+      if (sender) {
+        await sender.replaceTrack(screenTrack);
+      }
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = displayStream;
+      }
+      setScreenSharing(true);
+
+      screenTrack.onended = () => {
+        void stopScreenShare();
+      };
+    } catch {
+      // user cancelled screen share picker
+    }
+  };
+
+  const handleReconnect = () => {
+    const cfg = configRef.current;
+    if (!cfg) {
+      setRetryCounter((c) => c + 1);
+      return;
+    }
+    if (cfg.role === "doctor") {
+      void startOffer(cfg);
+    } else {
+      sendSignal({ type: "ready", from: "patient" });
+    }
+  };
+
+  const handleEndCall = async (markCompleted = false) => {
+    if (ending) return;
+    setEnding(true);
+    closingRef.current = true;
+
+    const activeRole = configRef.current?.role || role;
+    const wasConnected =
+      reportedConnectedRef.current || remoteConnected || callStatus === "connected";
+    sendSignal({ type: "hangup", from: activeRole, completed: markCompleted });
+    cleanupAll();
+
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      await fetch("/api/appointments", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          appointmentId,
+          action: "end_call",
+          durationSec: elapsedSec,
+          markCompleted,
+        }),
+      });
+      onCallUpdatedRef.current?.();
+    } catch {
+      // non-fatal close telemetry
+    } finally {
+      if (activeRole === "patient" && wasConnected) {
+        setEnding(false);
+        setShowFeedback(true);
+      } else {
+        onClose();
+      }
+    }
+  };
 
   const mins = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
   const secs = String(elapsedSec % 60).padStart(2, "0");
+  const displayRemoteName = sessionConfig?.remoteDisplayName || remoteName;
+  const effectiveRole = sessionConfig?.role || role;
+
+  const statusBadge = (() => {
+    switch (callStatus) {
+      case "connected":
+        return {
+          text: "Live Encrypted P2P",
+          cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+        };
+      case "connecting":
+      case "reconnecting":
+        return {
+          text: callStatus === "reconnecting" ? "Reconnecting…" : "Establishing P2P…",
+          cls: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+        };
+      case "waiting":
+        return {
+          text: `Waiting for ${effectiveRole === "doctor" ? "Patient" : "Doctor"}`,
+          cls: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+        };
+      case "error":
+        return {
+          text: "Session Blocked",
+          cls: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+        };
+      default:
+        return {
+          text: "Authorizing Room…",
+          cls: "bg-white/10 text-slate-300 border-white/15",
+        };
+    }
+  })();
 
   return (
     <motion.div
@@ -50,48 +858,212 @@ export default function ConsultationVideoRoom({
         {/* Top Bar */}
         <div className="px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusBadge.cls}`}
+            >
               <ShieldCheck className="w-3.5 h-3.5" />
-              Live HD Video &amp; Audio
+              {statusBadge.text}
             </span>
             <div>
-              <p className="text-sm font-bold text-white">{remoteName}</p>
+              <p className="text-sm font-bold text-white">{displayRemoteName}</p>
               <p className="text-[11px] text-slate-400">
-                Room #{safeRoomId.slice(0, 8)} · {mins}:{secs}
+                Room #{appointmentId.slice(0, 8)} · {mins}:{secs}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <a
-              href={jitsiUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Open Fullscreen</span>
-            </a>
+          <div className="flex items-center gap-2">
+            {(callStatus === "reconnecting" || callStatus === "waiting") && (
+              <button
+                type="button"
+                onClick={handleReconnect}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Reconnect</span>
+              </button>
+            )}
+
+            {effectiveRole === "doctor" && callStatus !== "error" && (
+              <button
+                type="button"
+                disabled={ending}
+                onClick={() => void handleEndCall(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Complete &amp; End</span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={onClose}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-xs font-semibold transition-colors cursor-pointer"
+              disabled={ending}
+              onClick={() => void handleEndCall(false)}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               <PhoneOff className="w-3.5 h-3.5" />
-              <span>End Call</span>
+              <span>{effectiveRole === "doctor" ? "Leave" : "End Call"}</span>
             </button>
           </div>
         </div>
 
-        {/* Live Jitsi Video & Audio Stream */}
-        <div className="flex-1 w-full bg-black relative">
-          <iframe
-            src={jitsiUrl}
-            title={`Consultation with ${remoteName}`}
-            allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
-            className="w-full h-full border-0"
-          />
+        {/* Video Canvas */}
+        <div className="flex-1 w-full bg-[#090B0E] relative overflow-hidden flex items-center justify-center">
+          {showFeedback ? (
+            <div className="w-full max-w-md mx-auto p-6 bg-white/5 border border-white/10 rounded-[24px] backdrop-blur-md">
+              <DoctorFeedbackForm
+                appointmentId={appointmentId}
+                doctorName={displayRemoteName}
+                dark
+                onSubmitted={() => {
+                  onCallUpdatedRef.current?.();
+                }}
+                onCancel={onClose}
+              />
+            </div>
+          ) : callStatus === "error" ? (
+            <div className="max-w-md mx-auto p-6 text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center mx-auto text-rose-400">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-white">Unable to Join Video Call</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">{errorMsg}</p>
+              </div>
+              <div className="flex items-center justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRetryCounter((c) => c + 1)}
+                  className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer"
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-xs font-semibold text-white cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Remote Participant Stream */}
+              <video
+                ref={remoteVideoRef}
+                autoPlay
+                playsInline
+                className={`w-full h-full object-cover ${remoteConnected && remoteHasVideo ? "opacity-100" : "opacity-0"
+                  } transition-opacity duration-300`}
+              />
+
+              {/* Waiting / Audio-Only Remote Placeholder */}
+              {(!remoteConnected || !remoteHasVideo) && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                  <div className="w-20 h-20 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-2xl font-bold text-white mb-4">
+                    {(displayRemoteName || "A")
+                      .replace(/^Dr\.\s*/i, "")
+                      .charAt(0)
+                      .toUpperCase()}
+                  </div>
+                  <p className="text-base font-semibold text-white">{displayRemoteName}</p>
+                  <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                    {remoteConnected
+                      ? "Audio connected — participant camera is currently off."
+                      : callStatus === "authorizing"
+                        ? "Verifying appointment access and creating secure signaling room…"
+                        : callStatus === "connecting" || callStatus === "reconnecting"
+                          ? "Negotiating peer-to-peer WebRTC media connection…"
+                          : `You're in the room. Waiting for ${displayRemoteName} to join…`}
+                  </p>
+                </div>
+              )}
+
+              {/* Media Permission Notice */}
+              {mediaNotice && (
+                <div className="absolute top-4 left-4 right-4 sm:right-auto sm:max-w-md px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-[11px] text-amber-200 backdrop-blur-md">
+                  {mediaNotice}
+                </div>
+              )}
+
+              {/* Local Picture-in-Picture Stream */}
+              <div className="absolute bottom-20 right-4 w-36 sm:w-52 aspect-video rounded-2xl overflow-hidden bg-[#151821] border border-white/15 shadow-2xl">
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className={`w-full h-full object-cover ${camOff && !screenSharing ? "hidden" : "block"
+                    }`}
+                />
+                {camOff && !screenSharing && (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
+                    <VideoOff className="w-5 h-5" />
+                    <span className="text-[10px] font-medium">Camera Off</span>
+                  </div>
+                )}
+                <div className="absolute bottom-1.5 left-2 px-2 py-0.5 rounded-md bg-black/60 text-[10px] font-medium text-white">
+                  {screenSharing ? "Your Screen" : `${sessionConfig?.localDisplayName || localName} (You)`}
+                </div>
+              </div>
+
+              {/* Bottom In-Call Controls */}
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-4 py-2 rounded-full bg-black/70 border border-white/15 backdrop-blur-md shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => void toggleMic()}
+                  title={micMuted ? "Unmute microphone" : "Mute microphone"}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${micMuted
+                    ? "bg-rose-500/90 hover:bg-rose-500 text-white"
+                    : "bg-white/10 hover:bg-white/20 text-white"
+                    }`}
+                >
+                  {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void toggleCamera()}
+                  title={camOff ? "Turn camera on" : "Turn camera off"}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${camOff
+                    ? "bg-rose-500/90 hover:bg-rose-500 text-white"
+                    : "bg-white/10 hover:bg-white/20 text-white"
+                    }`}
+                >
+                  {camOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void toggleScreenShare()}
+                  title={screenSharing ? "Stop sharing screen" : "Share screen"}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${screenSharing
+                    ? "bg-emerald-500/90 hover:bg-emerald-500 text-white"
+                    : "bg-white/10 hover:bg-white/20 text-white"
+                    }`}
+                >
+                  {screenSharing ? (
+                    <MonitorOff className="w-4 h-4" />
+                  ) : (
+                    <MonitorUp className="w-4 h-4" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={ending}
+                  onClick={() => void handleEndCall(false)}
+                  title="End call"
+                  className="h-10 px-4 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <PhoneOff className="w-4 h-4" />
+                  <span className="hidden sm:inline">End</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </motion.div>
     </motion.div>
