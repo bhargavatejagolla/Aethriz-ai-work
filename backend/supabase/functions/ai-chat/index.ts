@@ -1,6 +1,6 @@
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { runWithAiGateway } from "../_shared/ai-gateway.ts";
-import { callGeminiJson, resolveLanguageName } from "../_shared/gemini.ts";
+import { callGeminiJson, extractPersonalSuggestion, resolveLanguageName } from "../_shared/gemini.ts";
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -17,15 +17,23 @@ Deno.serve(async (req: Request) => {
   return runWithAiGateway(req, "ai_prompt", async ({ userId, admin }) => {
     const { data: profile } = await admin
       .from("user_profiles")
-      .select("diet, goals")
+      .select("diet, goals, health_profile")
       .eq("id", userId)
       .maybeSingle();
+
+    const personalSuggestion = extractPersonalSuggestion(
+      body?.personalSuggestion,
+      profile?.health_profile
+    );
+    const suggestionLine = personalSuggestion
+      ? `\n- Personal Suggestion / User Notes: ${personalSuggestion}`
+      : "";
 
     const prompt = `You are AETHRIZ AI Wellness Assistant. Answer clearly in ${languageName}.
 RULES:
 - Non-diagnostic educational wellness guidance only.
 - Never prescribe medications or clinical treatments.
-- User context: Diet=${profile?.diet || "Balanced"}, Goals=${(profile?.goals || []).join(", ") || "General health"}.
+- User context: Diet=${profile?.diet || "Balanced"}, Goals=${(profile?.goals || []).join(", ") || "General health"}.${suggestionLine}
 
 Question: "${question}"
 

@@ -50,6 +50,7 @@ export interface DoctorRecord {
   location: string;
   consultFee: number;
   clinicFee: number;
+  scheduleSlots: string[];
   hasVideo: boolean;
   hasClinic: boolean;
   verificationStatus: string;
@@ -226,8 +227,11 @@ export function formatDoctorRecord(doc: DoctorProfileRow): DoctorRecord {
     reviewCount: typeof avail.reviewCount === "number" ? avail.reviewCount : 0,
     languages: langs,
     location: avail.location || avail.hospital || "Teleconsult & Clinic",
-    consultFee: avail.videoFee || 800,
-    clinicFee: avail.clinicFee || 1000,
+    consultFee: typeof avail.videoFee === "number" ? avail.videoFee : 800,
+    clinicFee: typeof avail.clinicFee === "number" ? avail.clinicFee : 1000,
+    scheduleSlots: Array.isArray(avail.scheduleSlots)
+      ? avail.scheduleSlots.map(String).filter(Boolean)
+      : [],
     hasVideo: true,
     hasClinic: Boolean(avail.clinicFee || avail.hospital),
     verificationStatus: doc.verification_status || "pending",

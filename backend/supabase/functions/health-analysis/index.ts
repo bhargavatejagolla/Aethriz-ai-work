@@ -1,7 +1,9 @@
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { requireAuthenticatedUser, getAdminClient } from "../_shared/supabase.ts";
 import { runWithAiGateway } from "../_shared/ai-gateway.ts";
-import { callGeminiJson, resolveLanguageName } from "../_shared/gemini.ts";
+import { callGeminiJson, extractPersonalSuggestion, resolveLanguageName } from "../_shared/gemini.ts";
+
+const FREE_ANALYSIS_LIMIT = 3;
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -16,17 +18,31 @@ Deno.serve(async (req: Request) => {
       .eq("id", user.id)
       .maybeSingle();
 
-    const { data: analyses } = await userClient
-      .from("health_analyses")
-      .select("id, input_json, result_json, language, created_at")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(5);
+    const [{ data: analyses }, { count: totalAnalysesCount }, { data: creditRow }] = await Promise.all([
+      userClient
+        .from("health_analyses")
+        .select("id, input_json, result_json, language, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(5),
+      userClient
+        .from("health_analyses")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id),
+      userClient
+        .from("user_credits")
+        .select("account_type")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+    ]);
 
     return jsonResponse({
       ok: true,
       savedProfile: profile?.health_profile ?? null,
       consentGiven: Boolean(profile?.health_consent),
+      freeAnalysisLimit: FREE_ANALYSIS_LIMIT,
+      freeAnalysesUsed: totalAnalysesCount ?? (analyses?.length || 0),
+      accountType: creditRow?.account_type === "paid" ? "paid" : "free",
       analyses: (analyses || []).map((a) => ({
         id: a.id,
         input: a.input_json,
@@ -64,15 +80,50 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  const { user, userClient, error: authErr } = await requireAuthenticatedUser(req);
+  if (authErr || !user) {
+    return jsonResponse({ error: "Authentication required.", code: "UNAUTHORIZED" }, 401);
+  }
+
+  const [{ data: creditRow }, { count: existingAnalysesCount }] = await Promise.all([
+    userClient.from("user_credits").select("account_type").eq("user_id", user.id).maybeSingle(),
+    userClient
+      .from("health_analyses")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id),
+  ]);
+
+  if (creditRow?.account_type !== "paid" && (existingAnalysesCount ?? 0) >= FREE_ANALYSIS_LIMIT) {
+    return jsonResponse(
+      {
+        error: `Free AI Health Analysis is limited to ${FREE_ANALYSIS_LIMIT} runs.`,
+        code: "FREE_ANALYSIS_LIMIT_REACHED",
+        freeAnalysisLimit: FREE_ANALYSIS_LIMIT,
+        freeAnalysesUsed: existingAnalysesCount ?? FREE_ANALYSIS_LIMIT,
+        upgradeRequired: true,
+      },
+      402
+    );
+  }
+
   const languageCode = body?.language || "en";
   const languageName = resolveLanguageName(languageCode);
   const bmi = Number((Number(p.weightKg) / Math.pow(Number(p.heightCm) / 100, 2)).toFixed(1));
 
   return runWithAiGateway(req, "health_analysis", async ({ userId, admin }) => {
-    const extraDetails =
-      typeof p.moreHealthDetails === "string" && p.moreHealthDetails.trim()
-        ? `, MoreHealthDetails=${p.moreHealthDetails.trim()}`
-        : "";
+    const { data: storedProfileRow } = await admin
+      .from("user_profiles")
+      .select("health_profile")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const personalSuggestion = extractPersonalSuggestion(
+      body?.personalSuggestion ?? p.personalSuggestion ?? p.moreHealthDetails,
+      storedProfileRow?.health_profile
+    );
+    const extraDetails = personalSuggestion
+      ? `, PersonalSuggestion=${personalSuggestion}`
+      : "";
 
     const prompt = `You are AETHRIZ Wellness AI, a non-diagnostic preventive health educator.
 Generate a personalized health and lifestyle analysis in ${languageName}.
@@ -106,9 +157,13 @@ Return ONLY valid JSON:
       throw new Error("Invalid AI response structure.");
     }
 
+    const updatedProfile = personalSuggestion
+      ? { ...p, personalSuggestion, moreHealthDetails: personalSuggestion }
+      : p;
+
     await admin
       .from("user_profiles")
-      .update({ health_profile: p, health_consent: true, updated_at: new Date().toISOString() })
+      .update({ health_profile: updatedProfile, health_consent: true, updated_at: new Date().toISOString() })
       .eq("id", userId);
 
     await admin.from("health_analyses").insert({

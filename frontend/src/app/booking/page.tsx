@@ -8,7 +8,7 @@ import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import DoctorFeedbackModal from "@/components/appointments/DoctorFeedbackModal";
-import { parseAppointmentNotes } from "@/lib/appointmentAttendance";
+import { parseAppointmentNotes, parseSlotLabel, sortSlotLabels } from "@/lib/appointmentAttendance";
 import { getSession, getAuthHeaders, UserProfile } from "@/lib/auth";
 import {
   getLatestHealthReport,
@@ -31,6 +31,7 @@ interface DoctorSummary {
   languages: string[];
   videoFee: number;
   clinicFee: number;
+  scheduleSlots?: string[];
   clinicArea: string;
   isAiMatch: boolean;
 }
@@ -242,12 +243,30 @@ function toSlotKey(dateInput: Date | string): string {
   return `${y}-${m}-${day}|${hh}:${mm}`;
 }
 
-function getSlotsForDay(day: CalendarDay, bookedKeys: Set<string>): {
+function getSlotsForDay(
+  day: CalendarDay,
+  bookedKeys: Set<string>,
+  customSlots?: string[]
+): {
   morning: SlotTime[];
   afternoon: SlotTime[];
   evening: SlotTime[];
 } {
   const nowMs = Date.now();
+  let morningList = SLOT_TIMES.morning;
+  let afternoonList = SLOT_TIMES.afternoon;
+  let eveningList = SLOT_TIMES.evening;
+
+  if (Array.isArray(customSlots) && customSlots.length > 0) {
+    const ordered = sortSlotLabels(customSlots);
+    const parsed = ordered.map((s) => parseSlotLabel(s)).filter((x): x is NonNullable<typeof x> => x !== null);
+    if (parsed.length > 0) {
+      morningList = parsed.filter((x) => x.period === "morning").map((x) => x.label);
+      afternoonList = parsed.filter((x) => x.period === "afternoon").map((x) => x.label);
+      eveningList = parsed.filter((x) => x.period === "evening").map((x) => x.label);
+    }
+  }
+
   const mapGroup = (times: string[]): SlotTime[] =>
     times.map((time) => {
       const slotIso = buildScheduledAtIso(day.isoDate, time);
@@ -261,9 +280,9 @@ function getSlotsForDay(day: CalendarDay, bookedKeys: Set<string>): {
       };
     });
   return {
-    morning: mapGroup(SLOT_TIMES.morning),
-    afternoon: mapGroup(SLOT_TIMES.afternoon),
-    evening: mapGroup(SLOT_TIMES.evening),
+    morning: mapGroup(morningList),
+    afternoon: mapGroup(afternoonList),
+    evening: mapGroup(eveningList),
   };
 }
 
@@ -418,8 +437,9 @@ function BookingPageContent() {
             avatarBg: "bg-gradient-to-br from-[#FFE5E8] to-[#FFD2D7]",
             avatarText: "text-[#1D1F22]",
             languages: d.languages?.length ? d.languages : ["English"],
-            videoFee: d.consultFee || 800,
-            clinicFee: (d.consultFee || 800) + 200,
+            videoFee: d.consultFee ?? 800,
+            clinicFee: d.clinicFee ?? (d.consultFee ?? 800) + 200,
+            scheduleSlots: Array.isArray(d.scheduleSlots) ? d.scheduleSlots : [],
             clinicArea: d.location || "Bengaluru",
             isAiMatch: true,
           };
@@ -456,8 +476,8 @@ function BookingPageContent() {
   }, [doctorsList, selectedDoctorId, loadingDoctors]);
 
   const slotsForSelectedDate = useMemo(
-    () => getSlotsForDay(selectedDate, bookedSlotKeys),
-    [selectedDate, bookedSlotKeys]
+    () => getSlotsForDay(selectedDate, bookedSlotKeys, doctor.scheduleSlots),
+    [selectedDate, bookedSlotKeys, doctor.scheduleSlots]
   );
 
   const consultationFee = consultType === "video" ? doctor.videoFee : doctor.clinicFee;

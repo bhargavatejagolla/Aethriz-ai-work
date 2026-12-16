@@ -1,6 +1,6 @@
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { runWithAiGateway } from "../_shared/ai-gateway.ts";
-import { callGeminiJson, resolveLanguageName } from "../_shared/gemini.ts";
+import { callGeminiJson, extractPersonalSuggestion, resolveLanguageName } from "../_shared/gemini.ts";
 
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -25,11 +25,25 @@ Deno.serve(async (req: Request) => {
   const languageName = resolveLanguageName(languageCode);
 
   return runWithAiGateway(req, "product_scan", async ({ userId, admin }) => {
+    const { data: profile } = await admin
+      .from("user_profiles")
+      .select("diet, goals, health_profile")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const personalSuggestion = extractPersonalSuggestion(
+      body?.personalSuggestion,
+      profile?.health_profile
+    );
+    const suggestionLine = personalSuggestion
+      ? `\n- Personal Suggestion / User Notes: ${personalSuggestion}`
+      : "";
+
     const prompt = `You are AETHRIZ Packaged Product & Label AI. Analyze this ${scanMode} / nutrition label image in ${languageName}.
 RULES:
 - Distinguish printed label facts ("isLabelVerified": true) vs estimates ("isLabelVerified": false).
 - Return null for any unreadable or missing nutrient; never invent numbers.
-- Explain additives, sugar, sodium, and ingredients clearly.
+- Explain additives, sugar, sodium, and ingredients clearly.${suggestionLine}
 
 Return ONLY valid JSON matching:
 {

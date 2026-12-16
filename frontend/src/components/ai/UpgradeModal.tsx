@@ -58,7 +58,7 @@ export default function UpgradeModal({
 
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-[#C8161F] border border-red-200/70 mb-3">
               <Sparkles className="w-3 h-3" />
-              ONE-TIME FREE WEB TRIAL COMPLETED
+              3 FREE AI ANALYSES COMPLETED
             </span>
 
             <h3
@@ -70,7 +70,7 @@ export default function UpgradeModal({
             </h3>
 
               <p className="text-sm text-[#545B61] leading-relaxed mb-6">
-              You have completed your one-time free AI trial on the website. Install the Aethriz mobile app for unlimited AI health checks, food scanning, and 24+ language support.
+              You have completed your 3 free AI analyses on the website. Install the Aethriz mobile app for unlimited AI health checks, food scanning, and 24+ language support.
             </p>
 
             <div className="space-y-2.5">

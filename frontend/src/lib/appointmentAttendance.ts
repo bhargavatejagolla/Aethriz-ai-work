@@ -13,12 +13,14 @@ export interface AppointmentAttendanceMeta {
   missedBy?: MissedByRole;
   doctorReason?: string;
   doctorNotifiedAt?: string;
+  patientReason?: string;
+  patientNotifiedAt?: string;
   rescheduledFrom?: string;
   finePaidInr?: number;
   finePaidAt?: string;
 }
 
-export const MISSED_GRACE_MINUTES = 15;
+export const MISSED_GRACE_MINUTES = 5;
 export const PATIENT_MISSED_FINE_INR = 200;
 
 export const DOCTOR_MISSED_REASON_PRESETS = [
@@ -26,6 +28,72 @@ export const DOCTOR_MISSED_REASON_PRESETS = [
   "Emergency surgery / ward round",
   "Network / technical issue",
 ] as const;
+
+export const PATIENT_MISSED_REASON_PRESETS = [
+  "Caught in traffic / travel delay",
+  "Medical or family emergency",
+  "Internet / device connectivity issue",
+  "Work schedule conflict",
+] as const;
+
+export const DEFAULT_DOCTOR_SLOTS = [
+  "9:00 AM",
+  "9:30 AM",
+  "10:00 AM",
+  "11:30 AM",
+  "1:00 PM",
+  "2:30 PM",
+  "3:00 PM",
+  "4:30 PM",
+  "5:30 PM",
+  "6:30 PM",
+  "7:00 PM",
+  "8:00 PM",
+] as const;
+
+export function parseSlotLabel(label: string): {
+  label: string;
+  hour: number;
+  min: number;
+  period: "morning" | "afternoon" | "evening";
+} | null {
+  const match = label.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return null;
+  let hour = parseInt(match[1], 10);
+  const min = parseInt(match[2], 10);
+  const ampm = match[3].toUpperCase();
+  if (hour < 1 || hour > 12 || min < 0 || min > 59) return null;
+  if (ampm === "PM" && hour !== 12) hour += 12;
+  if (ampm === "AM" && hour === 12) hour = 0;
+  const period = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+  const normalizedHour12 = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
+  const normalizedLabel = `${normalizedHour12}:${String(min).padStart(2, "0")} ${ampm}`;
+  return { label: normalizedLabel, hour, min, period };
+}
+
+export function format24hToSlotLabel(time24: string): string | null {
+  const match = time24.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  const hour24 = parseInt(match[1], 10);
+  const min = parseInt(match[2], 10);
+  if (hour24 < 0 || hour24 > 23 || min < 0 || min > 59) return null;
+  const ampm = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 === 0 ? 12 : hour24 > 12 ? hour24 - 12 : hour24;
+  return `${hour12}:${String(min).padStart(2, "0")} ${ampm}`;
+}
+
+export function sortSlotLabels(labels: string[]): string[] {
+  const seen = new Set<string>();
+  const parsedList: Array<{ label: string; minutes: number }> = [];
+  for (const raw of labels) {
+    const p = parseSlotLabel(raw);
+    if (!p || seen.has(p.label)) continue;
+    seen.add(p.label);
+    parsedList.push({ label: p.label, minutes: p.hour * 60 + p.min });
+  }
+  parsedList.sort((a, b) => a.minutes - b.minutes);
+  return parsedList.map((x) => x.label);
+}
 
 const META_REGEX = /<!--AETHRIZ_META:(.*?)-->/;
 
@@ -64,6 +132,7 @@ export interface EvaluatedAttendance {
   missedBy: MissedByRole;
   fineRequiredInr: number;
   doctorReason: string | null;
+  patientReason: string | null;
   patientJoined: boolean;
   doctorJoined: boolean;
   minutesPastScheduled: number;
@@ -91,13 +160,14 @@ export function evaluateAppointmentAttendance(input: {
       missedBy: null,
       fineRequiredInr: 0,
       doctorReason: meta.doctorReason || null,
+      patientReason: meta.patientReason || null,
       patientJoined,
       doctorJoined,
       minutesPastScheduled: minutesPast,
     };
   }
 
-  // Manual override or grace-period elapsed (15 mins after scheduled time)
+  // Manual override or grace-period elapsed (5 mins after scheduled time)
   const pastGrace = minutesPast >= MISSED_GRACE_MINUTES;
   let missedBy: MissedByRole = meta.missedBy || null;
 
@@ -117,6 +187,7 @@ export function evaluateAppointmentAttendance(input: {
     missedBy,
     fineRequiredInr,
     doctorReason: meta.doctorReason || null,
+    patientReason: meta.patientReason || null,
     patientJoined,
     doctorJoined,
     minutesPastScheduled: minutesPast,

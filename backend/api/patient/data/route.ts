@@ -23,6 +23,8 @@ interface ParsedOtherDetails {
   summary?: string;
   recommendations?: string[];
   generatedAt?: string;
+  personalSuggestion?: string;
+  followedDoctors?: string[];
   [key: string]: unknown;
 }
 
@@ -267,6 +269,11 @@ export async function GET(req: NextRequest) {
         summary: other.summary || "",
         recommendations: Array.isArray(other.recommendations) ? other.recommendations : [],
         generatedAt: other.generatedAt || null,
+        personalSuggestion:
+          typeof other.personalSuggestion === "string" ? other.personalSuggestion : "",
+        followedDoctors: Array.isArray(other.followedDoctors)
+          ? (other.followedDoctors as string[])
+          : [],
         updatedAt: healthRes.data?.updated_at || null,
       },
       appointments,
@@ -381,6 +388,8 @@ export async function PATCH(req: NextRequest) {
       "summary",
       "recommendations",
       "generatedAt",
+      "personalSuggestion",
+      "followedDoctors",
     ];
     const directOtherUpdates: Record<string, unknown> = {};
     directOtherKeys.forEach((k) => {

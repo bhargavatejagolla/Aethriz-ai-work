@@ -9,8 +9,10 @@ import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRo
 import {
   evaluateAppointmentAttendance,
   parseAppointmentNotes,
+  parseSlotLabel,
+  sortSlotLabels,
 } from "@/lib/appointmentAttendance";
-import { getSession } from "@/lib/auth";
+import { getAuthHeaders, getSession } from "@/lib/auth";
 import {
   EMPTY_WORKSPACE,
   fetchDoctorWorkspace,
@@ -189,6 +191,18 @@ export default function DoctorAppointmentsPage() {
     }
     return list;
   }, [workspace.appointments, activeTab, statusFilter, showArchived]);
+
+  const activeRescheduleSlots = useMemo(() => {
+    const custom = workspace.doctor?.scheduleSlots;
+    if (Array.isArray(custom) && custom.length > 0) {
+      const parsed = sortSlotLabels(custom)
+        .map((s) => parseSlotLabel(s))
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+        .map((x) => ({ label: x.label, hour: x.hour, min: x.min }));
+      if (parsed.length > 0) return parsed;
+    }
+    return RESCHEDULE_SLOTS;
+  }, [workspace.doctor?.scheduleSlots]);
 
   const currentApt = useMemo(
     () =>
@@ -1185,7 +1199,7 @@ export default function DoctorAppointmentsPage() {
                 Select Time
               </p>
               <div className="flex flex-wrap gap-2">
-                {RESCHEDULE_SLOTS.map((slot, idx) => {
+                {activeRescheduleSlots.map((slot, idx) => {
                   const candidate = new Date();
                   candidate.setDate(candidate.getDate() + rescheduleDayOffset);
                   candidate.setHours(slot.hour, slot.min, 0, 0);
@@ -1233,7 +1247,7 @@ export default function DoctorAppointmentsPage() {
                 type="button"
                 disabled={isSaving}
                 onClick={async () => {
-                  const slot = RESCHEDULE_SLOTS[rescheduleSlotIdx] || RESCHEDULE_SLOTS[0];
+                  const slot = activeRescheduleSlots[rescheduleSlotIdx] || activeRescheduleSlots[0];
                   const candidate = new Date();
                   candidate.setDate(candidate.getDate() + rescheduleDayOffset);
                   candidate.setHours(slot.hour, slot.min, 0, 0);
@@ -1246,7 +1260,7 @@ export default function DoctorAppointmentsPage() {
                   try {
                     const res = await fetch("/api/appointments", {
                       method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
+                      headers: await getAuthHeaders({ "Content-Type": "application/json" }),
                       body: JSON.stringify({
                         appointmentId: currentApt.id,
                         action: "reschedule",

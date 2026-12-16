@@ -127,6 +127,9 @@ export async function GET(req: NextRequest) {
         languages: Array.isArray(avail.languages) ? avail.languages : ["English"],
         videoFee: typeof avail.videoFee === "number" ? avail.videoFee : 800,
         clinicFee: typeof avail.clinicFee === "number" ? avail.clinicFee : 1000,
+        scheduleSlots: Array.isArray(avail.scheduleSlots)
+          ? avail.scheduleSlots.map(String).filter(Boolean)
+          : [],
         rating: typeof avail.rating === "number" ? avail.rating : 4.9,
         reviewCount: typeof avail.reviewCount === "number" ? avail.reviewCount : 0,
         reviews: Array.isArray(avail.reviews) ? avail.reviews : [],
@@ -187,8 +190,31 @@ export async function PATCH(req: NextRequest) {
         : typeof body.experience === "string" && body.experience.trim()
         ? { experienceLabel: body.experience.trim() }
         : {}),
-      ...(body.videoFee !== undefined ? { videoFee: Number(body.videoFee) || 800 } : {}),
-      ...(body.clinicFee !== undefined ? { clinicFee: Number(body.clinicFee) || 1000 } : {}),
+      ...(body.videoFee !== undefined
+        ? {
+            videoFee: Number.isFinite(Number(body.videoFee))
+              ? Math.max(0, Math.round(Number(body.videoFee)))
+              : 800,
+          }
+        : {}),
+      ...(body.clinicFee !== undefined
+        ? {
+            clinicFee: Number.isFinite(Number(body.clinicFee))
+              ? Math.max(0, Math.round(Number(body.clinicFee)))
+              : 1000,
+          }
+        : {}),
+      ...(Array.isArray(body.scheduleSlots)
+        ? {
+            scheduleSlots: Array.from(
+              new Set(
+                body.scheduleSlots
+                  .map((s: unknown) => String(s || "").trim())
+                  .filter((s: string) => /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.test(s))
+              )
+            ),
+          }
+        : {}),
     };
 
     const experienceNum =

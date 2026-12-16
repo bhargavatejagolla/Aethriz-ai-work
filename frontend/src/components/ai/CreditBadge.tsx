@@ -25,7 +25,7 @@ export default function CreditBadge({ credits, compact = false }: CreditBadgePro
   const maxCredits =
     credits.accountType === "paid"
       ? credits.subscription?.monthlyCreditLimit || 100
-      : Math.max(5, credits.totalCredits || 5);
+      : Math.max(3, credits.totalCredits || 3);
 
   const pct = Math.min(
     100,

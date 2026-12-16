@@ -292,11 +292,11 @@ export async function PATCH(req: NextRequest) {
     const patientOnlyActions = new Set([
       "join_patient",
       "cancel",
-      "reschedule",
       "submit_feedback",
+      "patient_missed_reason",
     ]);
     const doctorOnlyActions = new Set(["join_doctor", "doctor_missed_reason", "mark_patient_missed"]);
-    const participantActions = new Set(["call_connected", "end_call"]);
+    const participantActions = new Set(["call_connected", "end_call", "reschedule"]);
 
     if (patientOnlyActions.has(action) && !isAppointmentPatient) {
       return NextResponse.json(
@@ -400,6 +400,17 @@ export async function PATCH(req: NextRequest) {
       meta.missedBy = "doctor";
       meta.doctorReason = reason;
       meta.doctorNotifiedAt = nowIso;
+    } else if (action === "patient_missed_reason") {
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (!reason) {
+        return NextResponse.json(
+          { success: false, error: "Please select or enter a reason." },
+          { status: 400 }
+        );
+      }
+      meta.missedBy = "patient";
+      meta.patientReason = reason;
+      meta.patientNotifiedAt = nowIso;
     } else if (action === "mark_patient_missed") {
       meta.missedBy = "patient";
     } else if (action === "cancel") {
@@ -453,7 +464,7 @@ export async function PATCH(req: NextRequest) {
       const wasPatientMissed =
         meta.missedBy === "patient" ||
         (Boolean(meta.doctorJoinedAt) && !meta.patientJoinedAt);
-      const finePaid = wasPatientMissed ? PATIENT_MISSED_FINE_INR : 0;
+      const finePaid = isAppointmentPatient && wasPatientMissed ? PATIENT_MISSED_FINE_INR : 0;
 
       const nextNotes = serializeAppointmentNotes(cleanNotes, {
         rescheduledFrom: existing.appointment_date,

@@ -32,6 +32,25 @@ export function resolveLanguageName(code?: string): string {
   return LANGUAGE_NAMES[norm] || "English";
 }
 
+export function extractPersonalSuggestion(
+  directVal?: unknown,
+  healthProfile?: unknown
+): string {
+  if (typeof directVal === "string" && directVal.trim()) {
+    return directVal.trim();
+  }
+  if (healthProfile && typeof healthProfile === "object") {
+    const hp = healthProfile as Record<string, unknown>;
+    if (typeof hp.personalSuggestion === "string" && hp.personalSuggestion.trim()) {
+      return hp.personalSuggestion.trim();
+    }
+    if (typeof hp.moreHealthDetails === "string" && hp.moreHealthDetails.trim()) {
+      return hp.moreHealthDetails.trim();
+    }
+  }
+  return "";
+}
+
 export class GeminiError extends Error {
   status: number;
   code: string;
@@ -45,7 +64,7 @@ export class GeminiError extends Error {
 export async function callGeminiJson<T = Record<string, unknown>>(
   parts: Array<Record<string, unknown>>
 ): Promise<T> {
-  const apiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+  const apiKey = (Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY"))?.trim();
   const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-flash-lite-latest";
   const timeoutMs = Math.max(5000, Number(Deno.env.get("AI_REQUEST_TIMEOUT")) || 25000);
   const maxRetries = Math.min(3, Math.max(0, Number(Deno.env.get("AI_MAX_RETRIES")) || 2));
@@ -54,7 +73,7 @@ export async function callGeminiJson<T = Record<string, unknown>>(
     throw new GeminiError("GEMINI_API_KEY is not configured in Supabase secrets.", "GEMINI_API_KEY_MISSING", 503);
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const controller = new AbortController();
@@ -63,10 +82,13 @@ export async function callGeminiJson<T = Record<string, unknown>>(
     try {
       const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
         signal: controller.signal,
         body: JSON.stringify({
-          contents: [{ parts }],
+          contents: [{ role: "user", parts }],
           generationConfig: {
             responseMimeType: "application/json",
             temperature: 0.3,
@@ -91,7 +113,15 @@ export async function callGeminiJson<T = Record<string, unknown>>(
       }
 
       const payload = await res.json();
-      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      const responseParts = payload?.candidates?.[0]?.content?.parts;
+      const rawText = (
+        Array.isArray(responseParts)
+          ? responseParts.find(
+              (p: { thought?: boolean; text?: unknown }) =>
+                !p?.thought && typeof p?.text === "string" && p.text.trim().length > 0
+            )?.text ?? responseParts[0]?.text
+          : undefined
+      )?.trim();
       if (!rawText) {
         throw new GeminiError("Empty AI response.", "AI_EMPTY_RESPONSE", 502);
       }

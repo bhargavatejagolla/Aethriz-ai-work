@@ -112,7 +112,7 @@ function formatPatient(p: PatientRow, appointmentCount = 0, lastAppointmentAt: s
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await requireDoctor(req, { verifiedOnly: true });
+    const auth = await requireDoctor(req, { verifiedOnly: false });
     if ("error" in auth) return auth.error;
 
     const { supabaseAdmin, userId, doctorProfile } = auth;
@@ -137,6 +137,58 @@ export async function GET(req: NextRequest) {
     const doctorIds = Array.from(
       new Set([doctorProfile.id, userId].filter(Boolean))
     );
+
+    if (doctor?.verification_status !== "verified") {
+      const { data: ownArticles } = await supabaseAdmin
+        .from("articles")
+        .select("id, doctor_id, title, category, status, created_at, updated_at")
+        .in("doctor_id", doctorIds)
+        .order("created_at", { ascending: false });
+
+      const unverifiedAvail =
+        doctor?.availability && typeof doctor.availability === "object" && !Array.isArray(doctor.availability)
+          ? (doctor.availability as Record<string, unknown>)
+          : {};
+
+      return NextResponse.json({
+        success: true,
+        doctor: doctor
+          ? {
+              id: doctor.id,
+              userId: doctor.user_id,
+              name: doctor.name,
+              specialization: doctor.specialization,
+              qualification: doctor.qualification || "",
+              experience: doctor.experience || 0,
+              registrationNo: doctor.registration_no || "",
+              bio: doctor.bio || "",
+              verificationStatus: doctor.verification_status,
+              videoFee: typeof unverifiedAvail.videoFee === "number" ? unverifiedAvail.videoFee : 800,
+              clinicFee: typeof unverifiedAvail.clinicFee === "number" ? unverifiedAvail.clinicFee : 1000,
+              scheduleSlots: Array.isArray(unverifiedAvail.scheduleSlots)
+                ? unverifiedAvail.scheduleSlots.map(String)
+                : [],
+            }
+          : null,
+        metrics: {
+          activePatients: 0,
+          platformPatients: 0,
+          consultsToday: 0,
+          videoConsultsToday: 0,
+          pendingConsults: 0,
+          completedConsults: 0,
+          totalConsults: 0,
+          flaggedTriage: 0,
+          articlesTotal: (ownArticles || []).length,
+          articlesPublished: (ownArticles || []).filter((a) => a.status === "published").length,
+          articlesPending: (ownArticles || []).filter((a) => a.status === "pending").length,
+        },
+        appointments: [],
+        consultPatients: [],
+        allPatients: [],
+        articles: ownArticles || [],
+      });
+    }
 
     const [apptsRes, articlesRes] = await Promise.all([
       supabaseAdmin
@@ -340,10 +392,15 @@ export async function GET(req: NextRequest) {
     const allPatients = consultPatients;
 
     // Real dynamic metrics (all start at 0!)
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const todaysAppts = appointments.filter(
-      (a) => a.appointmentDate.slice(0, 10) === todayKey && a.status !== "cancelled"
-    );
+    const todayKey = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const todaysAppts = appointments.filter((a) => {
+      if (a.status === "cancelled") return false;
+      const dt = new Date(a.appointmentDate);
+      const apptDay = Number.isNaN(dt.getTime())
+        ? a.appointmentDate.slice(0, 10)
+        : dt.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      return apptDay === todayKey;
+    });
     const activeAppts = appointments.filter(
       (a) => a.status === "pending" || a.status === "confirmed"
     );
@@ -351,6 +408,11 @@ export async function GET(req: NextRequest) {
     const flaggedPatients = consultPatients.filter(
       (p) => p.severity === "Attention" || p.severity === "Watch"
     );
+
+    const verifiedAvail =
+      doctor?.availability && typeof doctor.availability === "object" && !Array.isArray(doctor.availability)
+        ? (doctor.availability as Record<string, unknown>)
+        : {};
 
     return NextResponse.json({
       success: true,
@@ -365,6 +427,11 @@ export async function GET(req: NextRequest) {
             registrationNo: doctor.registration_no || "",
             bio: doctor.bio || "",
             verificationStatus: doctor.verification_status,
+            videoFee: typeof verifiedAvail.videoFee === "number" ? verifiedAvail.videoFee : 800,
+            clinicFee: typeof verifiedAvail.clinicFee === "number" ? verifiedAvail.clinicFee : 1000,
+            scheduleSlots: Array.isArray(verifiedAvail.scheduleSlots)
+              ? verifiedAvail.scheduleSlots.map(String)
+              : [],
           }
         : null,
       metrics: {

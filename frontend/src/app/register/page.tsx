@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { saveSession, UserProfile } from "@/lib/auth";
+import { useBrandHomeHref } from "@/lib/useBrandHomeHref";
 import { invokeEdgeFunction } from "@/lib/supabase/client";
 import {
   formatToE164,
@@ -17,6 +18,7 @@ import { normalizeLanguage } from "@/lib/languages-shared";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const brandHref = useBrandHomeHref("/");
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
 
   // Step 1: Account fields (clean empty defaults for real registration)
@@ -262,7 +264,7 @@ export default function RegisterPage() {
           className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-4 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
-          <Link href="/" className="flex items-center gap-3 group">
+          <Link href={brandHref} className="flex items-center gap-3 group">
             <div className="relative w-9 h-9 rounded-[10px] overflow-hidden shadow-xs flex-shrink-0 transition-transform group-hover:scale-105">
               <Image
                 src="/brand/aethriz-hero-logo.png"

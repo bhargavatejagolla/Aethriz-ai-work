@@ -7,12 +7,14 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ShieldCheck, HeartPulse, Sparkles, Lock } from "lucide-react";
 import { saveSession, fetchCurrentSession, parseAethrizEmailIdentity, getAuthHeaders } from "@/lib/auth";
+import { useBrandHomeHref } from "@/lib/useBrandHomeHref";
 import { setStoredLanguage } from "@/lib/language";
 import { getSupabaseClient, invokeEdgeFunction } from "@/lib/supabase/client";
 import { sendPhoneOtp, verifyPhoneOtp } from "@backend/lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
+  const brandHref = useBrandHomeHref("/");
   const [tab, setTab] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -381,7 +383,7 @@ export default function LoginPage() {
           className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3.5 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
-          <Link href="/" className="flex items-center gap-2.5 group flex-shrink-0">
+          <Link href={brandHref} className="flex items-center gap-2.5 group flex-shrink-0">
             <div className="relative w-8 h-8 rounded-[9px] overflow-hidden shadow-xs flex-shrink-0 transition-transform group-hover:scale-105">
               <Image
                 src="/brand/aethriz-hero-logo.png"

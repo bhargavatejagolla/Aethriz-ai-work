@@ -6,8 +6,41 @@ import { useLanguage } from "@/lib/language";
 import UpgradeModal from "./UpgradeModal";
 import CreditBadge from "./CreditBadge";
 import type { ClientCreditStatus } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { invokeEdgeFunction } from "@/lib/supabase/client";
 import { saveLatestHealthReport } from "@/lib/patientStore";
+import {
+  getStoredPersonalSuggestion,
+  loadPersonalSuggestionFromServer,
+  savePersonalSuggestionToServer,
+  subscribePersonalSuggestion,
+} from "@/lib/personalSuggestion";
+
+const FREE_ANALYSIS_LIMIT = 3;
+
+function getFreeAnalysisStorageKey(): string {
+  const uid = getSession()?.id || "guest";
+  return `aethriz_free_ai_analysis_count_${uid}`;
+}
+
+function readLocalFreeAnalysisCount(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const n = Number(localStorage.getItem(getFreeAnalysisStorageKey()) || "0");
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLocalFreeAnalysisCount(count: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(getFreeAnalysisStorageKey(), String(Math.max(0, count)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 interface HealthAnalysisResult {
   wellnessScore: number;
@@ -57,12 +90,34 @@ export default function HealthLifestylePanel() {
   const [consentGiven, setConsentGiven] = useState(false);
 
   const [credits, setCredits] = useState<ClientCreditStatus | null>(null);
+  const [freeAnalysesUsed, setFreeAnalysesUsed] = useState<number>(0);
   const [result, setResult] = useState<HealthAnalysisResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setFreeAnalysesUsed(readLocalFreeAnalysisCount());
+      const storedSuggestion = getStoredPersonalSuggestion();
+      if (storedSuggestion) {
+        setMoreHealthDetails(storedSuggestion);
+      }
+    });
+
+    void loadPersonalSuggestionFromServer().then((serverSuggestion) => {
+      if (serverSuggestion) {
+        setMoreHealthDetails(serverSuggestion);
+      }
+    });
+
+    const unsubSuggestion = subscribePersonalSuggestion((nextVal) => {
+      setMoreHealthDetails(nextVal);
+    });
+
     invokeEdgeFunction<{ credits?: ClientCreditStatus }>("check-user-credits", {
       method: "GET",
     })
@@ -74,10 +129,21 @@ export default function HealthLifestylePanel() {
     invokeEdgeFunction<{
       savedProfile?: Record<string, unknown>;
       consentGiven?: boolean;
+      freeAnalysesUsed?: number;
       analyses?: Array<{ result: HealthAnalysisResult }>;
     }>("health-analysis", { method: "GET" })
       .then((res) => {
         const d = res.data;
+        const serverUsed =
+          typeof d?.freeAnalysesUsed === "number"
+            ? d.freeAnalysesUsed
+            : Array.isArray(d?.analyses)
+            ? d.analyses.length
+            : 0;
+        const mergedUsed = Math.max(serverUsed, readLocalFreeAnalysisCount());
+        setFreeAnalysesUsed(mergedUsed);
+        writeLocalFreeAnalysisCount(mergedUsed);
+
         if (d?.savedProfile) {
           const p = d.savedProfile as Record<string, unknown>;
           if (p.age) setAge(Number(p.age));
@@ -91,7 +157,13 @@ export default function HealthLifestylePanel() {
           if (p.exerciseFrequencyPerWeek !== undefined)
             setExerciseFrequencyPerWeek(Number(p.exerciseFrequencyPerWeek));
           if (p.lifestyleHabits) setLifestyleHabits(String(p.lifestyleHabits));
-          if (p.moreHealthDetails) setMoreHealthDetails(String(p.moreHealthDetails));
+          const savedSuggestion =
+            (typeof p.personalSuggestion === "string" && p.personalSuggestion) ||
+            (typeof p.moreHealthDetails === "string" && p.moreHealthDetails) ||
+            "";
+          if (savedSuggestion && !getStoredPersonalSuggestion().trim()) {
+            setMoreHealthDetails(savedSuggestion);
+          }
           if (Array.isArray(p.healthGoals)) setHealthGoals(p.healthGoals as string[]);
           if (d.consentGiven) setConsentGiven(true);
         }
@@ -100,6 +172,11 @@ export default function HealthLifestylePanel() {
         }
       })
       .catch(() => {});
+
+    return () => {
+      active = false;
+      unsubSuggestion();
+    };
   }, []);
 
   const toggleGoal = (goal: string) => {
@@ -112,9 +189,18 @@ export default function HealthLifestylePanel() {
     );
   };
 
+  const isPaidPlan = credits?.accountType === "paid";
+  const isFreeLimitReached = !isPaidPlan && freeAnalysesUsed >= FREE_ANALYSIS_LIMIT;
+  const freeAnalysesRemaining = Math.max(0, FREE_ANALYSIS_LIMIT - freeAnalysesUsed);
+
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+
+    if (isFreeLimitReached) {
+      setShowUpgradeModal(true);
+      return;
+    }
 
     if (!consentGiven) {
       setErrorMsg(
@@ -125,36 +211,51 @@ export default function HealthLifestylePanel() {
 
     setLoading(true);
     try {
-      const idempotencyKey = `ha-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const res = await invokeEdgeFunction<{ data: HealthAnalysisResult }>(
-        "health-analysis",
-        {
-          method: "POST",
-          idempotencyKey,
-          body: {
-            language,
-            profile: {
-              age: Number(age),
-              heightCm: Number(heightCm),
-              weightKg: Number(weightKg),
-              activityLevel,
-              dietaryPreferences,
-              foodPreferences,
-              dailyWaterLiters: Number(dailyWaterLiters),
-              sleepHours: Number(sleepHours),
-              exerciseFrequencyPerWeek: Number(exerciseFrequencyPerWeek),
-              lifestyleHabits,
-              ...(moreHealthDetails.trim()
-                ? { moreHealthDetails: moreHealthDetails.trim() }
-                : {}),
-              healthGoals,
-              consentGiven: true,
-            },
-          },
-        }
-      );
+      const suggestionText = (moreHealthDetails || getStoredPersonalSuggestion()).trim();
+      if (suggestionText !== getStoredPersonalSuggestion().trim()) {
+        await savePersonalSuggestionToServer(suggestionText);
+      }
 
-      if (res.status === 402) {
+      const idempotencyKey = `ha-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const res = await invokeEdgeFunction<{
+        code?: string;
+        freeAnalysesUsed?: number;
+        data: HealthAnalysisResult;
+      }>("health-analysis", {
+        method: "POST",
+        idempotencyKey,
+        body: {
+          language,
+          ...(suggestionText ? { personalSuggestion: suggestionText } : {}),
+          profile: {
+            age: Number(age),
+            heightCm: Number(heightCm),
+            weightKg: Number(weightKg),
+            activityLevel,
+            dietaryPreferences,
+            foodPreferences,
+            dailyWaterLiters: Number(dailyWaterLiters),
+            sleepHours: Number(sleepHours),
+            exerciseFrequencyPerWeek: Number(exerciseFrequencyPerWeek),
+            lifestyleHabits,
+            ...(suggestionText
+              ? {
+                  personalSuggestion: suggestionText,
+                  moreHealthDetails: suggestionText,
+                }
+              : {}),
+            healthGoals,
+            consentGiven: true,
+          },
+        },
+      });
+
+      if (res.status === 402 || res.data?.code === "FREE_ANALYSIS_LIMIT_REACHED") {
+        if (res.data?.code === "FREE_ANALYSIS_LIMIT_REACHED") {
+          const usedCount = res.data?.freeAnalysesUsed ?? FREE_ANALYSIS_LIMIT;
+          setFreeAnalysesUsed(usedCount);
+          writeLocalFreeAnalysisCount(usedCount);
+        }
         setShowUpgradeModal(true);
         setLoading(false);
         return;
@@ -171,6 +272,9 @@ export default function HealthLifestylePanel() {
 
       const finalResult = res.data.data;
       setResult(finalResult);
+      const nextUsed = freeAnalysesUsed + 1;
+      setFreeAnalysesUsed(nextUsed);
+      writeLocalFreeAnalysisCount(nextUsed);
       saveLatestHealthReport({
         id: `rep-ai-${Date.now()}`,
         generatedAt: new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }),
@@ -256,7 +360,18 @@ export default function HealthLifestylePanel() {
             Non-diagnostic educational lifestyle insights tailored to your diet, sleep, hydration, and activity in your selected language.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {!isPaidPlan && (
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                isFreeLimitReached
+                  ? "bg-red-50 border-red-200 text-[#C8161F]"
+                  : "bg-slate-50 border-slate-200 text-[#1D1F22]"
+              }`}
+            >
+              Free AI Runs: {freeAnalysesRemaining} / {FREE_ANALYSIS_LIMIT} left
+            </span>
+          )}
           <CreditBadge credits={credits} compact />
           {result && (
             <button
@@ -392,13 +507,19 @@ export default function HealthLifestylePanel() {
 
         <div className="md:col-span-3">
           <label className="block text-xs font-semibold text-slate-600 mb-1">
-            More health details <span className="font-normal text-slate-400">(Optional)</span>
+            Personal Suggestion <span className="font-normal text-slate-400">(Common AI Context · Optional)</span>
           </label>
           <textarea
             rows={2}
             value={moreHealthDetails}
-            onChange={(e) => setMoreHealthDetails(e.target.value)}
-            placeholder="Any symptoms, allergies, medications, recent lab notes, or medical context..."
+            onChange={(e) => {
+              const next = e.target.value;
+              setMoreHealthDetails(next);
+            }}
+            onBlur={() => {
+              void savePersonalSuggestionToServer(moreHealthDetails);
+            }}
+            placeholder="Shared personal note (symptoms, allergies, medications, preferences, or instructions for AI)..."
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626] resize-y"
           />
         </div>
@@ -445,7 +566,11 @@ export default function HealthLifestylePanel() {
             className="px-6 py-3 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(220,38,38,0.25)] hover:opacity-95 transition-all cursor-pointer disabled:opacity-60 flex-shrink-0"
             style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
           >
-            {loading ? "Analysing with Gemini AI..." : "Run Free AI Analysis"}
+            {loading
+              ? "Analysing with Gemini AI..."
+              : isFreeLimitReached
+              ? `Free Limit Reached (${FREE_ANALYSIS_LIMIT}/${FREE_ANALYSIS_LIMIT} Used)`
+              : `Run Free AI Analysis (${freeAnalysesRemaining}/${FREE_ANALYSIS_LIMIT} left)`}
           </button>
         </div>
       </form>

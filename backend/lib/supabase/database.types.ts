@@ -20,6 +20,7 @@ export type DoctorAvailability = {
   languages?: string[];
   videoFee?: number;
   clinicFee?: number;
+  scheduleSlots?: string[];
   rating?: number;
   reviewCount?: number;
   reviews?: DoctorPublicReview[];

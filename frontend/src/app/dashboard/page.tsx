@@ -26,6 +26,7 @@ import {
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
+import PersonalSuggestionBox from "@/components/ai/PersonalSuggestionBox";
 
 interface UpcomingAppointmentItem {
   id: string;
@@ -175,6 +176,11 @@ export default function DashboardPage() {
         {/* Missed Consultation Alert & Reschedule System */}
         <PatientMissedConsultBanner />
 
+        {/* Common Personal Suggestion Box (shared across all AI tools) */}
+        <div className="mb-5">
+          <PersonalSuggestionBox />
+        </div>
+
         {/* BENTO ROW 1: Upcoming Appointments + Visual Quick Actions */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
           {/* Card 1: Upcoming Appointments */}
@@ -186,7 +192,7 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h2 className="text-base font-bold text-[#1D1F22]">Upcoming Appointments</h2>
+                <h2 className="text-base font-bold text-[#1D1F22]">Upcoming Bookings</h2>
                 <p className="text-xs text-[#545B61]">Your scheduled doctor consultations</p>
               </div>
               <span
@@ -311,7 +317,7 @@ export default function DashboardPage() {
                   <Calendar className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-semibold text-[#1D1F22] mb-1">
-                  No upcoming appointments
+                  No upcoming bookings
                 </p>
                 <p className="text-xs text-[#545B61] mb-4">
                   Book an online video or clinic visit with a verified Aethriz doctor.
@@ -436,7 +442,7 @@ export default function DashboardPage() {
             <div className="relative z-10">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 border border-white/15 text-rose-200 mb-3">
                 <Sparkles className="w-3 h-3" />
-                {trialExhausted ? "WEB TRIAL COMPLETED" : "1-TIME FREE WEB TRIAL"}
+                {trialExhausted ? "FREE AI TRIAL COMPLETED" : "3 FREE AI ANALYSES"}
               </span>
               <h2 className="text-xl font-bold tracking-tight mb-2">
                 {trialExhausted
@@ -445,8 +451,8 @@ export default function DashboardPage() {
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed mb-5">
                 {trialExhausted
-                  ? "Your one-time web trial is complete. Install the Aethriz mobile app for unlimited scans and doctor sync."
-                  : "Enjoy one free AI trial on the website. For unlimited daily tracking and doctor sync, install the Aethriz mobile app."}
+                  ? "Your 3 free AI analyses on the website are complete. Install the Aethriz mobile app for unlimited scans and doctor sync."
+                  : "Enjoy 3 free AI analyses on the website. For unlimited daily tracking and doctor sync, install the Aethriz mobile app."}
               </p>
             </div>
 

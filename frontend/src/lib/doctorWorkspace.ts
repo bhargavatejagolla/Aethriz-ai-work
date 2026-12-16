@@ -86,6 +86,9 @@ export interface DoctorWorkspaceData {
     registrationNo: string;
     bio: string;
     verificationStatus: string;
+    videoFee?: number;
+    clinicFee?: number;
+    scheduleSlots?: string[];
   } | null;
   metrics: DoctorWorkspaceMetrics;
   appointments: WorkspaceAppointment[];
@@ -172,6 +175,32 @@ export async function updateDoctorAppointment(payload: {
   const token = await getAccessToken();
 
   const res = await fetch("/api/doctor/workspace", {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      ...payload,
+      userId: session?.id || undefined,
+    }),
+  });
+  const json = await res.json().catch(() => ({}));
+  return {
+    success: Boolean(res.ok && json.success),
+    error: json.error,
+  };
+}
+
+export async function updateDoctorSettings(payload: {
+  videoFee?: number;
+  clinicFee?: number;
+  scheduleSlots?: string[];
+}): Promise<{ success: boolean; error?: string }> {
+  const session = getSession();
+  const token = await getAccessToken();
+
+  const res = await fetch("/api/doctor/profile", {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",

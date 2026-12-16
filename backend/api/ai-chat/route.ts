@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import { getSupabasePublishableKey, getSupabaseUrl, WEBSITE_DB_SCHEMA } from "@backend/lib/supabase/config";
+import { createClient } from "@supabase/supabase-js";
 
 interface HealthContext {
   age?: number;
@@ -17,7 +20,46 @@ interface HealthContext {
   symptoms?: string[];
   goals?: string[];
   diet?: string;
+  personalSuggestion?: string;
   overallScore?: number;
+}
+
+async function resolvePersonalSuggestion(req: NextRequest, bodyVal?: unknown, ctxVal?: unknown): Promise<string> {
+  const direct =
+    (typeof bodyVal === "string" ? bodyVal.trim() : "") ||
+    (typeof ctxVal === "string" ? ctxVal.trim() : "");
+  if (direct) return direct;
+
+  const authHeader = req.headers.get("authorization") || req.headers.get("Authorization") || "";
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (!token) return "";
+
+  try {
+    const authClient = createClient(getSupabaseUrl(), getSupabasePublishableKey(), {
+      db: { schema: WEBSITE_DB_SCHEMA },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data } = await authClient.auth.getUser(token);
+    const userId = data?.user?.id;
+    if (!userId) return "";
+
+    const admin = getSupabaseAdminClient();
+    const { data: healthRow } = await admin
+      .from("health_details")
+      .select("other_details")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (healthRow?.other_details) {
+      const parsed = JSON.parse(healthRow.other_details) as { personalSuggestion?: unknown };
+      if (typeof parsed?.personalSuggestion === "string" && parsed.personalSuggestion.trim()) {
+        return parsed.personalSuggestion.trim();
+      }
+    }
+  } catch {
+    // non-fatal lookup fallback
+  }
+  return "";
 }
 
 function buildPersonalizedClinicalReply(prompt: string, ctx: HealthContext): {
@@ -128,29 +170,69 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Message is required." }, { status: 400 });
     }
 
-    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    const personalSuggestion = await resolvePersonalSuggestion(
+      req,
+      body?.personalSuggestion,
+      context?.personalSuggestion
+    );
+    const enrichedContext: HealthContext = personalSuggestion
+      ? { ...context, personalSuggestion }
+      : context;
+
+    const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)?.trim();
     if (geminiKey) {
-      const sysPrompt = `You are AETHRIZ AI Clinical Assistant. Be concise, empathetic, accurate, and practical. Patient telemetry: ${JSON.stringify(context)}. Return 2-4 sentences plus 2-3 short bullet tips. Remind user to confirm treatment changes with their clinician.`;
-      const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: `${sysPrompt}\n\nUser question: ${message}` }] }],
-          }),
-        }
+      const configuredModel = process.env.GEMINI_MODEL?.trim();
+      const candidateModels = Array.from(
+        new Set(
+          [
+            configuredModel,
+            "gemini-flash-lite-latest",
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+          ].filter((m): m is string => Boolean(m))
+        )
       );
-      if (gRes.ok) {
-        const gData = await gRes.json();
-        const text = gData?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          return NextResponse.json({ reply: text, actionTips: [] });
+      const suggestionInstruction = personalSuggestion
+        ? ` User Personal Suggestion / Preferences: ${personalSuggestion}.`
+        : "";
+      const sysPrompt = `You are AETHRIZ AI Clinical Assistant. Be concise, empathetic, accurate, and practical. Patient telemetry: ${JSON.stringify(enrichedContext)}.${suggestionInstruction} Return 2-4 sentences plus 2-3 short bullet tips. Remind user to confirm treatment changes with their clinician.`;
+
+      for (const model of candidateModels) {
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": geminiKey,
+            },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: `${sysPrompt}\n\nUser question: ${message}` }] }],
+            }),
+          }
+        );
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          const parts = gData?.candidates?.[0]?.content?.parts;
+          const text = Array.isArray(parts)
+            ? (
+                parts.find(
+                  (p: { thought?: boolean; text?: unknown }) =>
+                    !p?.thought && typeof p?.text === "string" && p.text.trim().length > 0
+                )?.text ?? parts[0]?.text
+              )?.trim()
+            : undefined;
+          if (text) {
+            return NextResponse.json({ reply: text, actionTips: [] });
+          }
+        }
+        if (gRes.status !== 404 && gRes.status !== 429 && gRes.status < 500) {
+          break;
         }
       }
     }
 
-    const result = buildPersonalizedClinicalReply(message, context);
+    const result = buildPersonalizedClinicalReply(message, enrichedContext);
     return NextResponse.json(result);
   } catch {
     return NextResponse.json(

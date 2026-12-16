@@ -6,10 +6,16 @@ import { useRouter } from "next/navigation";
 import { getSession, saveSession } from "@/lib/auth";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
 import DoctorMissedConsultPanel from "@/components/appointments/DoctorMissedConsultPanel";
-import { parseAppointmentNotes } from "@/lib/appointmentAttendance";
+import {
+  DEFAULT_DOCTOR_SLOTS,
+  format24hToSlotLabel,
+  parseAppointmentNotes,
+  sortSlotLabels,
+} from "@/lib/appointmentAttendance";
 import {
   EMPTY_WORKSPACE,
   fetchDoctorWorkspace,
+  updateDoctorSettings,
   type DoctorWorkspaceData,
 } from "@/lib/doctorWorkspace";
 
@@ -42,6 +48,15 @@ export default function DoctorPortalPage() {
   const [timeLabel, setTimeLabel] = useState("Live IST");
   const [doctorName, setDoctorName] = useState("Doctor");
   const [doctorSpecialty, setDoctorSpecialty] = useState("Clinical Specialist");
+  const [videoFeeInput, setVideoFeeInput] = useState<string>("800");
+  const [clinicFeeInput, setClinicFeeInput] = useState<string>("1000");
+  const [scheduleSlots, setScheduleSlots] = useState<string[]>([...DEFAULT_DOCTOR_SLOTS]);
+  const [customTimeInput, setCustomTimeInput] = useState<string>("10:30");
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsNotice, setSettingsNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const session = getSession();
@@ -69,6 +84,15 @@ export default function DoctorPortalPage() {
         if (data.doctor) {
           if (data.doctor.name) setDoctorName(data.doctor.name);
           if (data.doctor.specialization) setDoctorSpecialty(data.doctor.specialization);
+          if (typeof data.doctor.videoFee === "number") {
+            setVideoFeeInput(String(data.doctor.videoFee));
+          }
+          if (typeof data.doctor.clinicFee === "number") {
+            setClinicFeeInput(String(data.doctor.clinicFee));
+          }
+          if (Array.isArray(data.doctor.scheduleSlots) && data.doctor.scheduleSlots.length > 0) {
+            setScheduleSlots(sortSlotLabels(data.doctor.scheduleSlots));
+          }
           if (session) {
             saveSession({
               ...session,
@@ -123,6 +147,64 @@ export default function DoctorPortalPage() {
     const attentionCount = consultPatients.filter((p) => p.severity === "Attention").length;
     return { avgBmi, avgSleep, attentionCount };
   }, [consultPatients]);
+
+  const toggleScheduleSlot = (label: string) => {
+    setSettingsNotice(null);
+    setScheduleSlots((prev) =>
+      prev.includes(label)
+        ? prev.filter((s) => s !== label)
+        : sortSlotLabels([...prev, label])
+    );
+  };
+
+  const handleAddCustomSlot = () => {
+    const formatted = format24hToSlotLabel(customTimeInput);
+    if (!formatted) {
+      setSettingsNotice({ type: "error", text: "Please select a valid meeting time." });
+      return;
+    }
+    setSettingsNotice(null);
+    setScheduleSlots((prev) => sortSlotLabels([...prev, formatted]));
+  };
+
+  const handleSaveScheduleAndFees = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettingsNotice(null);
+    const parsedVideo = Math.max(0, Math.round(Number(videoFeeInput)));
+    const parsedClinic = Math.max(0, Math.round(Number(clinicFeeInput)));
+    if (!Number.isFinite(parsedVideo) || !Number.isFinite(parsedClinic)) {
+      setSettingsNotice({ type: "error", text: "Please enter valid consultation amounts." });
+      return;
+    }
+    if (scheduleSlots.length === 0) {
+      setSettingsNotice({ type: "error", text: "Please select at least one meeting time slot." });
+      return;
+    }
+
+    setSavingSettings(true);
+    try {
+      const res = await updateDoctorSettings({
+        videoFee: parsedVideo,
+        clinicFee: parsedClinic,
+        scheduleSlots: sortSlotLabels(scheduleSlots),
+      });
+      if (!res.success) {
+        setSettingsNotice({
+          type: "error",
+          text: res.error || "Unable to save schedule & booking fees.",
+        });
+        return;
+      }
+      setSettingsNotice({
+        type: "success",
+        text: "Meeting times and booking fees saved for patients.",
+      });
+      const refreshed = await fetchDoctorWorkspace();
+      setWorkspace(refreshed);
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-14 relative overflow-x-clip">
@@ -483,6 +565,124 @@ export default function DoctorPortalPage() {
               )}
             </div>
 
+            {/* SCHEDULE & BOOKING FEE SETTINGS */}
+            <form
+              id="schedule-settings"
+              onSubmit={handleSaveScheduleAndFees}
+              className="p-5 sm:p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#1D1F22]">
+                    Schedule &amp; Booking Fees
+                  </h3>
+                  <p className="text-[11.5px] text-[#64748B]">
+                    Configure your consultation booking amount (₹) and available meeting time slots
+                  </p>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-[#E3202B] border border-rose-200">
+                  {scheduleSlots.length} active slots
+                </span>
+              </div>
+
+              {settingsNotice && (
+                <div
+                  className={`p-3 rounded-2xl text-xs font-semibold border ${
+                    settingsNotice.type === "success"
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : "bg-rose-50 border-rose-200 text-[#E3202B]"
+                  }`}
+                >
+                  {settingsNotice.text}
+                </div>
+              )}
+
+              {/* Booking Fee Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1D1F22] mb-1">
+                    Video Consultation Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={50}
+                    value={videoFeeInput}
+                    onChange={(e) => setVideoFeeInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white text-sm font-semibold text-[#1D1F22] focus:outline-none focus:border-[#E3202B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1D1F22] mb-1">
+                    In-Clinic Booking Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={50}
+                    value={clinicFeeInput}
+                    onChange={(e) => setClinicFeeInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white text-sm font-semibold text-[#1D1F22] focus:outline-none focus:border-[#E3202B]"
+                  />
+                </div>
+              </div>
+
+              {/* Meeting Time Slots Picker */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-[#1D1F22]">
+                    Available Meeting Times
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="time"
+                      value={customTimeInput}
+                      onChange={(e) => setCustomTimeInput(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-[#1D1F22]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomSlot}
+                      className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#1D1F22] cursor-pointer transition-colors"
+                    >
+                      + Add Time
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {sortSlotLabels([...DEFAULT_DOCTOR_SLOTS, ...scheduleSlots]).map((slot) => {
+                    const active = scheduleSlots.includes(slot);
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => toggleScheduleSlot(slot)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                          active
+                            ? "bg-[#1D1F22] text-white border-[#1D1F22]"
+                            : "bg-[#F8FAFC] text-[#64748B] border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="px-5 py-2.5 rounded-full text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer"
+                  style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
+                >
+                  {savingSettings ? "Saving..." : "Save Schedule & Fees"}
+                </button>
+              </div>
+            </form>
+
             {/* AI PATIENT ANALYSIS FEED */}
             <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-4">
               <div className="flex items-center justify-between gap-2">
@@ -667,19 +867,17 @@ export default function DoctorPortalPage() {
                   <p className="text-[10px] text-[#64748B]">{metrics.pendingConsults} active</p>
                 </Link>
 
-                <Link
-                  href="/doctor/appointments"
+                <a
+                  href="#schedule-settings"
                   className="p-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 hover:bg-slate-100 transition-all cursor-pointer block"
                 >
                   <svg className="w-4 h-4 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
                   </svg>
-                  <h4 className="text-xs font-bold text-[#1D1F22] mt-1.5">Appointments</h4>
-                  <p className="text-[10px] text-[#64748B]">{metrics.pendingConsults} active</p>
-                </Link>
+                  <h4 className="text-xs font-bold text-[#1D1F22] mt-1.5">Schedule &amp; Fees</h4>
+                  <p className="text-[10px] text-[#64748B]">Slots &amp; pricing</p>
+                </a>
 
                 <Link
                   href="/doctor/articles"

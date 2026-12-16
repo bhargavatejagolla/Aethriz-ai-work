@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   IndianRupee,
   MessageSquareText,
+  Send,
   Video,
   X,
 } from "lucide-react";
@@ -15,7 +16,10 @@ import { getSession, getAuthHeaders } from "@/lib/auth";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import {
   evaluateAppointmentAttendance,
+  parseSlotLabel,
   PATIENT_MISSED_FINE_INR,
+  PATIENT_MISSED_REASON_PRESETS,
+  sortSlotLabels,
   type EvaluatedAttendance,
 } from "@/lib/appointmentAttendance";
 
@@ -54,6 +58,50 @@ export default function PatientMissedConsultBanner({
   const [modalError, setModalError] = useState<string>("");
   const [toast, setToast] = useState<string>("");
   const [activeCallAppt, setActiveCallAppt] = useState<PatientApptItem | null>(null);
+  const [reasonTarget, setReasonTarget] = useState<PatientApptItem | null>(null);
+  const [selectedReason, setSelectedReason] = useState<string>(PATIENT_MISSED_REASON_PRESETS[0]);
+  const [customReason, setCustomReason] = useState<string>("");
+  const [sendingReason, setSendingReason] = useState(false);
+  const [doctorSlots, setDoctorSlots] = useState<Array<{ label: string; hour: number; min: number }>>(
+    TIME_SLOTS
+  );
+
+  useEffect(() => {
+    let active = true;
+    const docId = rescheduleTarget?.appt?.doctorId;
+    if (!docId) {
+      void Promise.resolve().then(() => {
+        if (active) setDoctorSlots(TIME_SLOTS);
+      });
+      return () => {
+        active = false;
+      };
+    }
+    fetch(`/api/doctor/profile?id=${encodeURIComponent(docId)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active) return;
+        const raw = json?.doctor?.scheduleSlots;
+        if (Array.isArray(raw) && raw.length > 0) {
+          const parsed = sortSlotLabels(raw)
+            .map((s) => parseSlotLabel(s))
+            .filter((x): x is NonNullable<typeof x> => x !== null)
+            .map((x) => ({ label: x.label, hour: x.hour, min: x.min }));
+          if (parsed.length > 0) {
+            setDoctorSlots(parsed);
+            setSlotIdx(0);
+            return;
+          }
+        }
+        setDoctorSlots(TIME_SLOTS);
+      })
+      .catch(() => {
+        if (active) setDoctorSlots(TIME_SLOTS);
+      });
+    return () => {
+      active = false;
+    };
+  }, [rescheduleTarget?.appt?.doctorId]);
 
   const loadAppointments = useCallback(async () => {
     const session = getSession();
@@ -145,9 +193,37 @@ export default function PatientMissedConsultBanner({
     return candidate.getTime() <= Date.now() + 5 * 60 * 1000;
   };
 
+  const handleSendPatientReason = async () => {
+    if (!reasonTarget) return;
+    const finalReason = customReason.trim() || selectedReason;
+    if (!finalReason) return;
+
+    setSendingReason(true);
+    try {
+      const res = await fetch("/api/appointments", {
+        method: "PATCH",
+        headers: await getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          appointmentId: reasonTarget.id,
+          action: "patient_missed_reason",
+          reason: finalReason,
+        }),
+      });
+      if (res.ok) {
+        setToast(`Reason sent to ${reasonTarget.doctorName}: "${finalReason}"`);
+        setReasonTarget(null);
+        setCustomReason("");
+        await loadAppointments();
+        onUpdated?.();
+      }
+    } finally {
+      setSendingReason(false);
+    }
+  };
+
   const handleConfirmReschedule = async () => {
     if (!rescheduleTarget) return;
-    const slot = TIME_SLOTS[slotIdx] || TIME_SLOTS[0];
+    const slot = doctorSlots[slotIdx] || doctorSlots[0];
     if (isSlotPast(dayOffset, slot)) {
       setModalError("Selected time slot has already passed. Please pick an upcoming slot.");
       return;
@@ -342,14 +418,24 @@ export default function PatientMissedConsultBanner({
                 </div>
 
                 {isPatientFault ? (
-                  <p className="text-xs text-[#545B61]">
-                    Scheduled time ({new Date(appt.scheduledAt).toLocaleString("en-IN", {
-                      day: "2-digit",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}) passed without your attendance. Pay the ₹{PATIENT_MISSED_FINE_INR} fine to reschedule.
-                  </p>
+                  <div className="space-y-1">
+                    <p className="text-xs text-[#545B61]">
+                      Scheduled time ({new Date(appt.scheduledAt).toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}) passed (5-minute join window elapsed) without your attendance. Pay the ₹{PATIENT_MISSED_FINE_INR} fine to reschedule and send a reason to the doctor.
+                    </p>
+                    {evalInfo.patientReason && (
+                      <div className="text-xs text-rose-950 flex items-start gap-1.5">
+                        <MessageSquareText className="w-3.5 h-3.5 mt-0.5 text-[#E3202B] flex-shrink-0" />
+                        <span>
+                          <strong>Sent to {appt.doctorName}:</strong> {evalInfo.patientReason}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="text-xs text-amber-950 flex items-start gap-1.5">
                     <MessageSquareText className="w-3.5 h-3.5 mt-0.5 text-amber-700 flex-shrink-0" />
@@ -363,23 +449,39 @@ export default function PatientMissedConsultBanner({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setRescheduleTarget({ appt, evalInfo })}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold text-white shadow-xs hover:opacity-95 transition-all cursor-pointer flex-shrink-0"
-              style={{
-                background: isPatientFault
-                  ? "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)"
-                  : "#1D1F22",
-              }}
-            >
-              <CalendarClock className="w-4 h-4" />
-              <span>
-                {isPatientFault
-                  ? `Reschedule (₹${PATIENT_MISSED_FINE_INR} Fine)`
-                  : "Reschedule Free"}
-              </span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+              {isPatientFault && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReasonTarget(appt);
+                    setSelectedReason(evalInfo.patientReason || PATIENT_MISSED_REASON_PRESETS[0]);
+                    setCustomReason("");
+                  }}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#1D1F22] hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{evalInfo.patientReason ? "Update Reason" : "Send Reason to Doctor"}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setRescheduleTarget({ appt, evalInfo })}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold text-white shadow-xs hover:opacity-95 transition-all cursor-pointer"
+                style={{
+                  background: isPatientFault
+                    ? "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)"
+                    : "#1D1F22",
+                }}
+              >
+                <CalendarClock className="w-4 h-4" />
+                <span>
+                  {isPatientFault
+                    ? `Reschedule (₹${PATIENT_MISSED_FINE_INR} Fine)`
+                    : "Reschedule Free"}
+                </span>
+              </button>
+            </div>
           </motion.div>
         );
       })}
@@ -435,8 +537,8 @@ export default function PatientMissedConsultBanner({
                         onClick={() => {
                           setDayOffset(offset);
                           setModalError("");
-                          if (isSlotPast(offset, TIME_SLOTS[slotIdx] || TIME_SLOTS[0])) {
-                            const nextAvail = TIME_SLOTS.findIndex((s) => !isSlotPast(offset, s));
+                          if (isSlotPast(offset, doctorSlots[slotIdx] || doctorSlots[0])) {
+                            const nextAvail = doctorSlots.findIndex((s) => !isSlotPast(offset, s));
                             if (nextAvail >= 0) setSlotIdx(nextAvail);
                           }
                         }}
@@ -460,7 +562,7 @@ export default function PatientMissedConsultBanner({
               <div>
                 <p className="text-xs font-semibold text-[#1D1F22] mb-2">Select Time</p>
                 <div className="flex flex-wrap gap-2">
-                  {TIME_SLOTS.map((slot, idx) => {
+                  {doctorSlots.map((slot, idx) => {
                     const past = isSlotPast(dayOffset, slot);
                     return (
                       <button
@@ -526,6 +628,91 @@ export default function PatientMissedConsultBanner({
                   : rescheduleTarget.evalInfo.missedBy === "patient"
                   ? `Pay ₹${PATIENT_MISSED_FINE_INR} & Reschedule`
                   : "Confirm Free Reschedule"}
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Patient Missed Reason Modal */}
+      <AnimatePresence>
+        {reasonTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-white rounded-[28px] max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-[#1D1F22]">Notify Doctor</h3>
+                  <p className="text-xs text-[#545B61]">
+                    Send your reason for missing the consultation to {reasonTarget.doctorName}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReasonTarget(null)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#1D1F22]">Choose a quick reason</p>
+                <div className="flex flex-wrap gap-2">
+                  {PATIENT_MISSED_REASON_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setSelectedReason(preset);
+                        setCustomReason("");
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-all ${
+                        selectedReason === preset && !customReason.trim()
+                          ? "bg-[#1D1F22] text-white border-[#1D1F22]"
+                          : "bg-slate-50 text-[#545B61] border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
+                  Or write a custom reason
+                </label>
+                <textarea
+                  rows={3}
+                  value={customReason}
+                  onChange={(e) => setCustomReason(e.target.value)}
+                  placeholder="e.g. Got stuck in an emergency — rescheduling for tomorrow."
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-[#1D1F22] focus:outline-none focus:ring-2 focus:ring-rose-200"
+                />
+              </div>
+
+              <button
+                type="button"
+                disabled={sendingReason}
+                onClick={handleSendPatientReason}
+                className="w-full py-3 rounded-full text-xs sm:text-sm font-semibold text-white shadow-md hover:opacity-95 transition-all cursor-pointer disabled:opacity-60"
+                style={{
+                  background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)",
+                }}
+              >
+                {sendingReason ? "Sending..." : "Send Reason to Doctor"}
               </button>
             </motion.div>
           </motion.div>

@@ -18,8 +18,10 @@ import {
 } from "lucide-react";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import UpgradeModal from "@/components/ai/UpgradeModal";
+import PersonalSuggestionBox from "@/components/ai/PersonalSuggestionBox";
 import { useLanguage } from "@/lib/language";
 import { invokeEdgeFunction } from "@/lib/supabase/client";
+import { getStoredPersonalSuggestion } from "@/lib/personalSuggestion";
 
 type ScanCategory = "plate" | "packaged" | "beverage";
 
@@ -121,6 +123,7 @@ export default function FoodScannerPage() {
     setScanError("");
     try {
       const fnName = scanType === "packaged" ? "product-scan" : "food-scan";
+      const personalSuggestion = getStoredPersonalSuggestion().trim();
       const res = await invokeEdgeFunction<{
         code?: string;
         data?: {
@@ -142,6 +145,7 @@ export default function FoodScannerPage() {
           query: label || "Food image scan",
           scanType,
           language,
+          ...(personalSuggestion ? { personalSuggestion } : {}),
           ...(imageDataUrl ? { imageBase64: imageDataUrl } : {}),
         },
       });
@@ -271,6 +275,9 @@ export default function FoodScannerPage() {
             );
           })}
         </div>
+
+        {/* Common Personal Suggestion Box */}
+        <PersonalSuggestionBox compact />
 
         {/* Upload & Quick Test Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

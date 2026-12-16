@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { useLanguage } from "@/lib/language";
+import { getAuthHeaders, getSession } from "@/lib/auth";
 import {
   getArticleSubmissions,
 } from "@/lib/patientStore";
@@ -209,6 +210,8 @@ export default function HealthStoriesPage() {
   const [selectedDoctorFilter, setSelectedDoctorFilter] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     const syncFollowedFromStorage = () => {
       try {
         const rawFollows = localStorage.getItem("aethriz_followed_doctors");
@@ -224,8 +227,40 @@ export default function HealthStoriesPage() {
       }
     };
     syncFollowedFromStorage();
+
+    void (async () => {
+      try {
+        const headers = await getAuthHeaders();
+        if (!headers.Authorization) return;
+        const session = getSession();
+        const qs = session?.id ? `?userId=${encodeURIComponent(session.id)}` : "";
+        const res = await fetch(`/api/patient/data${qs}`, { headers, cache: "no-store" });
+        const json = await res.json().catch(() => null);
+        if (!active || !res.ok || !json?.success) return;
+        if (Array.isArray(json.health?.followedDoctors) && json.health.followedDoctors.length > 0) {
+          setFollowedDoctors((prev) => {
+            const merged = { ...prev };
+            (json.health.followedDoctors as string[]).forEach((k) => {
+              if (k) merged[k] = true;
+            });
+            try {
+              localStorage.setItem("aethriz_followed_doctors", JSON.stringify(merged));
+            } catch {
+              // ignore storage quota
+            }
+            return merged;
+          });
+        }
+      } catch {
+        // ignore network error
+      }
+    })();
+
     window.addEventListener("storage", syncFollowedFromStorage);
-    return () => window.removeEventListener("storage", syncFollowedFromStorage);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", syncFollowedFromStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -354,9 +389,12 @@ export default function HealthStoriesPage() {
     triggerToast("Thank you for supporting this member's journey!");
   };
 
-  const toggleFollowDoctor = (docKey: string, docName: string) => {
-    const currentlyFollowing = !!followedDoctors[docKey];
+  const toggleFollowDoctor = (docKey: string, docName: string, docId?: string) => {
+    const currentlyFollowing = Boolean(followedDoctors[docKey] || (docId && followedDoctors[docId]));
     const nextFollowed = { ...followedDoctors, [docKey]: !currentlyFollowing };
+    if (docId) {
+      nextFollowed[docId] = !currentlyFollowing;
+    }
     setFollowedDoctors(nextFollowed);
 
     setDoctorFollowerCounts((prevCounts) => {
@@ -378,6 +416,22 @@ export default function HealthStoriesPage() {
     } catch {
       // ignore storage quota
     }
+
+    void (async () => {
+      try {
+        const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+        if (!headers.Authorization) return;
+        const followedKeys = Object.keys(nextFollowed).filter((k) => nextFollowed[k]);
+        await fetch("/api/patient/data", {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ followedDoctors: followedKeys }),
+        });
+      } catch {
+        // ignore network error
+      }
+    })();
+
     triggerToast(
       !currentlyFollowing
         ? `Following ${docName} — their latest posts will appear first.`
@@ -800,8 +854,7 @@ export default function HealthStoriesPage() {
               <div className="divide-y divide-slate-200/75 bg-white rounded-[28px] border border-slate-200/80 shadow-[0_10px_30px_rgba(29,31,34,0.03)] px-5 sm:px-7 max-h-[72vh] overflow-y-auto overscroll-contain">
                 {filteredArticles.map((article) => {
                   const isBookmarked = !!bookmarks[article.id];
-                  const docKey = article.author.toLowerCase().trim();
-                  const isFollowingAuthor = !!followedDoctors[docKey];
+                  const isFollowingAuthor = isArticleFromFollowedDoctor(article, followedDoctors);
 
                   return (
                     <article
@@ -921,7 +974,7 @@ export default function HealthStoriesPage() {
                   </p>
                 ) : (
                   contributingDoctors.map((doc) => {
-                  const isFollowing = !!followedDoctors[doc.key];
+                  const isFollowing = Boolean(followedDoctors[doc.key] || (doc.id && followedDoctors[doc.id]));
                   const isFiltered = selectedDoctorFilter === doc.key;
                   const followerCount =
                     doctorFollowerCounts[doc.key] ?? (isFollowing ? 1 : 0);
@@ -962,7 +1015,7 @@ export default function HealthStoriesPage() {
 
                         <button
                           type="button"
-                          onClick={() => toggleFollowDoctor(doc.key, doc.name)}
+                          onClick={() => toggleFollowDoctor(doc.key, doc.name, doc.id)}
                           className={`px-3 py-1 rounded-full text-[11px] font-semibold flex-shrink-0 transition-all cursor-pointer ${
                             isFollowing
                               ? "bg-[#1D1F22] text-white"

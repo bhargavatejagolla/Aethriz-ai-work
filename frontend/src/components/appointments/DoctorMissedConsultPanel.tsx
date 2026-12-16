@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import {
   DOCTOR_MISSED_REASON_PRESETS,
-  evaluateAppointmentAttendance,
+  MISSED_GRACE_MINUTES,
   PATIENT_MISSED_FINE_INR,
+  evaluateAppointmentAttendance,
 } from "@/lib/appointmentAttendance";
 import type { WorkspaceAppointment } from "@/lib/doctorWorkspace";
 import { getSession, getAuthHeaders } from "@/lib/auth";
@@ -51,7 +52,7 @@ export default function DoctorMissedConsultPanel({
       !x.evalInfo.isMissed &&
       !x.evalInfo.doctorJoined &&
       x.evalInfo.minutesPastScheduled >= -15 &&
-      x.evalInfo.minutesPastScheduled < 15
+      x.evalInfo.minutesPastScheduled < MISSED_GRACE_MINUTES
   );
 
   const handleDoctorJoin = async (appt: WorkspaceAppointment) => {
@@ -201,7 +202,9 @@ export default function DoctorMissedConsultPanel({
                   </p>
                 ) : (
                   <p className="text-xs text-[#545B61]">
-                    You checked in on time, but the patient did not attend. They will be prompted to pay a ₹{PATIENT_MISSED_FINE_INR} fine to reschedule.
+                    {evalInfo.patientReason
+                      ? `Patient's Reason: "${evalInfo.patientReason}" · ₹${PATIENT_MISSED_FINE_INR} fine applies to reschedule.`
+                      : `Patient did not join within ${MISSED_GRACE_MINUTES} minutes. They will be prompted to pay a ₹${PATIENT_MISSED_FINE_INR} fine and send you a reason.`}
                   </p>
                 )}
               </div>
@@ -212,9 +215,7 @@ export default function DoctorMissedConsultPanel({
                 type="button"
                 onClick={() => {
                   setReasonTarget(appt);
-                  setSelectedReason(
-                    evalInfo.doctorReason || DOCTOR_MISSED_REASON_PRESETS[0]
-                  );
+                  setSelectedReason(evalInfo.doctorReason || DOCTOR_MISSED_REASON_PRESETS[0]);
                   setCustomReason("");
                 }}
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#1D1F22] hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer flex-shrink-0"

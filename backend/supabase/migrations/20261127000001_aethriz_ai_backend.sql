@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS public.subscription_plans (
 
 INSERT INTO public.subscription_plans (id, plan_name, duration_months, price, credits_per_billing_period, description, benefits, is_active)
 VALUES
-  ('free', 'Free', 0, 0, 5, 'One-time 5 lifetime AI credits for new verified users.', '["5 lifetime AI credits","Health & lifestyle analysis","Food & product scanning","24+ multilingual AI"]'::jsonb, TRUE),
+  ('free', 'Free', 0, 0, 3, 'One-time 3 lifetime free AI credits for new verified users.', '["3 lifetime AI credits","Health & lifestyle analysis","Food & product scanning","24+ multilingual AI"]'::jsonb, TRUE),
   ('monthly', 'Monthly', 1, 49, 100, 'Flexible monthly access to Aethriz AI intelligence.', '["100 AI credits per billing month","Health & lifestyle analysis","Food & product scanning","24+ multilingual AI","Priority rate limits (10 req/min)"]'::jsonb, TRUE),
   ('six_months', '6 Months', 6, 249, 100, 'Save 15% with 6 months of continuous AI health tracking.', '["100 AI credits every month for 6 months","Health & lifestyle analysis","Food & product scanning","24+ multilingual AI","Priority rate limits (10 req/min)"]'::jsonb, TRUE),
   ('yearly', 'Yearly', 12, 449, 100, 'Best value annual plan for year-round AI health insights.', '["100 AI credits every month for 12 months","Health & lifestyle analysis","Food & product scanning","24+ multilingual AI","Priority rate limits (10 req/min)"]'::jsonb, TRUE)
@@ -255,14 +255,14 @@ BEGIN
   VALUES (p_user_id, 'granted', NOW(), p_phone_hmac, p_abuse_hash);
 
   INSERT INTO public.user_credits (user_id, total_credits, used_credits, remaining_credits, account_type, last_credit_grant_at)
-  VALUES (p_user_id, 5, 0, 5, 'free', NOW())
+  VALUES (p_user_id, 3, 0, 3, 'free', NOW())
   ON CONFLICT (user_id) DO UPDATE SET
-    total_credits = public.user_credits.total_credits + 5,
-    remaining_credits = public.user_credits.remaining_credits + 5,
+    total_credits = public.user_credits.total_credits + 3,
+    remaining_credits = public.user_credits.remaining_credits + 3,
     last_credit_grant_at = NOW(),
     updated_at = NOW();
 
-  RETURN jsonb_build_object('granted', TRUE, 'status', 'granted', 'credits_granted', 5);
+  RETURN jsonb_build_object('granted', TRUE, 'status', 'granted', 'credits_granted', 3);
 END;
 $$;
 

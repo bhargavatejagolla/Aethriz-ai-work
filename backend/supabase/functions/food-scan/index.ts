@@ -1,7 +1,7 @@
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { requireAuthenticatedUser } from "../_shared/supabase.ts";
 import { runWithAiGateway } from "../_shared/ai-gateway.ts";
-import { callGeminiJson, resolveLanguageName } from "../_shared/gemini.ts";
+import { callGeminiJson, extractPersonalSuggestion, resolveLanguageName } from "../_shared/gemini.ts";
 
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -53,9 +53,17 @@ Deno.serve(async (req: Request) => {
   return runWithAiGateway(req, "food_scan", async ({ userId, admin }) => {
     const { data: profile } = await admin
       .from("user_profiles")
-      .select("diet, goals")
+      .select("diet, goals, health_profile")
       .eq("id", userId)
       .maybeSingle();
+
+    const personalSuggestion = extractPersonalSuggestion(
+      body?.personalSuggestion,
+      profile?.health_profile
+    );
+    const suggestionLine = personalSuggestion
+      ? `\n- Personal Suggestion / User Notes: ${personalSuggestion}`
+      : "";
 
     const prompt = `You are AETHRIZ Nutrition Vision AI. Analyze this ${scanMode} image in ${languageName}.
 Keep numeric nutritional values and units (kcal, g, mg) accurate.
@@ -63,8 +71,8 @@ ACCURACY RULES:
 - Clearly set "isLabelVerified": true ONLY if values come from a readable printed nutrition label, else false.
 - NEVER invent unavailable values; return null for unknown nutrients.
 - State in "approximateNotice" that image-based portion and calorie estimates are approximate.
-- User context: Diet=${profile?.diet || "Balanced"}, Goals=${(profile?.goals || []).join(", ") || "General"}.
-- User query: ${body?.userQuery || "None"}
+- User context: Diet=${profile?.diet || "Balanced"}, Goals=${(profile?.goals || []).join(", ") || "General"}.${suggestionLine}
+- User query: ${body?.userQuery || body?.query || "None"}
 
 Return ONLY valid JSON:
 {

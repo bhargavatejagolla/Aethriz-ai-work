@@ -1,28 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Mail, Phone, MapPin, ShieldCheck, FileCheck, ArrowUpRight } from "lucide-react";
 import ScrollReveal from "@/components/ui/ScrollReveal";
-import { getRoleHomePath, getSession } from "@/lib/auth";
+import { useBrandHomeHref } from "@/lib/useBrandHomeHref";
 
 export default function Footer() {
-  const [brandHref, setBrandHref] = useState<string>("/");
-
-  useEffect(() => {
-    const syncBrandTarget = () => {
-      const s = getSession();
-      setBrandHref(s?.role ? getRoleHomePath(s.role) : "/");
-    };
-    syncBrandTarget();
-    window.addEventListener("aethriz-session-change", syncBrandTarget);
-    window.addEventListener("storage", syncBrandTarget);
-    return () => {
-      window.removeEventListener("aethriz-session-change", syncBrandTarget);
-      window.removeEventListener("storage", syncBrandTarget);
-    };
-  }, []);
+  const brandHref = useBrandHomeHref("/");
   return (
     <footer className="bg-[#111318] text-gray-400 text-xs border-t border-gray-800 pt-16 pb-12 relative z-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
