@@ -105,6 +105,7 @@ export default function JoinTeamPage() {
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     placeholder="e.g. Dr. Sarah Lin, MD, FACC"
+                    suppressHydrationWarning
                     className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-gray-900 focus:outline-none focus:border-red-500"
                   />
                 </div>
@@ -119,6 +120,7 @@ export default function JoinTeamPage() {
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="doctor@institution.org"
+                    suppressHydrationWarning
                     className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-gray-900 focus:outline-none focus:border-red-500"
                   />
                 </div>
@@ -133,6 +135,7 @@ export default function JoinTeamPage() {
                   <select
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                    suppressHydrationWarning
                     className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-gray-900 focus:outline-none focus:border-red-500 font-medium"
                   >
                     <option>Clinical Cardiologist</option>
@@ -154,6 +157,7 @@ export default function JoinTeamPage() {
                     value={formData.licenseNo}
                     onChange={(e) => setFormData({ ...formData, licenseNo: e.target.value })}
                     placeholder="e.g. NPI: 1849204918 or MCI-49201"
+                    suppressHydrationWarning
                     className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-gray-900 font-mono focus:outline-none focus:border-red-500"
                   />
                 </div>
@@ -171,6 +175,7 @@ export default function JoinTeamPage() {
                     value={formData.hospitalAffiliation}
                     onChange={(e) => setFormData({ ...formData, hospitalAffiliation: e.target.value })}
                     placeholder="e.g. Stanford Medicine / Apollo Hospitals"
+                    suppressHydrationWarning
                     className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-gray-900 focus:outline-none focus:border-red-500"
                   />
                 </div>
@@ -183,6 +188,7 @@ export default function JoinTeamPage() {
                     type="number"
                     value={formData.yearsExperience}
                     onChange={(e) => setFormData({ ...formData, yearsExperience: e.target.value })}
+                    suppressHydrationWarning
                     className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-gray-900 focus:outline-none focus:border-red-500 font-mono"
                   />
                 </div>
@@ -199,6 +205,7 @@ export default function JoinTeamPage() {
                   value={formData.statement}
                   onChange={(e) => setFormData({ ...formData, statement: e.target.value })}
                   placeholder="Detail your clinical sub-specialties, research publications, or tele-health consulting experience..."
+                  suppressHydrationWarning
                   className="w-full bg-white border border-gray-200 rounded-xl p-3 text-gray-900 focus:outline-none focus:border-red-500"
                 />
               </div>
@@ -213,6 +220,7 @@ export default function JoinTeamPage() {
               <button
                 type="submit"
                 disabled={submitting}
+                suppressHydrationWarning
                 className="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs shadow-md shadow-red-500/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 cursor-pointer"
               >
                 <Send className="w-4 h-4" />

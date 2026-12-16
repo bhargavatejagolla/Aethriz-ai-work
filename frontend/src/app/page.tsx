@@ -771,6 +771,7 @@ export default function LandingPage() {
             value={reveal}
             onChange={(e) => setReveal(Number(e.target.value))}
             aria-label="Drag to compare your lab report with the AETHRIZ view"
+            suppressHydrationWarning
             className="absolute inset-0 w-full h-full m-0 opacity-0 cursor-ew-resize z-20"
           />
         </div>
@@ -2485,6 +2486,7 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={() => setFormSubmitted(false)}
+                suppressHydrationWarning
                 className="mt-6 px-6 py-2 rounded-full bg-white text-[#1E7A4C] font-medium text-sm shadow-xs border border-[#A7E2C0]"
               >
                 Submit another request
@@ -2505,6 +2507,7 @@ export default function LandingPage() {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   autoComplete="name"
+                  suppressHydrationWarning
                   className="h-[46px] px-4 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors"
                 />
               </label>
@@ -2519,6 +2522,7 @@ export default function LandingPage() {
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   autoComplete="email"
+                  suppressHydrationWarning
                   className="h-[46px] px-4 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors"
                 />
               </label>
@@ -2532,6 +2536,7 @@ export default function LandingPage() {
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   autoComplete="tel"
+                  suppressHydrationWarning
                   className="h-[46px] px-4 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors"
                 />
               </label>
@@ -2542,6 +2547,7 @@ export default function LandingPage() {
                   name="language"
                   value={formData.language}
                   onChange={(e) => setFormData({ ...formData, language: e.target.value })}
+                  suppressHydrationWarning
                   className="h-[46px] px-3.5 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors cursor-pointer"
                 >
                   <option value="English">English</option>
@@ -2562,6 +2568,7 @@ export default function LandingPage() {
                   placeholder="Tell us about your healthcare needs or clinical practice..."
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                  suppressHydrationWarning
                   className="p-3.5 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors resize-none"
                 />
               </label>
@@ -2572,6 +2579,7 @@ export default function LandingPage() {
                   name="updates"
                   checked={formData.updates}
                   onChange={(e) => setFormData({ ...formData, updates: e.target.checked })}
+                  suppressHydrationWarning
                   className="mt-0.5 w-4.5 h-4.5 accent-[#C8161F]"
                 />
                 Send me early-access updates from AETHRIZ by email or SMS. You can
@@ -2588,6 +2596,7 @@ export default function LandingPage() {
                 <button
                   type="submit"
                   disabled={formSubmitting}
+                  suppressHydrationWarning
                   className="ae-btn ae-btn-dark inline-flex items-center gap-2.5 min-h-[54px] px-9 rounded-full bg-[#1D1F22] text-white text-base font-medium cursor-pointer shadow-[0_12px_30px_rgba(29,31,34,0.18)] disabled:opacity-60"
                 >
                   {formSubmitting ? "Submitting..." : "Register"}
@@ -2646,38 +2655,94 @@ export default function LandingPage() {
 
           <nav
             aria-label="Social"
-            className="mt-16 sm:mt-24 flex flex-wrap justify-center gap-x-12 sm:gap-x-20 gap-y-4 text-lg font-medium tracking-tight text-[#0E0F11]"
+            className="mt-16 sm:mt-24 flex flex-wrap justify-center gap-x-10 sm:gap-x-16 gap-y-4 text-lg font-medium tracking-tight text-[#0E0F11]"
             style={{ fontFamily: "'Inter Tight', sans-serif" }}
           >
             <a
               href="https://linkedin.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline underline-offset-4 decoration-[1.5px] hover:text-[#C8161F] transition-colors"
+              className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
-              LinkedIn
+              <svg
+                aria-hidden="true"
+                className="w-5 h-5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="2" y="2" width="20" height="20" rx="4" />
+                <path d="M8 11v5" />
+                <path d="M8 8v.01" />
+                <path d="M12 16v-5" />
+                <path d="M16 16v-3a2 2 0 0 0-4 0" />
+              </svg>
+              <span className="underline underline-offset-4 decoration-[1.5px]">LinkedIn</span>
             </a>
             <a
               href="https://instagram.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline underline-offset-4 decoration-[1.5px] hover:text-[#C8161F] transition-colors"
+              className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
-              Instagram
+              <svg
+                aria-hidden="true"
+                className="w-5 h-5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+              </svg>
+              <span className="underline underline-offset-4 decoration-[1.5px]">Instagram</span>
             </a>
             <a
               href="https://youtube.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline underline-offset-4 decoration-[1.5px] hover:text-[#C8161F] transition-colors"
+              className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
-              YouTube
+              <svg
+                aria-hidden="true"
+                className="w-5 h-5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
+                <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" />
+              </svg>
+              <span className="underline underline-offset-4 decoration-[1.5px]">YouTube</span>
             </a>
             <a
               href="mailto:contact@aethriz.com"
-              className="underline underline-offset-4 decoration-[1.5px] hover:text-[#C8161F] transition-colors"
+              className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
-              Email
+              <svg
+                aria-hidden="true"
+                className="w-5 h-5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+              <span className="underline underline-offset-4 decoration-[1.5px]">Email</span>
             </a>
           </nav>
 

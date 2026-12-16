@@ -150,6 +150,7 @@ export default function ContactSection() {
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="e.g. Dr. Rajesh Sharma"
+                      suppressHydrationWarning
                       className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2 text-gray-900 font-sans focus:outline-none focus:border-red-500 focus:bg-white"
                     />
                   </div>
@@ -164,6 +165,7 @@ export default function ContactSection() {
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="name@example.com"
+                      suppressHydrationWarning
                       className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2 text-gray-900 font-sans focus:outline-none focus:border-red-500 focus:bg-white"
                     />
                   </div>
@@ -179,6 +181,7 @@ export default function ContactSection() {
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       placeholder="+91 98765 43210"
+                      suppressHydrationWarning
                       className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2 text-gray-900 font-sans focus:outline-none focus:border-red-500 focus:bg-white"
                     />
                   </div>
@@ -190,6 +193,7 @@ export default function ContactSection() {
                     <select
                       value={formData.subject}
                       onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                      suppressHydrationWarning
                       className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2 text-gray-900 font-sans focus:outline-none focus:border-red-500 focus:bg-white font-medium"
                     >
                       <option>Patient Consultation Inquiry</option>
@@ -210,6 +214,7 @@ export default function ContactSection() {
                     value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                     placeholder="Provide details regarding your clinical enquiry..."
+                    suppressHydrationWarning
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-900 font-sans focus:outline-none focus:border-red-500 focus:bg-white"
                   />
                 </div>
@@ -223,6 +228,7 @@ export default function ContactSection() {
                 <button
                   type="submit"
                   disabled={submitting}
+                  suppressHydrationWarning
                   className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-[#FF243F] text-white font-bold text-xs shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group disabled:opacity-60"
                 >
                   <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-0.5 transition-transform" />

@@ -83,6 +83,7 @@ export default function EarlyAccessRegisterForm() {
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Dr. Rajesh Verma or Patient Name"
+                suppressHydrationWarning
                 className="h-12 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-red-600 focus:bg-white transition-all font-medium"
               />
             </label>
@@ -95,6 +96,7 @@ export default function EarlyAccessRegisterForm() {
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder="name@domain.com"
+                suppressHydrationWarning
                 className="h-12 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-red-600 focus:bg-white transition-all font-medium"
               />
             </label>
@@ -106,6 +108,7 @@ export default function EarlyAccessRegisterForm() {
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 placeholder="+91 98765 43210"
+                suppressHydrationWarning
                 className="h-12 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-red-600 focus:bg-white transition-all font-medium"
               />
             </label>
@@ -115,6 +118,7 @@ export default function EarlyAccessRegisterForm() {
               <select
                 value={formData.language}
                 onChange={(e) => setFormData({ ...formData, language: e.target.value })}
+                suppressHydrationWarning
                 className="h-12 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-red-600 focus:bg-white transition-all font-medium"
               >
                 <option>English</option>
@@ -135,6 +139,7 @@ export default function EarlyAccessRegisterForm() {
                 value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                 placeholder="Mention any specific cardiovascular, genomic, or dietary interests..."
+                suppressHydrationWarning
                 className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-red-600 focus:bg-white transition-all font-medium resize-none"
               />
             </label>
@@ -144,6 +149,7 @@ export default function EarlyAccessRegisterForm() {
                 type="checkbox"
                 checked={formData.updates}
                 onChange={(e) => setFormData({ ...formData, updates: e.target.checked })}
+                suppressHydrationWarning
                 className="mt-0.5 accent-red-600 rounded"
               />
               <span>Send me early-access updates and beta release notices from AETHRIZ. Unsubscribe anytime.</span>
@@ -152,6 +158,7 @@ export default function EarlyAccessRegisterForm() {
             <div className="sm:col-span-2 flex justify-center pt-2">
               <button
                 type="submit"
+                suppressHydrationWarning
                 className="px-8 py-3.5 rounded-full bg-slate-900 hover:bg-red-600 text-white font-bold text-xs sm:text-sm shadow-xl hover:shadow-red-600/30 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <span>Pre-register for Early Access</span>

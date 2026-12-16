@@ -457,6 +457,7 @@ export default function LoginPage() {
                     key={t}
                     type="button"
                     onClick={() => setTab(t)}
+                    suppressHydrationWarning
                     className={`relative z-10 flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       tab === t ? "text-[#1D1F22]" : "text-[#64748B] hover:text-[#1D1F22]"
                     }`}
@@ -487,6 +488,7 @@ export default function LoginPage() {
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"
                         required
+                        suppressHydrationWarning
                         className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                       />
                     </div>
@@ -512,11 +514,13 @@ export default function LoginPage() {
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="••••••••"
                           required
+                          suppressHydrationWarning
                           className="w-full px-3.5 py-2.5 pr-11 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
+                          suppressHydrationWarning
                           className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] transition-colors cursor-pointer"
                         >
                           {showPassword ? (
@@ -599,6 +603,7 @@ export default function LoginPage() {
                     id="remember"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
+                    suppressHydrationWarning
                     className="w-4 h-4 rounded text-[#E3202B] focus:ring-[#E3202B] border-slate-300 cursor-pointer"
                   />
                   <label htmlFor="remember" className="text-xs text-[#64748B] cursor-pointer">
@@ -625,6 +630,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
+                  suppressHydrationWarning
                   className="w-full py-2.5 px-6 rounded-full text-sm font-semibold text-white shadow-[0_12px_24px_rgba(29,31,34,0.18)] hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   style={{
                     background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
@@ -658,6 +664,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={handleGoogleLogin}
+                  suppressHydrationWarning
                   className="w-full py-2.5 px-4 rounded-xl bg-[#F8FAFC] border border-slate-200/90 hover:bg-slate-50 text-xs font-semibold text-[#1D1F22] flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24">
