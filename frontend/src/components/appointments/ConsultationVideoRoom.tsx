@@ -48,7 +48,7 @@ interface VideoSessionConfig {
 }
 
 type SignalPayload =
-  | { type: "ready"; from: "patient" | "doctor" }
+  | { type: "ready"; from: "patient" | "doctor"; renegotiate?: boolean }
   | { type: "offer"; from: "patient" | "doctor"; sdp: RTCSessionDescriptionInit }
   | { type: "answer"; from: "patient" | "doctor"; sdp: RTCSessionDescriptionInit }
   | { type: "ice-candidate"; from: "patient" | "doctor"; candidate: RTCIceCandidateInit }
@@ -85,6 +85,7 @@ export default function ConsultationVideoRoom({
   const channelRef = useRef<RealtimeChannel | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const reportedConnectedRef = useRef(false);
+  const offerStartedAtRef = useRef(0);
   const closingRef = useRef(false);
   const configRef = useRef<VideoSessionConfig | null>(null);
   const onCallUpdatedRef = useRef(onCallUpdated);
@@ -95,14 +96,24 @@ export default function ConsultationVideoRoom({
   remoteNameRef.current = remoteName;
 
   const attachLocalStream = useCallback(() => {
-    if (localVideoRef.current && localStreamRef.current) {
-      localVideoRef.current.srcObject = localStreamRef.current;
+    const el = localVideoRef.current;
+    const stream = localStreamRef.current;
+    if (el && stream) {
+      if (el.srcObject !== stream) {
+        el.srcObject = stream;
+      }
+      void el.play().catch(() => {});
     }
   }, []);
 
   const attachRemoteStream = useCallback(() => {
-    if (remoteVideoRef.current && remoteStreamRef.current) {
-      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+    const el = remoteVideoRef.current;
+    const stream = remoteStreamRef.current;
+    if (el && stream) {
+      if (el.srcObject !== stream) {
+        el.srcObject = stream;
+      }
+      void el.play().catch(() => {});
     }
   }, []);
 
@@ -216,6 +227,14 @@ export default function ConsultationVideoRoom({
       };
 
       pc.ontrack = (event) => {
+        console.info("[WebRTC] Remote track received:", event.track.kind, event.track.readyState);
+        const updateRemoteVideoFlag = () => {
+          setRemoteHasVideo(
+            remoteMedia.getVideoTracks().some((t) => t.readyState === "live" && !t.muted) ||
+              remoteMedia.getVideoTracks().length > 0
+          );
+        };
+
         if (event.streams && event.streams[0]) {
           event.streams[0].getTracks().forEach((t) => {
             if (!remoteMedia.getTracks().some((existing) => existing.id === t.id)) {
@@ -223,29 +242,48 @@ export default function ConsultationVideoRoom({
             }
           });
         } else if (event.track) {
-          remoteMedia.addTrack(event.track);
+          if (!remoteMedia.getTracks().some((existing) => existing.id === event.track.id)) {
+            remoteMedia.addTrack(event.track);
+          }
         }
-        setRemoteHasVideo(remoteMedia.getVideoTracks().length > 0);
+
+        event.track.onunmute = () => {
+          updateRemoteVideoFlag();
+          attachRemoteStream();
+        };
+        event.track.onended = () => {
+          updateRemoteVideoFlag();
+        };
+
+        updateRemoteVideoFlag();
         attachRemoteStream();
       };
 
-      pc.onconnectionstatechange = () => {
-        const state = pc.connectionState;
-        if (state === "connecting") {
-          setCallStatus("connecting");
-        } else if (state === "connected") {
+      const handleStateSync = () => {
+        const connState = pc.connectionState;
+        const iceState = pc.iceConnectionState;
+        console.info("[WebRTC] State:", { connState, iceState, signalingState: pc.signalingState });
+
+        if (connState === "connected" || iceState === "connected" || iceState === "completed") {
           setCallStatus("connected");
           setRemoteConnected(true);
           attachRemoteStream();
           void reportCallConnected();
-        } else if (state === "disconnected") {
-          setCallStatus("reconnecting");
-          setRemoteConnected(false);
-        } else if (state === "failed") {
+        } else if (connState === "connecting" || iceState === "checking") {
+          setCallStatus("connecting");
+        } else if (
+          connState === "disconnected" ||
+          connState === "failed" ||
+          iceState === "disconnected" ||
+          iceState === "failed"
+        ) {
           setCallStatus("reconnecting");
           setRemoteConnected(false);
         }
       };
+
+      pc.onconnectionstatechange = handleStateSync;
+      pc.oniceconnectionstatechange = handleStateSync;
 
       peerRef.current = pc;
       return pc;
@@ -266,9 +304,23 @@ export default function ConsultationVideoRoom({
   }, []);
 
   const startOffer = useCallback(
-    async (cfg: VideoSessionConfig) => {
+    async (cfg: VideoSessionConfig, force = false) => {
       if (closingRef.current) return;
+      const existingPc = peerRef.current;
+      const withinNegotiationWindow = Date.now() - offerStartedAtRef.current < 4000;
+      if (
+        !force &&
+        existingPc &&
+        (existingPc.connectionState === "connected" ||
+          existingPc.iceConnectionState === "connected" ||
+          existingPc.iceConnectionState === "completed" ||
+          (existingPc.signalingState === "have-local-offer" && withinNegotiationWindow))
+      ) {
+        return;
+      }
+
       try {
+        offerStartedAtRef.current = Date.now();
         setCallStatus("connecting");
         const pc = createPeerConnection(cfg);
         const offer = await pc.createOffer({
@@ -276,6 +328,7 @@ export default function ConsultationVideoRoom({
           offerToReceiveVideo: true,
         });
         await pc.setLocalDescription(offer);
+        console.info("[WebRTC] Doctor sending offer");
         sendSignal({
           type: "offer",
           from: cfg.role,
@@ -462,10 +515,7 @@ export default function ConsultationVideoRoom({
           const otherRole = cfg.role === "doctor" ? "patient" : "doctor";
           const otherPresent = Boolean(state[otherRole]?.length);
           if (otherPresent && cfg.role === "doctor") {
-            const currentState = peerRef.current?.connectionState;
-            if (!currentState || currentState === "disconnected" || currentState === "failed" || currentState === "closed") {
-              void startOffer(cfg);
-            }
+            void startOffer(cfg, false);
           }
         })
         .on("presence", { event: "leave" }, ({ key }) => {
@@ -480,18 +530,21 @@ export default function ConsultationVideoRoom({
           if (!sig || sig.from === cfg.role || closingRef.current) return;
 
           if (sig.type === "ready" && cfg.role === "doctor") {
-            await startOffer(cfg);
+            console.info("[WebRTC] Received patient ready signal", { renegotiate: Boolean(sig.renegotiate) });
+            await startOffer(cfg, Boolean(sig.renegotiate));
             return;
           }
 
           if (sig.type === "offer" && cfg.role === "patient") {
             try {
+              console.info("[WebRTC] Patient received offer");
               setCallStatus("connecting");
               const pc = createPeerConnection(cfg);
               await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
               await flushPendingCandidates(pc);
               const answer = await pc.createAnswer();
               await pc.setLocalDescription(answer);
+              console.info("[WebRTC] Patient sending answer");
               sendSignal({
                 type: "answer",
                 from: cfg.role,
@@ -508,6 +561,7 @@ export default function ConsultationVideoRoom({
             const pc = peerRef.current;
             if (pc && pc.signalingState === "have-local-offer") {
               try {
+                console.info("[WebRTC] Doctor received answer");
                 await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
                 await flushPendingCandidates(pc);
               } catch (err) {
@@ -544,7 +598,8 @@ export default function ConsultationVideoRoom({
             }
           }
         })
-        .subscribe(async (status) => {
+        .subscribe(async (status, err) => {
+          console.info("[WebRTC] Channel status:", status, cfg.roomChannel, err?.message || "");
           if (status === "SUBSCRIBED" && !cancelled) {
             await channel.track({
               role: cfg.role,
@@ -554,6 +609,8 @@ export default function ConsultationVideoRoom({
             if (cfg.role === "patient") {
               sendSignal({ type: "ready", from: "patient" });
             }
+          } else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !cancelled) {
+            setMediaNotice("Realtime signaling reconnecting… If this persists, check your Supabase Realtime connection.");
           }
         });
     }
@@ -581,9 +638,9 @@ export default function ConsultationVideoRoom({
     const cfg = configRef.current;
     if (!cfg || !peerRef.current) return;
     if (cfg.role === "doctor") {
-      void startOffer(cfg);
+      void startOffer(cfg, true);
     } else {
-      sendSignal({ type: "ready", from: "patient" });
+      sendSignal({ type: "ready", from: "patient", renegotiate: true });
     }
   }, [sendSignal, startOffer]);
 
@@ -763,7 +820,7 @@ export default function ConsultationVideoRoom({
       return;
     }
     if (cfg.role === "doctor") {
-      void startOffer(cfg);
+      void startOffer(cfg, true);
     } else {
       sendSignal({ type: "ready", from: "patient" });
     }
