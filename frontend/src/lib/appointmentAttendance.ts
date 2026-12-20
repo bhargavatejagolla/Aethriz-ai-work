@@ -1,8 +1,19 @@
 export type MissedByRole = "patient" | "doctor" | null;
 
+export interface VideoSignalingState {
+  nonce?: string;
+  offer?: { type: string; sdp?: string } | null;
+  answer?: { type: string; sdp?: string } | null;
+  doctorIce?: Array<Record<string, unknown>>;
+  patientIce?: Array<Record<string, unknown>>;
+}
+
 export interface AppointmentAttendanceMeta {
   patientJoinedAt?: string;
   doctorJoinedAt?: string;
+  roomChannel?: string;
+  roomApprovedAt?: string;
+  videoSignaling?: VideoSignalingState;
   callStartedAt?: string;
   callEndedAt?: string;
   callDurationSec?: number;

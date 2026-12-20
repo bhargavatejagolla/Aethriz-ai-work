@@ -11,6 +11,7 @@ import {
   PhoneOff,
   RefreshCw,
   ShieldCheck,
+  UserCheck,
   Video,
   VideoOff,
   AlertTriangle,
@@ -18,6 +19,7 @@ import {
 import { getAuthHeaders } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import type { VideoSignalingState } from "@/lib/appointmentAttendance";
 import { DoctorFeedbackForm } from "./DoctorFeedbackModal";
 
 interface ConsultationVideoRoomProps {
@@ -49,9 +51,25 @@ interface VideoSessionConfig {
 
 type SignalPayload =
   | { type: "ready"; from: "patient" | "doctor"; renegotiate?: boolean }
-  | { type: "offer"; from: "patient" | "doctor"; sdp: RTCSessionDescriptionInit }
-  | { type: "answer"; from: "patient" | "doctor"; sdp: RTCSessionDescriptionInit }
-  | { type: "ice-candidate"; from: "patient" | "doctor"; candidate: RTCIceCandidateInit }
+  | { type: "doctor-ready"; from: "doctor" }
+  | { type: "approved"; from: "doctor" }
+  | {
+      type: "offer";
+      from: "patient" | "doctor";
+      sdp: RTCSessionDescriptionInit;
+      nonce?: string;
+    }
+  | {
+      type: "answer";
+      from: "patient" | "doctor";
+      sdp: RTCSessionDescriptionInit;
+      nonce?: string;
+    }
+  | {
+      type: "ice-candidate";
+      from: "patient" | "doctor";
+      candidate: RTCIceCandidateInit;
+    }
   | { type: "hangup"; from: "patient" | "doctor"; completed?: boolean };
 
 export default function ConsultationVideoRoom({
@@ -71,6 +89,9 @@ export default function ConsultationVideoRoom({
   const [screenSharing, setScreenSharing] = useState(false);
   const [remoteConnected, setRemoteConnected] = useState(false);
   const [remoteHasVideo, setRemoteHasVideo] = useState(false);
+  const [approved, setApproved] = useState(false);
+  const [patientInLobby, setPatientInLobby] = useState(role === "patient");
+  const [approving, setApproving] = useState(false);
   const [sessionConfig, setSessionConfig] = useState<VideoSessionConfig | null>(null);
   const [retryCounter, setRetryCounter] = useState(0);
   const [ending, setEnding] = useState(false);
@@ -88,6 +109,13 @@ export default function ConsultationVideoRoom({
   const offerStartedAtRef = useRef(0);
   const closingRef = useRef(false);
   const configRef = useRef<VideoSessionConfig | null>(null);
+  const approvedRef = useRef(false);
+  const patientInLobbyRef = useRef(role === "patient");
+  const currentNonceRef = useRef("");
+  const appliedOfferKeyRef = useRef("");
+  const appliedAnswerKeyRef = useRef("");
+  const appliedIceKeysRef = useRef<Set<string>>(new Set());
+
   const onCallUpdatedRef = useRef(onCallUpdated);
   const localNameRef = useRef(localName);
   const remoteNameRef = useRef(remoteName);
@@ -127,12 +155,37 @@ export default function ConsultationVideoRoom({
     });
   }, []);
 
+  const postRestSignal = useCallback(
+    async (
+      signalType: "offer" | "answer" | "ice",
+      data: { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit; nonce?: string }
+    ) => {
+      try {
+        const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+        await fetch("/api/appointments/video-session", {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({
+            appointmentId,
+            action: "signal",
+            signalType,
+            ...data,
+          }),
+        });
+      } catch {
+        // non-fatal REST relay fallback
+      }
+    },
+    [appointmentId]
+  );
+
   const cleanupPeerOnly = useCallback(() => {
     if (peerRef.current) {
       try {
         peerRef.current.onicecandidate = null;
         peerRef.current.ontrack = null;
         peerRef.current.onconnectionstatechange = null;
+        peerRef.current.oniceconnectionstatechange = null;
         peerRef.current.close();
       } catch {
         // ignore close errors
@@ -218,10 +271,15 @@ export default function ConsultationVideoRoom({
 
       pc.onicecandidate = (event) => {
         if (event.candidate) {
+          const candJson = event.candidate.toJSON();
           sendSignal({
             type: "ice-candidate",
             from: cfg.role,
-            candidate: event.candidate.toJSON(),
+            candidate: candJson,
+          });
+          void postRestSignal("ice", {
+            candidate: candJson,
+            nonce: currentNonceRef.current || undefined,
           });
         }
       };
@@ -262,7 +320,11 @@ export default function ConsultationVideoRoom({
       const handleStateSync = () => {
         const connState = pc.connectionState;
         const iceState = pc.iceConnectionState;
-        console.info("[WebRTC] State:", { connState, iceState, signalingState: pc.signalingState });
+        console.info("[WebRTC] State:", {
+          connState,
+          iceState,
+          signalingState: pc.signalingState,
+        });
 
         if (connState === "connected" || iceState === "connected" || iceState === "completed") {
           setCallStatus("connected");
@@ -288,7 +350,7 @@ export default function ConsultationVideoRoom({
       peerRef.current = pc;
       return pc;
     },
-    [attachRemoteStream, cleanupPeerOnly, reportCallConnected, sendSignal]
+    [attachRemoteStream, cleanupPeerOnly, postRestSignal, reportCallConnected, sendSignal]
   );
 
   const flushPendingCandidates = useCallback(async (pc: RTCPeerConnection) => {
@@ -303,9 +365,26 @@ export default function ConsultationVideoRoom({
     }
   }, []);
 
+  const addIceCandidateSafe = useCallback(async (cand: RTCIceCandidateInit) => {
+    const key = `${cand.candidate || ""}|${cand.sdpMid || ""}|${cand.sdpMLineIndex ?? ""}`;
+    if (!cand.candidate || appliedIceKeysRef.current.has(key)) return;
+    appliedIceKeysRef.current.add(key);
+
+    const pc = peerRef.current;
+    if (pc && pc.remoteDescription) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(cand));
+      } catch {
+        // ignore stale ICE candidate
+      }
+    } else {
+      pendingCandidatesRef.current.push(cand);
+    }
+  }, []);
+
   const startOffer = useCallback(
     async (cfg: VideoSessionConfig, force = false) => {
-      if (closingRef.current) return;
+      if (closingRef.current || !approvedRef.current) return;
       const existingPc = peerRef.current;
       const withinNegotiationWindow = Date.now() - offerStartedAtRef.current < 4000;
       if (
@@ -322,36 +401,106 @@ export default function ConsultationVideoRoom({
       try {
         offerStartedAtRef.current = Date.now();
         setCallStatus("connecting");
+        appliedIceKeysRef.current.clear();
+        const nonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        currentNonceRef.current = nonce;
         const pc = createPeerConnection(cfg);
         const offer = await pc.createOffer({
           offerToReceiveAudio: true,
           offerToReceiveVideo: true,
         });
         await pc.setLocalDescription(offer);
-        console.info("[WebRTC] Doctor sending offer");
+        console.info("[WebRTC] Doctor sending offer", { nonce });
         sendSignal({
           type: "offer",
           from: cfg.role,
           sdp: offer,
+          nonce,
         });
+        void postRestSignal("offer", { sdp: offer, nonce });
       } catch (err) {
         console.warn("[WebRTC] Failed to create offer:", err);
         setCallStatus("reconnecting");
       }
     },
-    [createPeerConnection, sendSignal]
+    [createPeerConnection, postRestSignal, sendSignal]
   );
 
-  // Elapsed timer runs while session is active (or connected)
+  const handleIncomingOffer = useCallback(
+    async (cfg: VideoSessionConfig, sdp: RTCSessionDescriptionInit, nonce?: string) => {
+      if (closingRef.current || !approvedRef.current || cfg.role !== "patient") return;
+      const key = nonce || (sdp.sdp ? sdp.sdp.slice(0, 80) : "");
+      if (key && appliedOfferKeyRef.current === key) return;
+      appliedOfferKeyRef.current = key;
+      if (nonce) currentNonceRef.current = nonce;
+      appliedIceKeysRef.current.clear();
+
+      try {
+        console.info("[WebRTC] Patient received offer", { nonce });
+        setCallStatus("connecting");
+        const pc = createPeerConnection(cfg);
+        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+        await flushPendingCandidates(pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        console.info("[WebRTC] Patient sending answer");
+        sendSignal({
+          type: "answer",
+          from: cfg.role,
+          sdp: answer,
+          nonce,
+        });
+        void postRestSignal("answer", { sdp: answer, nonce });
+      } catch (err) {
+        console.warn("[WebRTC] Failed to handle offer:", err);
+        appliedOfferKeyRef.current = "";
+        setCallStatus("reconnecting");
+      }
+    },
+    [createPeerConnection, flushPendingCandidates, postRestSignal, sendSignal]
+  );
+
+  const handleIncomingAnswer = useCallback(
+    async (cfg: VideoSessionConfig, sdp: RTCSessionDescriptionInit, nonce?: string) => {
+      if (closingRef.current || cfg.role !== "doctor") return;
+      const key = nonce || (sdp.sdp ? sdp.sdp.slice(0, 80) : "");
+      if (key && appliedAnswerKeyRef.current === key) return;
+      const pc = peerRef.current;
+      if (!pc || pc.signalingState !== "have-local-offer") return;
+      appliedAnswerKeyRef.current = key;
+
+      try {
+        console.info("[WebRTC] Doctor received answer", { nonce });
+        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+        await flushPendingCandidates(pc);
+      } catch (err) {
+        console.warn("[WebRTC] Failed to set remote answer:", err);
+        appliedAnswerKeyRef.current = "";
+      }
+    },
+    [flushPendingCandidates]
+  );
+
+  const completeForPatientWithFeedback = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    cleanupAll();
+    onCallUpdatedRef.current?.();
+    setShowFeedback(true);
+  }, [cleanupAll]);
+
+  // Elapsed timer runs once approved & active
   useEffect(() => {
-    if (callStatus === "authorizing" || callStatus === "error") return;
+    if (!approved || callStatus === "authorizing" || callStatus === "error" || showFeedback) {
+      return;
+    }
     const t = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(t);
-  }, [callStatus]);
+  }, [approved, callStatus, showFeedback]);
 
   useEffect(() => {
     attachLocalStream();
-  }, [attachLocalStream, callStatus, camOff, screenSharing]);
+  }, [attachLocalStream, approved, callStatus, camOff, screenSharing]);
 
   useEffect(() => {
     attachRemoteStream();
@@ -359,16 +508,25 @@ export default function ConsultationVideoRoom({
 
   useEffect(() => {
     let cancelled = false;
+    let pollId: number | null = null;
     closingRef.current = false;
     reportedConnectedRef.current = false;
+    approvedRef.current = false;
+    appliedOfferKeyRef.current = "";
+    appliedAnswerKeyRef.current = "";
+    appliedIceKeysRef.current.clear();
 
     async function initRoom() {
       setCallStatus("authorizing");
       setErrorMsg(null);
       setMediaNotice(null);
 
-      // 1. Authorize room + retrieve signed Realtime channel & ICE servers from backend
+      // 1. Authorize room + retrieve signed Realtime channel & approval state
       let cfg: VideoSessionConfig;
+      let initialApproved = false;
+      let initialPatientJoined = false;
+      let initialSignaling: VideoSignalingState | null = null;
+
       try {
         const headers = await getAuthHeaders({ "Content-Type": "application/json" });
         const res = await fetch("/api/appointments/video-session", {
@@ -391,6 +549,9 @@ export default function ConsultationVideoRoom({
             ? json.iceServers
             : [{ urls: "stun:stun.l.google.com:19302" }],
         };
+        initialApproved = Boolean(json.approved);
+        initialPatientJoined = Boolean(json.patientJoined);
+        initialSignaling = (json.videoSignaling as VideoSignalingState) || null;
       } catch (err: unknown) {
         if (!cancelled) {
           setCallStatus("error");
@@ -405,6 +566,10 @@ export default function ConsultationVideoRoom({
 
       if (cancelled) return;
       configRef.current = cfg;
+      approvedRef.current = initialApproved;
+      patientInLobbyRef.current = cfg.role === "patient" || initialPatientJoined;
+      setApproved(initialApproved);
+      setPatientInLobby(patientInLobbyRef.current);
       setSessionConfig(cfg);
 
       // 2. Acquire local camera & microphone (try HD -> standard -> audio-only)
@@ -414,10 +579,10 @@ export default function ConsultationVideoRoom({
             ? String((err as { name?: unknown }).name || "")
             : "";
         if (name === "NotReadableError" || name === "TrackStartError") {
-          return "Camera is already in use by another tab or app (common when testing Doctor & Patient on the same device). Turn off the other tab's camera or test on a second device, then click the camera button.";
+          return "Camera is already in use by another tab or app. Close the other camera or use a second device, then click the camera button.";
         }
         if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-          return "Camera permission is blocked in your browser. Allow camera access in the address bar and click the camera button.";
+          return "Camera permission is blocked in your browser. Allow camera access and click the camera button.";
         }
         if (name === "NotFoundError" || name === "DevicesNotFoundError") {
           return "No camera device was detected on this system.";
@@ -480,7 +645,7 @@ export default function ConsultationVideoRoom({
             setCamOff(true);
             setMicMuted(true);
             setMediaNotice(
-              "Camera and microphone permissions are blocked or unavailable. You can still view/hear the other participant."
+              "Camera and microphone permissions are blocked or unavailable."
             );
           }
         }
@@ -492,127 +657,196 @@ export default function ConsultationVideoRoom({
 
       if (cancelled) return;
 
-      // 3. Connect to Supabase Realtime Broadcast + Presence channel
-      const supabase = getSupabaseClient();
-      if (!supabase) {
-        setCallStatus("error");
-        setErrorMsg("Realtime signaling service is not configured.");
-        return;
-      }
-
+      // 3. Connect to Supabase Realtime Broadcast + Presence channel (fast signaling path)
       setCallStatus("waiting");
-      const channel = supabase.channel(cfg.roomChannel, {
-        config: {
-          broadcast: { self: false },
-          presence: { key: cfg.role },
-        },
-      });
-      channelRef.current = channel;
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const channel = supabase.channel(cfg.roomChannel, {
+          config: {
+            broadcast: { self: false },
+            presence: { key: cfg.role },
+          },
+        });
+        channelRef.current = channel;
 
-      channel
-        .on("presence", { event: "sync" }, () => {
-          const state = channel.presenceState();
-          const otherRole = cfg.role === "doctor" ? "patient" : "doctor";
-          const otherPresent = Boolean(state[otherRole]?.length);
-          if (otherPresent && cfg.role === "doctor") {
-            void startOffer(cfg, false);
-          }
-        })
-        .on("presence", { event: "leave" }, ({ key }) => {
-          const otherRole = cfg.role === "doctor" ? "patient" : "doctor";
-          if (key === otherRole) {
-            cleanupPeerOnly();
-            setCallStatus("waiting");
-          }
-        })
-        .on("broadcast", { event: "signal" }, async ({ payload }) => {
-          const sig = payload as SignalPayload;
-          if (!sig || sig.from === cfg.role || closingRef.current) return;
-
-          if (sig.type === "ready" && cfg.role === "doctor") {
-            console.info("[WebRTC] Received patient ready signal", { renegotiate: Boolean(sig.renegotiate) });
-            await startOffer(cfg, Boolean(sig.renegotiate));
-            return;
-          }
-
-          if (sig.type === "offer" && cfg.role === "patient") {
-            try {
-              console.info("[WebRTC] Patient received offer");
-              setCallStatus("connecting");
-              const pc = createPeerConnection(cfg);
-              await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-              await flushPendingCandidates(pc);
-              const answer = await pc.createAnswer();
-              await pc.setLocalDescription(answer);
-              console.info("[WebRTC] Patient sending answer");
-              sendSignal({
-                type: "answer",
-                from: cfg.role,
-                sdp: answer,
-              });
-            } catch (err) {
-              console.warn("[WebRTC] Failed to handle offer:", err);
-              setCallStatus("reconnecting");
-            }
-            return;
-          }
-
-          if (sig.type === "answer" && cfg.role === "doctor") {
-            const pc = peerRef.current;
-            if (pc && pc.signalingState === "have-local-offer") {
-              try {
-                console.info("[WebRTC] Doctor received answer");
-                await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-                await flushPendingCandidates(pc);
-              } catch (err) {
-                console.warn("[WebRTC] Failed to set remote answer:", err);
+        channel
+          .on("presence", { event: "sync" }, () => {
+            const state = channel.presenceState();
+            if (cfg.role === "doctor" && state.patient?.length) {
+              patientInLobbyRef.current = true;
+              setPatientInLobby(true);
+              if (approvedRef.current) {
+                void startOffer(cfg, false);
               }
             }
-            return;
-          }
-
-          if (sig.type === "ice-candidate") {
-            const pc = peerRef.current;
-            if (pc && pc.remoteDescription) {
-              try {
-                await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
-              } catch {
-                // ignore stale candidate
-              }
-            } else {
-              pendingCandidatesRef.current.push(sig.candidate);
-            }
-            return;
-          }
-
-          if (sig.type === "hangup") {
-            const wasConnected = reportedConnectedRef.current;
-            cleanupPeerOnly();
-            if (cfg.role === "patient" && sig.completed && wasConnected) {
-              closingRef.current = true;
-              cleanupAll();
-              onCallUpdatedRef.current?.();
-              setShowFeedback(true);
-            } else {
+          })
+          .on("presence", { event: "leave" }, ({ key }) => {
+            const otherRole = cfg.role === "doctor" ? "patient" : "doctor";
+            if (key === otherRole) {
+              cleanupPeerOnly();
               setCallStatus("waiting");
             }
+          })
+          .on("broadcast", { event: "signal" }, async ({ payload }) => {
+            const sig = payload as SignalPayload;
+            if (!sig || sig.from === cfg.role || closingRef.current) return;
+
+            if (sig.type === "approved" && cfg.role === "patient") {
+              approvedRef.current = true;
+              setApproved(true);
+              sendSignal({ type: "ready", from: "patient" });
+              return;
+            }
+
+            if (sig.type === "doctor-ready" && cfg.role === "patient") {
+              sendSignal({ type: "ready", from: "patient" });
+              return;
+            }
+
+            if (sig.type === "ready" && cfg.role === "doctor") {
+              patientInLobbyRef.current = true;
+              setPatientInLobby(true);
+              if (approvedRef.current) {
+                await startOffer(cfg, Boolean(sig.renegotiate));
+              }
+              return;
+            }
+
+            if (sig.type === "offer" && cfg.role === "patient") {
+              await handleIncomingOffer(cfg, sig.sdp, sig.nonce);
+              return;
+            }
+
+            if (sig.type === "answer" && cfg.role === "doctor") {
+              await handleIncomingAnswer(cfg, sig.sdp, sig.nonce);
+              return;
+            }
+
+            if (sig.type === "ice-candidate") {
+              await addIceCandidateSafe(sig.candidate);
+              return;
+            }
+
+            if (sig.type === "hangup") {
+              cleanupPeerOnly();
+              if (cfg.role === "patient" && sig.completed) {
+                completeForPatientWithFeedback();
+              } else {
+                setCallStatus("waiting");
+              }
+            }
+          })
+          .subscribe(async (status, err) => {
+            console.info("[WebRTC] Channel status:", status, cfg.roomChannel, err?.message || "");
+            if (status === "SUBSCRIBED" && !cancelled) {
+              await channel.track({
+                role: cfg.role,
+                name: cfg.localDisplayName,
+                joinedAt: new Date().toISOString(),
+              });
+              if (cfg.role === "patient") {
+                sendSignal({ type: "ready", from: "patient" });
+              } else {
+                sendSignal({ type: "doctor-ready", from: "doctor" });
+              }
+            }
+          });
+      }
+
+      // If already approved and signaling exists, kick off handshake immediately
+      if (initialApproved && initialSignaling?.offer && cfg.role === "patient") {
+        await handleIncomingOffer(
+          cfg,
+          initialSignaling.offer as RTCSessionDescriptionInit,
+          initialSignaling.nonce
+        );
+      }
+
+      // 4. Guaranteed DB-backed polling sync (handles lobby approval, WebRTC relay, & Complete & End)
+      const syncFromServer = async () => {
+        if (cancelled || closingRef.current) return;
+        try {
+          const headers = await getAuthHeaders();
+          const pollRes = await fetch(
+            `/api/appointments/video-session?appointmentId=${encodeURIComponent(appointmentId)}`,
+            { headers, cache: "no-store" }
+          );
+          const pollJson = await pollRes.json().catch(() => null);
+          if (!pollRes.ok || !pollJson?.success || cancelled || closingRef.current) return;
+
+          if (pollJson.status === "completed") {
+            if (cfg.role === "patient") {
+              completeForPatientWithFeedback();
+            } else {
+              closingRef.current = true;
+              cleanupAll();
+              onClose();
+            }
+            return;
           }
-        })
-        .subscribe(async (status, err) => {
-          console.info("[WebRTC] Channel status:", status, cfg.roomChannel, err?.message || "");
-          if (status === "SUBSCRIBED" && !cancelled) {
-            await channel.track({
-              role: cfg.role,
-              name: cfg.localDisplayName,
-              joinedAt: new Date().toISOString(),
-            });
+
+          if (cfg.role === "doctor" && pollJson.patientJoined) {
+            patientInLobbyRef.current = true;
+            setPatientInLobby(true);
+          }
+
+          if (pollJson.approved && !approvedRef.current) {
+            approvedRef.current = true;
+            setApproved(true);
             if (cfg.role === "patient") {
               sendSignal({ type: "ready", from: "patient" });
             }
-          } else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !cancelled) {
-            setMediaNotice("Realtime signaling reconnecting… If this persists, check your Supabase Realtime connection.");
           }
-        });
+
+          const vs = pollJson.videoSignaling as VideoSignalingState | null;
+          if (!approvedRef.current || !vs) return;
+
+          const pcState = peerRef.current?.connectionState;
+          const iceState = peerRef.current?.iceConnectionState;
+          const isConnected =
+            pcState === "connected" ||
+            iceState === "connected" ||
+            iceState === "completed";
+
+          if (!isConnected) {
+            if (cfg.role === "doctor" && !peerRef.current && (pollJson.patientJoined || patientInLobbyRef.current)) {
+              void startOffer(cfg, false);
+            }
+
+            if (cfg.role === "patient" && vs.offer) {
+              await handleIncomingOffer(
+                cfg,
+                vs.offer as RTCSessionDescriptionInit,
+                vs.nonce
+              );
+            }
+
+            if (cfg.role === "doctor" && vs.answer) {
+              await handleIncomingAnswer(
+                cfg,
+                vs.answer as RTCSessionDescriptionInit,
+                vs.nonce
+              );
+            }
+
+            const remoteIceList =
+              cfg.role === "doctor" ? vs.patientIce : vs.doctorIce;
+            if (Array.isArray(remoteIceList)) {
+              for (const cand of remoteIceList) {
+                await addIceCandidateSafe(cand as RTCIceCandidateInit);
+              }
+            }
+          }
+        } catch {
+          // ignore transient poll error
+        }
+      };
+
+      if (!cancelled) {
+        pollId = window.setInterval(() => {
+          void syncFromServer();
+        }, 1200);
+      }
     }
 
     void initRoom();
@@ -620,23 +854,54 @@ export default function ConsultationVideoRoom({
     return () => {
       cancelled = true;
       closingRef.current = true;
+      if (pollId !== null) {
+        window.clearInterval(pollId);
+      }
       cleanupAll();
     };
   }, [
+    addIceCandidateSafe,
     appointmentId,
     attachLocalStream,
     cleanupAll,
     cleanupPeerOnly,
-    createPeerConnection,
-    flushPendingCandidates,
+    completeForPatientWithFeedback,
+    handleIncomingAnswer,
+    handleIncomingOffer,
+    onClose,
     retryCounter,
     sendSignal,
     startOffer,
   ]);
 
+  const handleApprovePatient = async () => {
+    const cfg = configRef.current;
+    if (!cfg || cfg.role !== "doctor" || approving) return;
+    setApproving(true);
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const res = await fetch("/api/appointments/video-session", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          appointmentId,
+          action: "approve_patient",
+        }),
+      });
+      if (res.ok) {
+        approvedRef.current = true;
+        setApproved(true);
+        sendSignal({ type: "approved", from: "doctor" });
+        await startOffer(cfg, true);
+      }
+    } finally {
+      setApproving(false);
+    }
+  };
+
   const renegotiateAfterNewTrack = useCallback(() => {
     const cfg = configRef.current;
-    if (!cfg || !peerRef.current) return;
+    if (!cfg || !peerRef.current || !approvedRef.current) return;
     if (cfg.role === "doctor") {
       void startOffer(cfg, true);
     } else {
@@ -705,7 +970,6 @@ export default function ConsultationVideoRoom({
       return;
     }
 
-    // No live video track yet (e.g., started in audio-only mode or camera was busy): acquire now
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setMediaNotice("Camera is not supported in this browser context.");
       return;
@@ -770,13 +1034,14 @@ export default function ConsultationVideoRoom({
       ?.getSenders()
       .find((s) => s.track?.kind === "video");
     if (sender && camTrack) {
-      await sender.replaceTrack(camTrack).catch(() => { });
+      await sender.replaceTrack(camTrack).catch(() => {});
     }
     setScreenSharing(false);
     attachLocalStream();
   }, [attachLocalStream]);
 
   const toggleScreenShare = async () => {
+    if (!approved) return;
     if (screenSharing) {
       await stopScreenShare();
       return;
@@ -819,10 +1084,11 @@ export default function ConsultationVideoRoom({
       setRetryCounter((c) => c + 1);
       return;
     }
+    if (!approvedRef.current) return;
     if (cfg.role === "doctor") {
       void startOffer(cfg, true);
     } else {
-      sendSignal({ type: "ready", from: "patient" });
+      sendSignal({ type: "ready", from: "patient", renegotiate: true });
     }
   };
 
@@ -866,8 +1132,32 @@ export default function ConsultationVideoRoom({
   const secs = String(elapsedSec % 60).padStart(2, "0");
   const displayRemoteName = sessionConfig?.remoteDisplayName || remoteName;
   const effectiveRole = sessionConfig?.role || role;
+  const isWaitingForApproval = callStatus !== "authorizing" && callStatus !== "error" && !approved;
 
   const statusBadge = (() => {
+    if (callStatus === "error") {
+      return {
+        text: "Session Blocked",
+        cls: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+      };
+    }
+    if (callStatus === "authorizing") {
+      return {
+        text: "Authorizing Room…",
+        cls: "bg-white/10 text-slate-300 border-white/15",
+      };
+    }
+    if (!approved) {
+      return effectiveRole === "patient"
+        ? {
+            text: "Waiting for doctor to approve",
+            cls: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+          }
+        : {
+            text: patientInLobby ? "Patient Waiting Approval" : "Waiting for Patient",
+            cls: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+          };
+    }
     switch (callStatus) {
       case "connected":
         return {
@@ -880,20 +1170,10 @@ export default function ConsultationVideoRoom({
           text: callStatus === "reconnecting" ? "Reconnecting…" : "Establishing P2P…",
           cls: "bg-amber-500/15 text-amber-300 border-amber-500/30",
         };
-      case "waiting":
+      default:
         return {
           text: `Waiting for ${effectiveRole === "doctor" ? "Patient" : "Doctor"}`,
           cls: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-        };
-      case "error":
-        return {
-          text: "Session Blocked",
-          cls: "bg-rose-500/15 text-rose-300 border-rose-500/30",
-        };
-      default:
-        return {
-          text: "Authorizing Room…",
-          cls: "bg-white/10 text-slate-300 border-white/15",
         };
     }
   })();
@@ -930,7 +1210,19 @@ export default function ConsultationVideoRoom({
           </div>
 
           <div className="flex items-center gap-2">
-            {(callStatus === "reconnecting" || callStatus === "waiting") && (
+            {effectiveRole === "doctor" && isWaitingForApproval && (
+              <button
+                type="button"
+                disabled={approving}
+                onClick={() => void handleApprovePatient()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>{approving ? "Approving…" : "Approve Patient"}</span>
+              </button>
+            )}
+
+            {approved && (callStatus === "reconnecting" || callStatus === "waiting") && (
               <button
                 type="button"
                 onClick={handleReconnect}
@@ -941,7 +1233,7 @@ export default function ConsultationVideoRoom({
               </button>
             )}
 
-            {effectiveRole === "doctor" && callStatus !== "error" && (
+            {effectiveRole === "doctor" && approved && callStatus !== "error" && (
               <button
                 type="button"
                 disabled={ending}
@@ -953,15 +1245,23 @@ export default function ConsultationVideoRoom({
               </button>
             )}
 
-            <button
-              type="button"
-              disabled={ending}
-              onClick={() => void handleEndCall(false)}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <PhoneOff className="w-3.5 h-3.5" />
-              <span>{effectiveRole === "doctor" ? "Leave" : "End Call"}</span>
-            </button>
+            {!showFeedback && (
+              <button
+                type="button"
+                disabled={ending}
+                onClick={() => void handleEndCall(false)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <PhoneOff className="w-3.5 h-3.5" />
+                <span>
+                  {effectiveRole === "patient" && !approved
+                    ? "Leave Lobby"
+                    : effectiveRole === "doctor"
+                    ? "Leave"
+                    : "End Call"}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1012,13 +1312,14 @@ export default function ConsultationVideoRoom({
                 ref={remoteVideoRef}
                 autoPlay
                 playsInline
-                className={`w-full h-full object-cover ${remoteConnected && remoteHasVideo ? "opacity-100" : "opacity-0"
-                  } transition-opacity duration-300`}
+                className={`w-full h-full object-cover ${
+                  remoteConnected && remoteHasVideo ? "opacity-100" : "opacity-0"
+                } transition-opacity duration-300`}
               />
 
-              {/* Waiting / Audio-Only Remote Placeholder */}
+              {/* Waiting / Lobby / Audio-Only Remote Placeholder */}
               {(!remoteConnected || !remoteHasVideo) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
                   <div className="w-20 h-20 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-2xl font-bold text-white mb-4">
                     {(displayRemoteName || "A")
                       .replace(/^Dr\.\s*/i, "")
@@ -1026,15 +1327,52 @@ export default function ConsultationVideoRoom({
                       .toUpperCase()}
                   </div>
                   <p className="text-base font-semibold text-white">{displayRemoteName}</p>
-                  <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                    {remoteConnected
-                      ? "Audio connected — participant camera is currently off."
-                      : callStatus === "authorizing"
+
+                  {isWaitingForApproval ? (
+                    effectiveRole === "patient" ? (
+                      <div className="mt-2 space-y-1.5 max-w-sm">
+                        <p className="text-sm font-semibold text-amber-300">
+                          Waiting for doctor to approve
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          Your consultation will begin as soon as {displayRemoteName} admits you. You can turn your mic or camera on/off below while waiting.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="mt-3 space-y-3 max-w-sm">
+                        <p className="text-xs text-slate-300">
+                          {patientInLobby
+                            ? `${displayRemoteName} has joined the waiting lobby and is ready for approval.`
+                            : `Waiting for ${displayRemoteName} to enter the waiting room…`}
+                        </p>
+                        <button
+                          type="button"
+                          disabled={approving}
+                          onClick={() => void handleApprovePatient()}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold shadow-lg transition-colors cursor-pointer"
+                        >
+                          <UserCheck className="w-4 h-4" />
+                          <span>
+                            {approving
+                              ? "Approving…"
+                              : patientInLobby
+                              ? `Approve ${displayRemoteName} to Join`
+                              : "Approve & Open Room"}
+                          </span>
+                        </button>
+                      </div>
+                    )
+                  ) : (
+                    <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                      {remoteConnected
+                        ? "Audio connected — participant camera is currently off."
+                        : callStatus === "authorizing"
                         ? "Verifying appointment access and creating secure signaling room…"
                         : callStatus === "connecting" || callStatus === "reconnecting"
-                          ? "Negotiating peer-to-peer WebRTC media connection…"
-                          : `You're in the room. Waiting for ${displayRemoteName} to join…`}
-                  </p>
+                        ? "Negotiating peer-to-peer WebRTC media connection…"
+                        : `Approved! Waiting for ${displayRemoteName} media stream…`}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -1052,8 +1390,9 @@ export default function ConsultationVideoRoom({
                   autoPlay
                   muted
                   playsInline
-                  className={`w-full h-full object-cover ${camOff && !screenSharing ? "hidden" : "block"
-                    }`}
+                  className={`w-full h-full object-cover ${
+                    camOff && !screenSharing ? "hidden" : "block"
+                  }`}
                 />
                 {camOff && !screenSharing && (
                   <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
@@ -1062,7 +1401,9 @@ export default function ConsultationVideoRoom({
                   </div>
                 )}
                 <div className="absolute bottom-1.5 left-2 px-2 py-0.5 rounded-md bg-black/60 text-[10px] font-medium text-white">
-                  {screenSharing ? "Your Screen" : `${sessionConfig?.localDisplayName || localName} (You)`}
+                  {screenSharing
+                    ? "Your Screen"
+                    : `${sessionConfig?.localDisplayName || localName} (You)`}
                 </div>
               </div>
 
@@ -1072,10 +1413,11 @@ export default function ConsultationVideoRoom({
                   type="button"
                   onClick={() => void toggleMic()}
                   title={micMuted ? "Unmute microphone" : "Mute microphone"}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${micMuted
-                    ? "bg-rose-500/90 hover:bg-rose-500 text-white"
-                    : "bg-white/10 hover:bg-white/20 text-white"
-                    }`}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    micMuted
+                      ? "bg-rose-500/90 hover:bg-rose-500 text-white"
+                      : "bg-white/10 hover:bg-white/20 text-white"
+                  }`}
                 >
                   {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
@@ -1084,40 +1426,46 @@ export default function ConsultationVideoRoom({
                   type="button"
                   onClick={() => void toggleCamera()}
                   title={camOff ? "Turn camera on" : "Turn camera off"}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${camOff
-                    ? "bg-rose-500/90 hover:bg-rose-500 text-white"
-                    : "bg-white/10 hover:bg-white/20 text-white"
-                    }`}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    camOff
+                      ? "bg-rose-500/90 hover:bg-rose-500 text-white"
+                      : "bg-white/10 hover:bg-white/20 text-white"
+                  }`}
                 >
                   {camOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => void toggleScreenShare()}
-                  title={screenSharing ? "Stop sharing screen" : "Share screen"}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${screenSharing
-                    ? "bg-emerald-500/90 hover:bg-emerald-500 text-white"
-                    : "bg-white/10 hover:bg-white/20 text-white"
-                    }`}
-                >
-                  {screenSharing ? (
-                    <MonitorOff className="w-4 h-4" />
-                  ) : (
-                    <MonitorUp className="w-4 h-4" />
-                  )}
-                </button>
+                {approved && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void toggleScreenShare()}
+                      title={screenSharing ? "Stop sharing screen" : "Share screen"}
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                        screenSharing
+                          ? "bg-emerald-500/90 hover:bg-emerald-500 text-white"
+                          : "bg-white/10 hover:bg-white/20 text-white"
+                      }`}
+                    >
+                      {screenSharing ? (
+                        <MonitorOff className="w-4 h-4" />
+                      ) : (
+                        <MonitorUp className="w-4 h-4" />
+                      )}
+                    </button>
 
-                <button
-                  type="button"
-                  disabled={ending}
-                  onClick={() => void handleEndCall(false)}
-                  title="End call"
-                  className="h-10 px-4 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <PhoneOff className="w-4 h-4" />
-                  <span className="hidden sm:inline">End</span>
-                </button>
+                    <button
+                      type="button"
+                      disabled={ending}
+                      onClick={() => void handleEndCall(false)}
+                      title="End call"
+                      className="h-10 px-4 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <PhoneOff className="w-4 h-4" />
+                      <span className="hidden sm:inline">End</span>
+                    </button>
+                  </>
+                )}
               </div>
             </>
           )}

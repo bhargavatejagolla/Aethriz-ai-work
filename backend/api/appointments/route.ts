@@ -351,6 +351,7 @@ export async function PATCH(req: NextRequest) {
       }
       if (body.markCompleted === true && isAssignedVerifiedDoctor && existing.status !== "cancelled") {
         nextStatus = "completed";
+        delete meta.videoSignaling;
       }
     } else if (action === "submit_feedback") {
       if (existing.status === "cancelled") {

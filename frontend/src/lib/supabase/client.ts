@@ -7,6 +7,8 @@ import { WEBSITE_DB_SCHEMA } from "@backend/lib/supabase/config";
 type WebsiteBrowserClient = SupabaseClient<any, typeof WEBSITE_DB_SCHEMA>;
 
 let browserClient: WebsiteBrowserClient | null = null;
+const edgeCooldownUntil = new Map<string, number>();
+const EDGE_UNREACHABLE_COOLDOWN_MS = 60_000;
 
 export function isSupabaseConfigured(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -89,27 +91,48 @@ export async function invokeEdgeFunction<T = Record<string, unknown>>(
     headers["x-idempotency-key"] = options.idempotencyKey;
   }
 
+  const blockedUntil = edgeCooldownUntil.get(functionName) || 0;
+  if (Date.now() < blockedUntil) {
+    return {
+      status: 0,
+      ok: false,
+      data: null,
+      error: `Edge function '${functionName}' temporarily skipped after network/CORS error.`,
+    };
+  }
+
   try {
-    const res = await fetch(`${supabaseUrl}/functions/v1/${functionName}`, {
-      method: options.method || "POST",
+    const method = options.method || "POST";
+    const targetUrl =
+      functionName === "check-user-credits" && (method === "GET" || method === "POST")
+        ? "/api/edge/check-user-credits"
+        : `${supabaseUrl}/functions/v1/${functionName}`;
+
+    const res = await fetch(targetUrl, {
+      method,
       headers,
       body:
-        options.method === "GET" || options.method === "DELETE"
+        method === "GET" || method === "DELETE"
           ? undefined
           : JSON.stringify(options.body ?? {}),
     });
 
+    edgeCooldownUntil.delete(functionName);
     const payload = (await res.json().catch(() => null)) as
-      | (T & { error?: string })
+      | (T & { error?: string; ok?: boolean })
       | null;
+
+    const effectiveOk =
+      res.ok && (payload === null || payload.ok !== false);
 
     return {
       status: res.status,
-      ok: res.ok,
+      ok: effectiveOk,
       data: payload,
       error: payload?.error,
     };
   } catch (err: unknown) {
+    edgeCooldownUntil.set(functionName, Date.now() + EDGE_UNREACHABLE_COOLDOWN_MS);
     return {
       status: 0,
       ok: false,
