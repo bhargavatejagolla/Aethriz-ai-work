@@ -54,22 +54,22 @@ type SignalPayload =
   | { type: "doctor-ready"; from: "doctor" }
   | { type: "approved"; from: "doctor" }
   | {
-      type: "offer";
-      from: "patient" | "doctor";
-      sdp: RTCSessionDescriptionInit;
-      nonce?: string;
-    }
+    type: "offer";
+    from: "patient" | "doctor";
+    sdp: RTCSessionDescriptionInit;
+    nonce?: string;
+  }
   | {
-      type: "answer";
-      from: "patient" | "doctor";
-      sdp: RTCSessionDescriptionInit;
-      nonce?: string;
-    }
+    type: "answer";
+    from: "patient" | "doctor";
+    sdp: RTCSessionDescriptionInit;
+    nonce?: string;
+  }
   | {
-      type: "ice-candidate";
-      from: "patient" | "doctor";
-      candidate: RTCIceCandidateInit;
-    }
+    type: "ice-candidate";
+    from: "patient" | "doctor";
+    candidate: RTCIceCandidateInit;
+  }
   | { type: "hangup"; from: "patient" | "doctor"; completed?: boolean };
 
 export default function ConsultationVideoRoom({
@@ -117,9 +117,11 @@ export default function ConsultationVideoRoom({
   const appliedIceKeysRef = useRef<Set<string>>(new Set());
 
   const onCallUpdatedRef = useRef(onCallUpdated);
+  const onCloseRef = useRef(onClose);
   const localNameRef = useRef(localName);
   const remoteNameRef = useRef(remoteName);
   onCallUpdatedRef.current = onCallUpdated;
+  onCloseRef.current = onClose;
   localNameRef.current = localName;
   remoteNameRef.current = remoteName;
 
@@ -130,7 +132,7 @@ export default function ConsultationVideoRoom({
       if (el.srcObject !== stream) {
         el.srcObject = stream;
       }
-      void el.play().catch(() => {});
+      void el.play().catch(() => { });
     }
   }, []);
 
@@ -141,7 +143,7 @@ export default function ConsultationVideoRoom({
       if (el.srcObject !== stream) {
         el.srcObject = stream;
       }
-      void el.play().catch(() => {});
+      void el.play().catch(() => { });
     }
   }, []);
 
@@ -289,7 +291,7 @@ export default function ConsultationVideoRoom({
         const updateRemoteVideoFlag = () => {
           setRemoteHasVideo(
             remoteMedia.getVideoTracks().some((t) => t.readyState === "live" && !t.muted) ||
-              remoteMedia.getVideoTracks().length > 0
+            remoteMedia.getVideoTracks().length > 0
           );
         };
 
@@ -571,6 +573,7 @@ export default function ConsultationVideoRoom({
       setApproved(initialApproved);
       setPatientInLobby(patientInLobbyRef.current);
       setSessionConfig(cfg);
+      setCallStatus("waiting");
 
       // 2. Acquire local camera & microphone (try HD -> standard -> audio-only)
       const describeMediaError = (err: unknown): string => {
@@ -780,7 +783,7 @@ export default function ConsultationVideoRoom({
             } else {
               closingRef.current = true;
               cleanupAll();
-              onClose();
+              onCloseRef.current();
             }
             return;
           }
@@ -868,7 +871,6 @@ export default function ConsultationVideoRoom({
     completeForPatientWithFeedback,
     handleIncomingAnswer,
     handleIncomingOffer,
-    onClose,
     retryCounter,
     sendSignal,
     startOffer,
@@ -1034,7 +1036,7 @@ export default function ConsultationVideoRoom({
       ?.getSenders()
       .find((s) => s.track?.kind === "video");
     if (sender && camTrack) {
-      await sender.replaceTrack(camTrack).catch(() => {});
+      await sender.replaceTrack(camTrack).catch(() => { });
     }
     setScreenSharing(false);
     attachLocalStream();
@@ -1150,13 +1152,13 @@ export default function ConsultationVideoRoom({
     if (!approved) {
       return effectiveRole === "patient"
         ? {
-            text: "Waiting for doctor to approve",
-            cls: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-          }
+          text: "Waiting for doctor to approve",
+          cls: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+        }
         : {
-            text: patientInLobby ? "Patient Waiting Approval" : "Waiting for Patient",
-            cls: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-          };
+          text: patientInLobby ? "Patient Waiting Approval" : "Waiting for Patient",
+          cls: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+        };
     }
     switch (callStatus) {
       case "connected":
@@ -1257,8 +1259,8 @@ export default function ConsultationVideoRoom({
                   {effectiveRole === "patient" && !approved
                     ? "Leave Lobby"
                     : effectiveRole === "doctor"
-                    ? "Leave"
-                    : "End Call"}
+                      ? "Leave"
+                      : "End Call"}
                 </span>
               </button>
             )}
@@ -1312,9 +1314,8 @@ export default function ConsultationVideoRoom({
                 ref={remoteVideoRef}
                 autoPlay
                 playsInline
-                className={`w-full h-full object-cover ${
-                  remoteConnected && remoteHasVideo ? "opacity-100" : "opacity-0"
-                } transition-opacity duration-300`}
+                className={`w-full h-full object-cover ${remoteConnected && remoteHasVideo ? "opacity-100" : "opacity-0"
+                  } transition-opacity duration-300`}
               />
 
               {/* Waiting / Lobby / Audio-Only Remote Placeholder */}
@@ -1356,8 +1357,8 @@ export default function ConsultationVideoRoom({
                             {approving
                               ? "Approving…"
                               : patientInLobby
-                              ? `Approve ${displayRemoteName} to Join`
-                              : "Approve & Open Room"}
+                                ? `Approve ${displayRemoteName} to Join`
+                                : "Approve & Open Room"}
                           </span>
                         </button>
                       </div>
@@ -1367,10 +1368,10 @@ export default function ConsultationVideoRoom({
                       {remoteConnected
                         ? "Audio connected — participant camera is currently off."
                         : callStatus === "authorizing"
-                        ? "Verifying appointment access and creating secure signaling room…"
-                        : callStatus === "connecting" || callStatus === "reconnecting"
-                        ? "Negotiating peer-to-peer WebRTC media connection…"
-                        : `Approved! Waiting for ${displayRemoteName} media stream…`}
+                          ? "Verifying appointment access and creating secure signaling room…"
+                          : callStatus === "connecting" || callStatus === "reconnecting"
+                            ? "Negotiating peer-to-peer WebRTC media connection…"
+                            : `Approved! Waiting for ${displayRemoteName} media stream…`}
                     </p>
                   )}
                 </div>
@@ -1390,9 +1391,8 @@ export default function ConsultationVideoRoom({
                   autoPlay
                   muted
                   playsInline
-                  className={`w-full h-full object-cover ${
-                    camOff && !screenSharing ? "hidden" : "block"
-                  }`}
+                  className={`w-full h-full object-cover ${camOff && !screenSharing ? "hidden" : "block"
+                    }`}
                 />
                 {camOff && !screenSharing && (
                   <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
@@ -1413,11 +1413,10 @@ export default function ConsultationVideoRoom({
                   type="button"
                   onClick={() => void toggleMic()}
                   title={micMuted ? "Unmute microphone" : "Mute microphone"}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    micMuted
-                      ? "bg-rose-500/90 hover:bg-rose-500 text-white"
-                      : "bg-white/10 hover:bg-white/20 text-white"
-                  }`}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${micMuted
+                    ? "bg-rose-500/90 hover:bg-rose-500 text-white"
+                    : "bg-white/10 hover:bg-white/20 text-white"
+                    }`}
                 >
                   {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                 </button>
@@ -1426,11 +1425,10 @@ export default function ConsultationVideoRoom({
                   type="button"
                   onClick={() => void toggleCamera()}
                   title={camOff ? "Turn camera on" : "Turn camera off"}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    camOff
-                      ? "bg-rose-500/90 hover:bg-rose-500 text-white"
-                      : "bg-white/10 hover:bg-white/20 text-white"
-                  }`}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${camOff
+                    ? "bg-rose-500/90 hover:bg-rose-500 text-white"
+                    : "bg-white/10 hover:bg-white/20 text-white"
+                    }`}
                 >
                   {camOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
                 </button>
@@ -1441,11 +1439,10 @@ export default function ConsultationVideoRoom({
                       type="button"
                       onClick={() => void toggleScreenShare()}
                       title={screenSharing ? "Stop sharing screen" : "Share screen"}
-                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                        screenSharing
-                          ? "bg-emerald-500/90 hover:bg-emerald-500 text-white"
-                          : "bg-white/10 hover:bg-white/20 text-white"
-                      }`}
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${screenSharing
+                        ? "bg-emerald-500/90 hover:bg-emerald-500 text-white"
+                        : "bg-white/10 hover:bg-white/20 text-white"
+                        }`}
                     >
                       {screenSharing ? (
                         <MonitorOff className="w-4 h-4" />
