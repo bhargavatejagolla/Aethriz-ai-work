@@ -175,6 +175,24 @@ export default function LoginPage() {
               }, 300);
               return;
             }
+            if (error) {
+              const errMsg = (error.message || "").toLowerCase();
+              const errCode = (error as { code?: string }).code || "";
+              if (errCode === "user_banned" || errMsg.includes("banned")) {
+                setErrorMsg(
+                  "This account is currently banned/suspended in Supabase Auth. Please unban the user in Supabase Dashboard or contact an administrator."
+                );
+                setIsLoading(false);
+                return;
+              }
+              if (errCode === "email_not_confirmed" || errMsg.includes("email not confirmed")) {
+                setErrorMsg(
+                  "Your email address is not confirmed yet. Please verify your email before signing in."
+                );
+                setIsLoading(false);
+                return;
+              }
+            }
           } catch {
             // Fall through to role-based / demo handling below
           }
