@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   DOCTOR_MISSED_REASON_PRESETS,
+  JOIN_EARLY_MINUTES,
   MISSED_GRACE_MINUTES,
   PATIENT_MISSED_FINE_INR,
   evaluateAppointmentAttendance,
@@ -33,6 +34,7 @@ export default function DoctorMissedConsultPanel({
   const [customReason, setCustomReason] = useState<string>("");
   const [sending, setSending] = useState(false);
   const [toast, setToast] = useState("");
+  const [resolvedIds, setResolvedIds] = useState<string[]>([]);
   const [activeCallAppt, setActiveCallAppt] = useState<WorkspaceAppointment | null>(null);
 
   const evaluated = appointments.map((appt) => ({
@@ -44,14 +46,20 @@ export default function DoctorMissedConsultPanel({
     }),
   }));
 
-  const missedItems = evaluated.filter((x) => x.evalInfo.isMissed);
+  const missedItems = evaluated.filter((x) => {
+    if (!x.evalInfo.isMissed) return false;
+    if (resolvedIds.includes(x.appt.id)) return false;
+    // Once the doctor has submitted a reason, close the banner and stop showing it
+    if (x.evalInfo.missedBy === "doctor" && x.evalInfo.doctorReason) return false;
+    return true;
+  });
   const joinableItems = evaluated.filter(
     (x) =>
       x.appt.status !== "completed" &&
       x.appt.status !== "cancelled" &&
       !x.evalInfo.isMissed &&
       !x.evalInfo.doctorJoined &&
-      x.evalInfo.minutesPastScheduled >= -15 &&
+      x.evalInfo.minutesPastScheduled >= -JOIN_EARLY_MINUTES &&
       x.evalInfo.minutesPastScheduled < MISSED_GRACE_MINUTES
   );
 
@@ -88,6 +96,8 @@ export default function DoctorMissedConsultPanel({
         }),
       });
       if (res.ok) {
+        const sentId = reasonTarget.id;
+        setResolvedIds((prev) => (prev.includes(sentId) ? prev : [...prev, sentId]));
         setToast(
           `Reason sent to ${reasonTarget.patient.name}: "${finalReason}"`
         );

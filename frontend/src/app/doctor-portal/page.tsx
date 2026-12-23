@@ -3,6 +3,25 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Users,
+  Video,
+  CalendarCheck,
+  Activity,
+  Clock,
+  FileText,
+  ArrowRight,
+  Check,
+  Plus,
+  Sparkles,
+  Stethoscope,
+  Search,
+  X,
+  ChevronRight,
+  Mail,
+  Phone,
+} from "lucide-react";
 import { getSession, saveSession } from "@/lib/auth";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
 import DoctorMissedConsultPanel from "@/components/appointments/DoctorMissedConsultPanel";
@@ -18,6 +37,8 @@ import {
   updateDoctorSettings,
   type DoctorWorkspaceData,
 } from "@/lib/doctorWorkspace";
+
+type WorkspaceTab = "overview" | "patients" | "schedule";
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -38,14 +59,37 @@ function formatApptDate(iso: string): string {
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
+function parseBpSystolic(bp: string): number | null {
+  const match = bp?.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+  if (!match) return null;
+  const sys = Number(match[1]);
+  return Number.isFinite(sys) ? sys : null;
+}
+
+function clampPct(value: number, min: number, max: number): number {
+  return Math.max(4, Math.min(100, Math.round(((value - min) / (max - min)) * 100)));
+}
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 12 },
+  visible: (i = 0) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.35, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] as const },
+  }),
+};
+
 export default function DoctorPortalPage() {
   const router = useRouter();
   const [workspace, setWorkspace] = useState<DoctorWorkspaceData>(EMPTY_WORKSPACE);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
+  const [patientSearch, setPatientSearch] = useState("");
+  const [severityFilter, setSeverityFilter] = useState<"All" | "Attention" | "Watch" | "Optimal">("All");
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [triageAcknowledged, setTriageAcknowledged] = useState(false);
   const [greeting, setGreeting] = useState("Welcome");
   const [dateLabel, setDateLabel] = useState("Today");
-  const [timeLabel, setTimeLabel] = useState("Live IST");
   const [doctorName, setDoctorName] = useState("Doctor");
   const [doctorSpecialty, setDoctorSpecialty] = useState("Clinical Specialist");
   const [videoFeeInput, setVideoFeeInput] = useState<string>("800");
@@ -59,27 +103,28 @@ export default function DoctorPortalPage() {
   } | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     const session = getSession();
     if (session && session.role === "patient") {
       router.push("/dashboard");
       return;
     }
 
-    if (session?.name) setDoctorName(session.name);
-    if (session?.specialty) setDoctorSpecialty(session.specialty);
-
-    const now = new Date();
-    setGreeting(getGreeting());
-    setDateLabel(
-      now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })
-    );
-    setTimeLabel(
-      now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + " IST"
-    );
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (session?.name) setDoctorName(session.name);
+      if (session?.specialty) setDoctorSpecialty(session.specialty);
+      const now = new Date();
+      setGreeting(getGreeting());
+      setDateLabel(
+        now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })
+      );
+    });
 
     void (async () => {
       try {
         const data = await fetchDoctorWorkspace();
+        if (cancelled) return;
         setWorkspace(data);
         if (data.doctor) {
           if (data.doctor.name) setDoctorName(data.doctor.name);
@@ -104,9 +149,13 @@ export default function DoctorPortalPage() {
           }
         }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   const { metrics, appointments, consultPatients } = workspace;
@@ -131,22 +180,29 @@ export default function DoctorPortalPage() {
 
   const topTriagePatient = flaggedPatients[0] || consultPatients[0] || null;
 
-  const cohortAverages = useMemo(() => {
-    if (consultPatients.length === 0) {
-      return { avgBmi: "—", avgSleep: "—", attentionCount: 0 };
-    }
-    const bmis = consultPatients.map((p) => p.bmi).filter((v): v is number => typeof v === "number");
-    const sleeps = consultPatients
-      .map((p) => p.sleepHours)
-      .filter((v): v is number => typeof v === "number");
+  const filteredPatients = useMemo(() => {
+    const q = patientSearch.trim().toLowerCase();
+    return consultPatients.filter((p) => {
+      if (severityFilter !== "All" && p.severity !== severityFilter) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.code.toLowerCase().includes(q) ||
+        (p.email || "").toLowerCase().includes(q) ||
+        (p.phone || "").toLowerCase().includes(q) ||
+        (p.medicalHistory || "").toLowerCase().includes(q) ||
+        (p.allergies || "").toLowerCase().includes(q)
+      );
+    });
+  }, [consultPatients, patientSearch, severityFilter]);
 
-    const avgBmi =
-      bmis.length > 0 ? (bmis.reduce((s, v) => s + v, 0) / bmis.length).toFixed(1) : "—";
-    const avgSleep =
-      sleeps.length > 0 ? `${(sleeps.reduce((s, v) => s + v, 0) / sleeps.length).toFixed(1)}h` : "—";
-    const attentionCount = consultPatients.filter((p) => p.severity === "Attention").length;
-    return { avgBmi, avgSleep, attentionCount };
-  }, [consultPatients]);
+  const activePatient = useMemo(() => {
+    if (selectedPatientId) {
+      const match = filteredPatients.find((p) => p.id === selectedPatientId);
+      if (match) return match;
+    }
+    return filteredPatients[0] || null;
+  }, [filteredPatients, selectedPatientId]);
 
   const toggleScheduleSlot = (label: string) => {
     setSettingsNotice(null);
@@ -206,86 +262,94 @@ export default function DoctorPortalPage() {
     }
   };
 
+  const displayName = doctorName.startsWith("Dr.") ? doctorName : `Dr. ${doctorName}`;
+
+  const kpiCards = [
+    {
+      label: "Active Patients",
+      value: metrics.activePatients.toLocaleString("en-IN"),
+      meta: `${metrics.platformPatients} registered on platform`,
+      icon: Users,
+      tint: "bg-slate-100 text-[#1D1F22]",
+    },
+    {
+      label: "Today's Consults",
+      value: String(metrics.consultsToday),
+      meta: nextAppointment
+        ? `Next · ${nextAppointment.patient.name} (${formatApptTime(nextAppointment.appointmentDate)})`
+        : `${metrics.videoConsultsToday} video scheduled`,
+      icon: Video,
+      tint: "bg-rose-50 text-[#E3202B]",
+    },
+    {
+      label: "Active Bookings",
+      value: String(metrics.pendingConsults),
+      meta: `${metrics.completedConsults} completed visits`,
+      icon: CalendarCheck,
+      tint: "bg-sky-50 text-sky-600",
+    },
+    {
+      label: "Triage Flags",
+      value: String(metrics.flaggedTriage),
+      meta: `${metrics.articlesPublished} published articles`,
+      icon: Activity,
+      tint: "bg-amber-50 text-amber-600",
+    },
+  ];
+
+  const tabs: { id: WorkspaceTab; label: string; count?: number }[] = [
+    { id: "overview", label: "Overview", count: upcomingAppointments.length || undefined },
+    { id: "patients", label: "Patient Feed", count: consultPatients.length || undefined },
+    { id: "schedule", label: "Schedule & Fees" },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-14 relative overflow-x-clip">
+    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-16 relative overflow-x-clip">
       <div className="ae-top-nav-glow" />
       <DoctorNavbar activeTab="dashboard" />
 
-      <main className="max-w-[1240px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
-        {/* ============ SUBHEADER: GREETING & TRIAGE RADAR ============ */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <main className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
+        {/* Clean Header */}
+        <motion.header
+          initial="hidden"
+          animate="visible"
+          variants={fadeUp}
+          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+        >
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold mb-1">
-              <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-[#E3202B] border border-red-200 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B] ae-pulse-glow" />
-                AI triage live
+            <div className="inline-flex items-center gap-2 text-[11px] font-medium text-[#64748B] mb-1.5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-emerald-700 font-semibold shadow-2xs">
+                <span className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${isLoading ? "animate-pulse" : ""}`} />
+                {isLoading ? "Syncing…" : "Synced"}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                {isLoading ? "Syncing records..." : "Website records synced"}
-              </span>
+              <span>{dateLabel}</span>
             </div>
 
             <h1
-              className="text-2xl sm:text-4xl lg:text-[40px] font-semibold tracking-tight text-[#1D1F22] mt-1"
+              className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              {greeting}, {doctorName}.
+              {greeting}, {displayName}
             </h1>
-            <p className="text-xs text-[#64748B] mt-1">
-              {doctorSpecialty} · Video and in-clinic
+            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+              {doctorSpecialty} · Video &amp; in-clinic practice
             </p>
-            <div className="text-xs font-semibold text-[#1D1F22] mt-2 flex flex-wrap items-center gap-1.5">
-              <svg
-                className="w-3.5 h-3.5 text-[#E3202B] flex-shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                <line x1="16" y1="2" x2="16" y2="6" />
-                <line x1="8" y1="2" x2="8" y2="6" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-              </svg>
-              <span>
-                Today: {metrics.consultsToday} consultations ({metrics.videoConsultsToday} video),{" "}
-                {metrics.flaggedTriage} triage flags and {metrics.pendingConsults} active bookings.
-              </span>
-              <Link href="/doctor/appointments" className="text-[#E3202B] hover:underline font-bold ml-1">
-                View appointments →
-              </Link>
-            </div>
           </div>
 
-          {/* Right Top Status Cards */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="p-3 px-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-wider text-[#E3202B] font-bold">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-                </svg>
-                <span>Triage Radar</span>
-              </div>
-              <p className="text-xs font-bold text-[#1D1F22] mt-0.5">
-                {metrics.flaggedTriage} {metrics.flaggedTriage === 1 ? "pattern flagged" : "patterns flagged"}
-              </p>
-            </div>
+          <Link
+            href="/doctor/appointments"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold shadow-sm transition-all w-fit"
+          >
+            <span>Open Appointments</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </motion.header>
 
-            <div className="p-3 px-4 rounded-2xl bg-white border border-slate-200 shadow-2xs">
-              <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#64748B] font-bold">
-                {dateLabel}
-              </div>
-              <p className="text-xs font-bold text-[#1D1F22] mt-0.5">{timeLabel}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* ============ VERIFICATION WORKFLOW BANNER ============ */}
+        {/* Verification Status Banner (only if not yet verified) */}
         {workspace.doctor && workspace.doctor.verificationStatus !== "verified" && (
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
             className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               workspace.doctor.verificationStatus === "rejected"
                 ? "bg-red-50 border-red-200 text-red-900"
@@ -293,15 +357,15 @@ export default function DoctorPortalPage() {
             }`}
           >
             <div className="text-xs sm:text-sm">
-              <strong className="font-bold block">
+              <strong className="font-semibold block">
                 {workspace.doctor.verificationStatus === "rejected"
                   ? "Clinician Verification Declined"
-                  : "Clinician Verification Pending Admin Approval"}
+                  : "Verification Pending Admin Approval"}
               </strong>
               <span className="text-xs opacity-90">
                 {workspace.doctor.verificationStatus === "rejected"
-                  ? "Your medical registration was not approved. Please update your credentials in Profile or contact AETHRIZ Admin."
-                  : "Once an Admin approves your uploaded medical credentials in /admin, your profile will appear in the live patient directory and article publishing will unlock."}
+                  ? "Please review your medical credentials in Profile or contact AETHRIZ Admin."
+                  : "Once approved, your profile will appear in the patient directory and article publishing will unlock."}
               </span>
             </div>
             <Link
@@ -310,10 +374,10 @@ export default function DoctorPortalPage() {
             >
               Review Credentials →
             </Link>
-          </div>
+          </motion.div>
         )}
 
-        {/* Missed Consultation Alert & Doctor Reason Sender */}
+        {/* Missed Consultation Alerts */}
         <DoctorMissedConsultPanel
           appointments={workspace.appointments}
           onUpdated={() => {
@@ -321,321 +385,755 @@ export default function DoctorPortalPage() {
           }}
         />
 
-        {/* ============ 4 TOP METRIC CARDS (ALL START AT 0) ============ */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-5 rounded-[24px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
-              <span>ACTIVE PATIENTS</span>
-              <span className="w-2 h-2 rounded-full bg-red-400" />
-            </div>
-            <div className="my-2">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl font-extrabold text-[#1D1F22]">
-                  {metrics.activePatients.toLocaleString("en-IN")}
-                </span>
-                <span className="text-xs text-[#64748B]">in your care</span>
-              </div>
-              <span className="text-xs font-semibold text-emerald-600">
-                {metrics.platformPatients} registered on platform
-              </span>
-            </div>
-            <div className="h-1 rounded-full bg-slate-100 overflow-hidden mt-1">
-              <div
-                className="h-full bg-emerald-500 rounded-full transition-all"
-                style={{ width: `${Math.min(100, metrics.activePatients * 10)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="p-5 rounded-[24px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
-              <span>TODAY&apos;S CONSULTS</span>
-              <span className="text-[#E3202B]">⏰</span>
-            </div>
-            <div className="my-2">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl font-extrabold text-[#1D1F22]">{metrics.consultsToday}</span>
-                <span className="text-xs text-[#64748B]">
-                  sessions ({metrics.videoConsultsToday} video)
-                </span>
-              </div>
-              <span className="text-xs font-semibold text-[#E3202B] truncate block">
-                {nextAppointment
-                  ? `Next: ${nextAppointment.patient.name} · ${formatApptTime(nextAppointment.appointmentDate)}`
-                  : "No upcoming consults scheduled"}
-              </span>
-            </div>
-            <div className="h-1 rounded-full bg-slate-100 overflow-hidden mt-1">
-              <div
-                className="h-full bg-[#E3202B] rounded-full transition-all"
-                style={{ width: `${Math.min(100, metrics.consultsToday * 15)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="p-5 rounded-[24px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
-              <span>ACTIVE BOOKINGS</span>
-              <svg className="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 20h9" />
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-              </svg>
-            </div>
-            <div className="my-2">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl font-extrabold text-[#1D1F22]">{metrics.pendingConsults}</span>
-                <span className="text-xs text-[#64748B]">pending / confirmed</span>
-              </div>
-              <span className="text-xs text-[#64748B]">{metrics.completedConsults} completed</span>
-            </div>
-            <div className="h-1 rounded-full bg-slate-100 overflow-hidden mt-1">
-              <div
-                className="h-full bg-slate-500 rounded-full transition-all"
-                style={{ width: `${Math.min(100, metrics.pendingConsults * 15)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="p-5 rounded-[24px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
-              <span>TRIAGE &amp; ARTICLES</span>
-              <svg className="w-3.5 h-3.5 text-[#E3202B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-              </svg>
-            </div>
-            <div className="my-2">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl font-extrabold text-[#1D1F22]">{metrics.flaggedTriage}</span>
-                <span className="text-xs text-[#64748B]">flagged patients</span>
-              </div>
-              <span className="text-xs font-semibold text-[#E3202B]">
-                {metrics.articlesPublished} published · {metrics.articlesPending} pending articles
-              </span>
-            </div>
-            <div className="h-1 rounded-full bg-slate-100 overflow-hidden mt-1">
-              <div
-                className="h-full bg-[#E3202B] rounded-full transition-all"
-                style={{ width: `${Math.min(100, metrics.flaggedTriage * 20)}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ============ AETHRIZ AI REPORT PIPELINE (LIVE COUNTS) ============ */}
-        <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#E3202B]">
-                AETHRIZ AI · CLINICAL PIPELINE
-              </span>
-              <span className="text-sm font-semibold text-[#1D1F22]">
-                Live patient &amp; consultation flow
-              </span>
-            </div>
-            <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              {metrics.totalConsults} total bookings
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B]">
-                <span>01 · PATIENTS</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-              </div>
-              <p className="text-2xl font-bold text-[#1D1F22] my-1">{metrics.platformPatients}</p>
-              <div className="h-1 bg-slate-200 rounded-full mb-1.5" />
-              <p className="text-[11px] text-[#64748B]">Registered records</p>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B]">
-                <span>02 · BOOKED</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
-              </div>
-              <p className="text-2xl font-bold text-[#1D1F22] my-1">{metrics.activePatients}</p>
-              <div className="h-1 bg-[#E3202B] rounded-full mb-1.5" />
-              <p className="text-[11px] text-[#64748B]">Assigned to you</p>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B]">
-                <span>03 · TRIAGE</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              </div>
-              <p className="text-2xl font-bold text-[#1D1F22] my-1">{metrics.flaggedTriage}</p>
-              <div className="h-1 bg-amber-500 rounded-full mb-1.5" />
-              <p className="text-[11px] text-[#64748B]">Needs review</p>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B]">
-                <span>04 · ACTIVE</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-              </div>
-              <p className="text-2xl font-bold text-[#1D1F22] my-1">{metrics.pendingConsults}</p>
-              <div className="h-1 bg-sky-500 rounded-full mb-1.5" />
-              <p className="text-[11px] text-[#64748B]">Upcoming consults</p>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B]">
-                <span>05 · COMPLETED</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              </div>
-              <p className="text-2xl font-bold text-[#1D1F22] my-1">{metrics.completedConsults}</p>
-              <div className="h-1 bg-emerald-500 rounded-full mb-1.5" />
-              <p className="text-[11px] text-[#64748B]">Signed off visits</p>
-            </div>
-          </div>
-        </div>
-
-        {/* ============ 2-COLUMN MAIN CONTENT ============ */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* LEFT COLUMN: CONSULTATIONS & FEED (8 COLS) */}
-          <div className="lg:col-span-8 space-y-5">
-            {/* UPCOMING CONSULTATIONS */}
-            <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)]">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <div className="flex items-center gap-2">
-                  <svg className="w-4 h-4 text-[#E3202B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="23 7 16 12 23 17 23 7" />
-                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
-                  </svg>
-                  <h3 className="text-sm font-semibold text-[#1D1F22]">Upcoming consultations</h3>
+        {/* 4 Clean KPI Cards */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+          {kpiCards.map((card, idx) => {
+            const Icon = card.icon;
+            return (
+              <motion.div
+                key={card.label}
+                custom={idx}
+                initial="hidden"
+                animate="visible"
+                variants={fadeUp}
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.2 }}
+                className="p-4 sm:p-5 rounded-3xl bg-white border border-slate-200/80 shadow-[0_6px_20px_rgba(29,31,34,0.03)] flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#64748B]">{card.label}</span>
+                  <span className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${card.tint}`}>
+                    <Icon className="w-4 h-4" />
+                  </span>
                 </div>
-                <span className="text-xs font-semibold text-[#64748B]">
-                  {upcomingAppointments.length} remaining
-                </span>
+                <div>
+                  <p
+                    className="text-2xl sm:text-3xl font-semibold text-[#1D1F22] tracking-tight"
+                    style={{ fontFamily: "'Inter Tight', sans-serif" }}
+                  >
+                    {card.value}
+                  </p>
+                  <p className="text-[11px] text-[#64748B] mt-0.5 truncate">{card.meta}</p>
+                </div>
+              </motion.div>
+            );
+          })}
+        </section>
+
+        {/* Clean Tabbed Workspace Navigation */}
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+          <div className="inline-flex items-center p-1 rounded-full bg-white border border-slate-200/80 shadow-2xs gap-0.5">
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  suppressHydrationWarning
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    active ? "text-white" : "text-[#64748B] hover:text-[#1D1F22]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="doc-tab-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-[#1D1F22]"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                  {typeof tab.count === "number" && (
+                    <span
+                      className={`relative z-10 px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                        active ? "bg-white/20 text-white" : "bg-slate-100 text-[#64748B]"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="hidden sm:inline text-xs text-[#64748B]">
+            {metrics.totalConsults} total bookings
+          </span>
+        </div>
+
+        {/* Tabbed Content with Smooth Transitions */}
+        <AnimatePresence mode="wait">
+          {activeTab === "overview" && (
+            <motion.div
+              key="overview"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
+            >
+              {/* Left: Upcoming Consultations */}
+              <div className="lg:col-span-8 bg-white rounded-[28px] border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] p-5 sm:p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2
+                      className="text-base font-semibold text-[#1D1F22]"
+                      style={{ fontFamily: "'Inter Tight', sans-serif" }}
+                    >
+                      Upcoming Consultations
+                    </h2>
+                    <p className="text-xs text-[#64748B]">
+                      Your next scheduled video and in-clinic visits
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-[#64748B] bg-slate-100 px-2.5 py-1 rounded-full">
+                    {upcomingAppointments.length} remaining
+                  </span>
+                </div>
+
+                {upcomingAppointments.length === 0 ? (
+                  <div className="py-12 px-6 rounded-2xl bg-[#F8FAFC] border border-dashed border-slate-200 text-center space-y-2">
+                    <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-center mx-auto text-[#94A3B8]">
+                      <Stethoscope className="w-5 h-5" />
+                    </div>
+                    <p className="text-sm font-semibold text-[#1D1F22]">Your queue is clear</p>
+                    <p className="text-xs text-[#64748B] max-w-sm mx-auto">
+                      New patient bookings will appear here automatically with their profile summary.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("schedule")}
+                      className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-[#1D1F22] hover:bg-slate-50 transition-colors cursor-pointer"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-[#E3202B]" />
+                      <span>Manage availability</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {upcomingAppointments.slice(0, 6).map((apt) => (
+                      <div
+                        key={apt.id}
+                        className="py-3.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-2xl bg-rose-50 text-[#E3202B] flex items-center justify-center font-bold text-xs flex-shrink-0">
+                            {apt.patient.initials}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="text-sm font-semibold text-[#1D1F22] truncate">
+                                {apt.patient.name}
+                              </h4>
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-[#475569]">
+                                {apt.type === "online" ? "Video" : "In-clinic"}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                              {formatApptDate(apt.appointmentDate)} · {formatApptTime(apt.appointmentDate)}
+                              {apt.patient.age !== null ? ` · ${apt.patient.age}y` : ""}
+                              {parseAppointmentNotes(apt.notes).cleanNotes
+                                ? ` · ${parseAppointmentNotes(apt.notes).cleanNotes}`
+                                : ""}
+                            </p>
+                          </div>
+                        </div>
+
+                        <Link
+                          href="/doctor/appointments"
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-[#1D1F22] hover:text-white text-xs font-semibold text-[#1D1F22] transition-colors flex-shrink-0"
+                        >
+                          <span>Open</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {upcomingAppointments.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-[#F8FAFC] border border-dashed border-slate-200 text-center space-y-2">
-                  <p className="text-sm font-semibold text-[#1D1F22]">
-                    No upcoming consultations yet (0)
-                  </p>
+              {/* Right: Priority Triage + Clean Quick Links */}
+              <div className="lg:col-span-4 space-y-5">
+                {/* Refined Obsidian AI Triage Card */}
+                <div className="p-5 sm:p-6 rounded-[28px] bg-[#111318] text-white border border-white/10 shadow-[0_18px_40px_rgba(17,19,24,0.2)] relative overflow-hidden">
+                  <div
+                    className="absolute -right-10 -top-10 w-40 h-40 rounded-full pointer-events-none"
+                    style={{
+                      background: "radial-gradient(circle, rgba(227,32,43,0.32) 0%, transparent 70%)",
+                    }}
+                  />
+
+                  <div className="relative z-10 flex items-center justify-between mb-4">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      AI Triage
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-white/90">
+                      {topTriagePatient ? topTriagePatient.severity : "Clear"}
+                    </span>
+                  </div>
+
+                  {topTriagePatient ? (
+                    <div className="relative z-10 space-y-3">
+                      <div>
+                        <h4 className="text-sm font-semibold text-white">{topTriagePatient.name}</h4>
+                        <p className="text-xs text-white/60 mt-0.5">
+                          {topTriagePatient.code} · {topTriagePatient.preferredLanguage}
+                        </p>
+                      </div>
+                      <p className="text-xs text-white/80 leading-relaxed bg-white/5 border border-white/10 rounded-xl p-3">
+                        BP: <strong className="text-rose-300">{topTriagePatient.bp || "Not set"}</strong>
+                        {topTriagePatient.medicalHistory ? ` · ${topTriagePatient.medicalHistory}` : ""}
+                        {topTriagePatient.allergies ? ` · Allergies: ${topTriagePatient.allergies}` : ""}
+                      </p>
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setTriageAcknowledged((v) => !v)}
+                          className={`flex-1 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                            triageAcknowledged
+                              ? "bg-emerald-600 text-white"
+                              : "bg-white text-[#1D1F22] hover:bg-slate-100"
+                          }`}
+                        >
+                          {triageAcknowledged && <Check className="w-3.5 h-3.5" />}
+                          <span>{triageAcknowledged ? "Acknowledged" : "Acknowledge"}</span>
+                        </button>
+                        <Link
+                          href="/doctor/patients"
+                          className="flex-1 py-2 rounded-full text-xs font-semibold border border-white/20 text-white hover:bg-white/10 text-center transition-all"
+                        >
+                          View Record
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative z-10 py-1 space-y-1.5">
+                      <p className="text-sm font-semibold text-white">No alerts right now</p>
+                      <p className="text-xs text-white/60 leading-relaxed">
+                        Flagged vitals from booked patients will appear here automatically.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Clean Quick Links */}
+                <div className="bg-white rounded-[28px] border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] p-5 space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] px-1 mb-2">
+                    Quick Access
+                  </h3>
+
+                  {[
+                    {
+                      href: "/doctor/patients",
+                      title: "Patient Directory",
+                      sub: `${metrics.activePatients} assigned`,
+                      icon: Users,
+                    },
+                    {
+                      href: "/doctor/articles",
+                      title: "Write an Article",
+                      sub: `${metrics.articlesTotal} submitted`,
+                      icon: FileText,
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className="flex items-center justify-between p-3 rounded-2xl bg-[#F8FAFC] hover:bg-slate-100/80 border border-slate-100 transition-colors group"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-8 h-8 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-[#1D1F22] group-hover:text-[#E3202B] transition-colors">
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          <div>
+                            <p className="text-xs font-semibold text-[#1D1F22]">{item.title}</p>
+                            <p className="text-[11px] text-[#64748B]">{item.sub}</p>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-3.5 h-3.5 text-[#94A3B8] group-hover:text-[#1D1F22] group-hover:translate-x-0.5 transition-all" />
+                      </Link>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("schedule")}
+                    className="w-full flex items-center justify-between p-3 rounded-2xl bg-[#F8FAFC] hover:bg-slate-100/80 border border-slate-100 transition-colors group cursor-pointer text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-8 h-8 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-[#1D1F22] group-hover:text-[#E3202B] transition-colors">
+                        <Clock className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <p className="text-xs font-semibold text-[#1D1F22]">Schedule &amp; Fees</p>
+                        <p className="text-[11px] text-[#64748B]">
+                          {scheduleSlots.length} active slots
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#94A3B8] group-hover:text-[#1D1F22] group-hover:translate-x-0.5 transition-all" />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {activeTab === "patients" && (
+            <motion.div
+              key="patients"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {consultPatients.length === 0 ? (
+                <div className="bg-white rounded-[28px] border border-slate-200/80 p-10 text-center space-y-2">
+                  <p className="text-sm font-semibold text-[#1D1F22]">No patient summaries yet</p>
                   <p className="text-xs text-[#64748B] max-w-md mx-auto">
-                    When patients book an online or in-clinic appointment with you, their profile and health summary will appear here automatically.
+                    Individual patient vitals (BP, BMI, sleep, history) appear here automatically once patients book with you.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {upcomingAppointments.slice(0, 5).map((apt) => (
-                    <div
-                      key={apt.id}
-                      className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
-                          {apt.patient.initials}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-xs font-bold text-[#1D1F22] truncate">
-                              {apt.patient.name}
-                            </h4>
-                            <span className="text-[11px] text-[#64748B]">
-                              {[
-                                apt.patient.age !== null ? `${apt.patient.age}y` : null,
-                                apt.patient.gender || null,
-                                apt.patient.preferredLanguage || null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#E3202B] font-semibold mt-0.5 truncate">
-                            {formatApptDate(apt.appointmentDate)} · {formatApptTime(apt.appointmentDate)} ·{" "}
-                            {apt.type === "online" ? "Video" : "In-clinic"}
-                            {parseAppointmentNotes(apt.notes).cleanNotes ? ` · ${parseAppointmentNotes(apt.notes).cleanNotes}` : ""}
-                          </p>
-                        </div>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  {/* LEFT: Scalable Searchable Patient List */}
+                  <div className="lg:col-span-5 bg-white rounded-[28px] border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] overflow-hidden flex flex-col">
+                    <div className="p-4 border-b border-slate-100 space-y-3">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={patientSearch}
+                          onChange={(e) => setPatientSearch(e.target.value)}
+                          placeholder="Search name, ID, history…"
+                          suppressHydrationWarning
+                          className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-[#1D1F22] placeholder-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#E3202B] transition-colors"
+                        />
+                        {patientSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setPatientSearch("")}
+                            aria-label="Clear search"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#1D1F22] p-0.5 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                      <Link
-                        href="/doctor/appointments"
-                        className="px-4 py-2 rounded-full text-xs font-semibold text-white shadow-xs hover:opacity-95 text-center cursor-pointer flex-shrink-0"
-                        style={{ background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)" }}
-                      >
-                        Open consult
-                      </Link>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(["All", "Attention", "Watch", "Optimal"] as const).map((lvl) => {
+                          const active = severityFilter === lvl;
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => setSeverityFilter(lvl)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                                active
+                                  ? "bg-[#1D1F22] text-white"
+                                  : "bg-slate-100 text-[#64748B] hover:text-[#1D1F22]"
+                              }`}
+                            >
+                              {lvl}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  ))}
+
+                    {/* Scrollable Compact Rows */}
+                    <div className="max-h-[520px] overflow-y-auto divide-y divide-slate-100">
+                      {filteredPatients.length === 0 ? (
+                        <div className="p-8 text-center text-xs text-[#64748B]">
+                          No patients match your filter.
+                        </div>
+                      ) : (
+                        filteredPatients.map((p) => {
+                          const isSelected = activePatient?.id === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setSelectedPatientId(p.id)}
+                              className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer border-l-[3px] ${
+                                isSelected
+                                  ? "bg-rose-50/70 border-l-[#E3202B]"
+                                  : "bg-white hover:bg-slate-50 border-l-transparent"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div
+                                  className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0 transition-colors ${
+                                    isSelected
+                                      ? "bg-[#E3202B] text-white"
+                                      : "bg-slate-100 text-[#1D1F22]"
+                                  }`}
+                                >
+                                  {p.initials}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-semibold text-[#1D1F22] truncate">
+                                      {p.name}
+                                    </span>
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                                        p.severity === "Attention"
+                                          ? "bg-[#E3202B]"
+                                          : p.severity === "Watch"
+                                          ? "bg-amber-500"
+                                          : "bg-emerald-500"
+                                      }`}
+                                      title={p.severity}
+                                    />
+                                  </div>
+                                  <p className="text-[11px] text-[#64748B] truncate mt-0.5">
+                                    {p.code} · {p.appointmentCount}{" "}
+                                    {p.appointmentCount === 1 ? "visit" : "visits"}
+                                  </p>
+                                </div>
+                              </div>
+                              <ChevronRight
+                                className={`w-4 h-4 flex-shrink-0 transition-transform ${
+                                  isSelected ? "text-[#E3202B] translate-x-0.5" : "text-[#CBD5E1]"
+                                }`}
+                              />
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-slate-100 text-[11px] text-[#64748B] flex items-center justify-between">
+                      <span>
+                        Showing <strong className="text-[#1D1F22]">{filteredPatients.length}</strong> of{" "}
+                        {consultPatients.length}
+                      </span>
+                      <span>Click to view details</span>
+                    </div>
+                  </div>
+
+                  {/* RIGHT: Selected Individual Patient Details & Graphs */}
+                  <div className="lg:col-span-7 lg:sticky lg:top-24">
+                    <AnimatePresence mode="wait">
+                      {activePatient ? (() => {
+                        const p = activePatient;
+                        const sysBp = parseBpSystolic(p.bp);
+                        const bpPct = sysBp !== null ? clampPct(sysBp, 80, 180) : 0;
+                        const bpColor =
+                          sysBp === null
+                            ? "bg-slate-200"
+                            : sysBp < 120
+                            ? "bg-emerald-500"
+                            : sysBp < 140
+                            ? "bg-amber-500"
+                            : "bg-[#E3202B]";
+
+                        const bmiVal = typeof p.bmi === "number" ? p.bmi : null;
+                        const bmiPct = bmiVal !== null ? clampPct(bmiVal, 14, 36) : 0;
+                        const bmiColor =
+                          bmiVal === null
+                            ? "bg-slate-200"
+                            : bmiVal >= 18.5 && bmiVal <= 24.9
+                            ? "bg-emerald-500"
+                            : bmiVal < 30
+                            ? "bg-amber-500"
+                            : "bg-[#E3202B]";
+
+                        const sleepVal = typeof p.sleepHours === "number" ? p.sleepHours : null;
+                        const sleepPct = sleepVal !== null ? clampPct(sleepVal, 0, 10) : 0;
+                        const sleepColor =
+                          sleepVal === null
+                            ? "bg-slate-200"
+                            : sleepVal >= 7 && sleepVal <= 9
+                            ? "bg-emerald-500"
+                            : sleepVal >= 5
+                            ? "bg-amber-500"
+                            : "bg-[#E3202B]";
+
+                        const vitalsGraph = [
+                          {
+                            label: "Blood Pressure",
+                            display: p.bp || "Not recorded",
+                            range: "Target <120/80",
+                            pct: bpPct,
+                            color: bpColor,
+                            hasData: sysBp !== null,
+                          },
+                          {
+                            label: "BMI",
+                            display: bmiVal !== null ? `${bmiVal} kg/m²` : "Not recorded",
+                            range: "Target 18.5–24.9",
+                            pct: bmiPct,
+                            color: bmiColor,
+                            hasData: bmiVal !== null,
+                          },
+                          {
+                            label: "Sleep",
+                            display: sleepVal !== null ? `${sleepVal}h / night` : "Not recorded",
+                            range: "Target 7–9h",
+                            pct: sleepPct,
+                            color: sleepColor,
+                            hasData: sleepVal !== null,
+                          },
+                        ];
+
+                        return (
+                          <motion.article
+                            key={p.id}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                            className="p-5 sm:p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-5"
+                          >
+                            {/* Patient Header */}
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                              <div className="flex items-center gap-3.5 min-w-0">
+                                <div className="w-12 h-12 rounded-2xl bg-[#1D1F22] text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
+                                  {p.initials}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <h3
+                                      className="text-lg font-semibold text-[#1D1F22] truncate"
+                                      style={{ fontFamily: "'Inter Tight', sans-serif" }}
+                                    >
+                                      {p.name}
+                                    </h3>
+                                    <span
+                                      className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                                        p.severity === "Attention"
+                                          ? "bg-red-50 text-[#E3202B] border border-red-100"
+                                          : p.severity === "Watch"
+                                          ? "bg-amber-50 text-amber-700 border border-amber-100"
+                                          : "bg-emerald-50 text-emerald-700 border border-emerald-100"
+                                      }`}
+                                    >
+                                      {p.severity}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-[#64748B] mt-0.5">
+                                    {[
+                                      p.code,
+                                      p.age !== null ? `${p.age} yrs` : null,
+                                      p.gender || null,
+                                      p.preferredLanguage || null,
+                                      `${p.appointmentCount} ${p.appointmentCount === 1 ? "visit" : "visits"}`,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <Link
+                                href="/doctor/patients"
+                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold transition-colors flex-shrink-0 w-fit"
+                              >
+                                <span>Full Record</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                            </div>
+
+                            {/* Contact Line */}
+                            {(p.email || p.phone) && (
+                              <div className="flex flex-wrap items-center gap-4 text-xs text-[#475569]">
+                                {p.email && (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Mail className="w-3.5 h-3.5 text-[#94A3B8]" />
+                                    {p.email}
+                                  </span>
+                                )}
+                                {p.phone && (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Phone className="w-3.5 h-3.5 text-[#94A3B8]" />
+                                    {p.phone}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Individual Vitals Bar Graphs */}
+                            <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-100 space-y-3.5">
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] block">
+                                Individual Vitals
+                              </span>
+                              {vitalsGraph.map((metric) => (
+                                <div key={metric.label} className="space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2 text-xs">
+                                    <span className="font-medium text-[#1D1F22]">
+                                      {metric.label}
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[10.5px] text-[#94A3B8] hidden sm:inline">
+                                        {metric.range}
+                                      </span>
+                                      <span className="font-semibold text-[#1D1F22]">
+                                        {metric.display}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="h-2.5 rounded-full bg-white border border-slate-200/70 overflow-hidden">
+                                    {metric.hasData ? (
+                                      <motion.div
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${metric.pct}%` }}
+                                        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                                        className={`h-full rounded-full ${metric.color}`}
+                                      />
+                                    ) : null}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* Lifestyle & Clinical Notes */}
+                            <div className="space-y-3 text-xs">
+                              {(p.diet || p.activity || p.goals?.length > 0) && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {p.diet && (
+                                    <span className="px-3 py-1 rounded-full bg-slate-100 text-[#475569] font-medium">
+                                      Diet: {p.diet}
+                                    </span>
+                                  )}
+                                  {p.activity && (
+                                    <span className="px-3 py-1 rounded-full bg-slate-100 text-[#475569] font-medium">
+                                      Activity: {p.activity}
+                                    </span>
+                                  )}
+                                  {p.goals?.map((g) => (
+                                    <span
+                                      key={g}
+                                      className="px-3 py-1 rounded-full bg-rose-50 text-[#E3202B] font-medium"
+                                    >
+                                      {g}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              {p.allergies && (
+                                <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/70 text-[#475569]">
+                                  <strong className="text-amber-900">Allergies:</strong> {p.allergies}
+                                </div>
+                              )}
+
+                              {p.medicalHistory && (
+                                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/70 text-[#475569] leading-relaxed">
+                                  <strong className="text-[#1D1F22]">Medical History:</strong>{" "}
+                                  {p.medicalHistory}
+                                </div>
+                              )}
+                            </div>
+                          </motion.article>
+                        );
+                      })() : (
+                        <motion.div
+                          key="no-selection"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          className="bg-white rounded-[28px] border border-slate-200/80 p-10 text-center text-xs text-[#64748B]"
+                        >
+                          Select a patient from the list to inspect their details and vitals graph.
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 </div>
               )}
-            </div>
+            </motion.div>
+          )}
 
-            {/* SCHEDULE & BOOKING FEE SETTINGS */}
-            <form
+          {activeTab === "schedule" && (
+            <motion.form
+              key="schedule"
               id="schedule-settings"
               onSubmit={handleSaveScheduleAndFees}
-              className="p-5 sm:p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-5"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-white rounded-[28px] border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] p-5 sm:p-7 space-y-6 max-w-3xl"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#1D1F22]">
-                    Schedule &amp; Booking Fees
-                  </h3>
-                  <p className="text-[11.5px] text-[#64748B]">
-                    Configure your consultation booking amount (₹) and available meeting time slots
+                  <h2
+                    className="text-base font-semibold text-[#1D1F22]"
+                    style={{ fontFamily: "'Inter Tight', sans-serif" }}
+                  >
+                    Schedule &amp; Consultation Fees
+                  </h2>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Update your booking fees (₹) and available patient time slots.
                   </p>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-[#E3202B] border border-rose-200">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#E3202B] border border-rose-100">
                   {scheduleSlots.length} active slots
                 </span>
               </div>
 
-              {settingsNotice && (
-                <div
-                  className={`p-3 rounded-2xl text-xs font-semibold border ${
-                    settingsNotice.type === "success"
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-rose-50 border-rose-200 text-[#E3202B]"
-                  }`}
-                >
-                  {settingsNotice.text}
-                </div>
-              )}
+              <AnimatePresence>
+                {settingsNotice && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    className={`p-3 rounded-2xl text-xs font-semibold border ${
+                      settingsNotice.type === "success"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : "bg-rose-50 border-rose-200 text-[#E3202B]"
+                    }`}
+                  >
+                    {settingsNotice.text}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-              {/* Booking Fee Inputs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#1D1F22] mb-1">
+                  <label className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
                     Video Consultation Fee (₹)
                   </label>
                   <input
                     type="number"
                     min={0}
                     step={50}
+                    suppressHydrationWarning
                     value={videoFeeInput}
                     onChange={(e) => setVideoFeeInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white text-sm font-semibold text-[#1D1F22] focus:outline-none focus:border-[#E3202B]"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white text-sm font-semibold text-[#1D1F22] focus:outline-none focus:border-[#E3202B] transition-colors"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#1D1F22] mb-1">
-                    In-Clinic Booking Fee (₹)
+                  <label className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
+                    In-Clinic Consultation Fee (₹)
                   </label>
                   <input
                     type="number"
                     min={0}
                     step={50}
+                    suppressHydrationWarning
                     value={clinicFeeInput}
                     onChange={(e) => setClinicFeeInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white text-sm font-semibold text-[#1D1F22] focus:outline-none focus:border-[#E3202B]"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white text-sm font-semibold text-[#1D1F22] focus:outline-none focus:border-[#E3202B] transition-colors"
                   />
                 </div>
               </div>
 
-              {/* Meeting Time Slots Picker */}
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-[#1D1F22]">
-                    Available Meeting Times
+                    Available Time Slots
                   </label>
                   <div className="flex items-center gap-2">
                     <input
                       type="time"
+                      suppressHydrationWarning
                       value={customTimeInput}
                       onChange={(e) => setCustomTimeInput(e.target.value)}
                       className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-[#1D1F22]"
@@ -643,9 +1141,10 @@ export default function DoctorPortalPage() {
                     <button
                       type="button"
                       onClick={handleAddCustomSlot}
-                      className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#1D1F22] cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#1D1F22] cursor-pointer transition-colors"
                     >
-                      + Add Time
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Slot</span>
                     </button>
                   </div>
                 </div>
@@ -654,311 +1153,40 @@ export default function DoctorPortalPage() {
                   {sortSlotLabels([...DEFAULT_DOCTOR_SLOTS, ...scheduleSlots]).map((slot) => {
                     const active = scheduleSlots.includes(slot);
                     return (
-                      <button
+                      <motion.button
                         key={slot}
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => toggleScheduleSlot(slot)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                           active
                             ? "bg-[#1D1F22] text-white border-[#1D1F22]"
                             : "bg-[#F8FAFC] text-[#64748B] border-slate-200 hover:bg-slate-100"
                         }`}
                       >
                         {slot}
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="flex justify-end pt-1">
+              <div className="flex justify-end pt-2 border-t border-slate-100">
                 <button
                   type="submit"
                   disabled={savingSettings}
-                  className="px-5 py-2.5 rounded-full text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer"
-                  style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
+                  suppressHydrationWarning
+                  className="px-6 py-2.5 rounded-full text-xs font-semibold text-white bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 shadow-sm transition-colors cursor-pointer"
                 >
-                  {savingSettings ? "Saving..." : "Save Schedule & Fees"}
+                  {savingSettings ? "Saving…" : "Save Schedule & Fees"}
                 </button>
               </div>
-            </form>
+            </motion.form>
+          )}
+        </AnimatePresence>
 
-            {/* AI PATIENT ANALYSIS FEED */}
-            <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-[#1D1F22]">Patient health feed</h3>
-                  <p className="text-[11.5px] text-[#64748B]">
-                    Live vitals &amp; profile summaries from your booked patients
-                  </p>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live
-                </span>
-              </div>
-
-              {consultPatients.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-[#F8FAFC] border border-dashed border-slate-200 text-center space-y-2">
-                  <p className="text-sm font-semibold text-[#1D1F22]">
-                    No patient summaries synced yet (0)
-                  </p>
-                  <p className="text-xs text-[#64748B] max-w-md mx-auto">
-                    Patient vitals (BP, BMI, diet, sleep, medical history) appear here as soon as patients book a visit with you.
-                  </p>
-                </div>
-              ) : (
-                consultPatients.slice(0, 4).map((p) => (
-                  <div
-                    key={p.id}
-                    className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-[#1D1F22]">{p.name}</span>
-                        <span className="text-[11px] text-[#64748B] font-mono">{p.code}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
-                            p.severity === "Attention"
-                              ? "bg-red-100 text-[#E3202B]"
-                              : p.severity === "Watch"
-                                ? "bg-amber-100 text-amber-700"
-                                : "bg-emerald-100 text-emerald-700"
-                          }`}
-                        >
-                          {p.severity}
-                        </span>
-                      </div>
-                      <span className="text-[11px] text-[#94A3B8]">
-                        {p.appointmentCount} {p.appointmentCount === 1 ? "visit" : "visits"}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
-                      <div className="p-2.5 rounded-xl bg-white border border-slate-200/80">
-                        <span className="text-[11px] text-[#64748B]">Blood Pressure</span>
-                        <p className="text-sm font-bold text-[#1D1F22]">{p.bp || "Not recorded"}</p>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white border border-slate-200/80">
-                        <span className="text-[11px] text-[#64748B]">BMI</span>
-                        <p className="text-sm font-bold text-[#1D1F22]">
-                          {p.bmi !== null ? `${p.bmi} kg/m²` : "Not recorded"}
-                        </p>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white border border-slate-200/80">
-                        <span className="text-[11px] text-[#64748B]">Sleep &amp; Diet</span>
-                        <p className="text-sm font-bold text-[#1D1F22] truncate">
-                          {p.sleepHours ? `${p.sleepHours}h` : "—"} · {p.diet || "Standard"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {p.medicalHistory && (
-                      <p className="text-xs text-[#475569]">History: {p.medicalHistory}</p>
-                    )}
-
-                    <Link
-                      href="/doctor/patients"
-                      className="block w-full py-2.5 rounded-xl text-center text-xs font-semibold text-white cursor-pointer hover:opacity-95 transition-all shadow-xs"
-                      style={{ background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)" }}
-                    >
-                      Open patient record
-                    </Link>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN: TRIAGE & COHORT (4 COLS) */}
-          <div className="lg:col-span-4 space-y-5">
-            {/* CARD: AI TRIAGE */}
-            <div className="p-6 rounded-[28px] bg-[#111216] text-white border border-white/10 shadow-[0_24px_50px_rgba(0,0,0,0.3)] relative overflow-hidden">
-              <div
-                className="absolute -right-12 -top-12 w-48 h-48 rounded-full pointer-events-none"
-                style={{
-                  background: "radial-gradient(circle, rgba(227,32,43,0.35) 0%, transparent 70%)",
-                }}
-              />
-
-              <div className="relative z-10 flex items-center justify-between mb-4">
-                <span className="text-xs font-mono uppercase tracking-wider text-[#E3202B] font-bold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#E3202B] ae-pulse-glow" />
-                  AI triage
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-950 text-red-300 border border-red-800">
-                  {topTriagePatient ? topTriagePatient.severity : "Clear"}
-                </span>
-              </div>
-
-              {topTriagePatient ? (
-                <div className="relative z-10 space-y-3">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-red-500/20 text-[#E3202B] flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-white">{topTriagePatient.name}</h4>
-                      <p className="text-[11px] text-white/60">
-                        {topTriagePatient.code} · {topTriagePatient.preferredLanguage}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-white/80 leading-relaxed">
-                    BP: <span className="text-[#FF8A90] font-semibold">{topTriagePatient.bp || "Not set"}</span>
-                    {topTriagePatient.medicalHistory
-                      ? ` · History: ${topTriagePatient.medicalHistory}`
-                      : ""}
-                    {topTriagePatient.allergies
-                      ? ` · Allergies: ${topTriagePatient.allergies}`
-                      : ""}
-                  </p>
-
-                  <div className="flex items-center gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setTriageAcknowledged((v) => !v)}
-                      className={`flex-1 py-2.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                        triageAcknowledged
-                          ? "bg-emerald-600 text-white"
-                          : "bg-white text-[#1D1F22] hover:bg-slate-100 shadow-xs"
-                      }`}
-                    >
-                      {triageAcknowledged ? "✓ Acknowledged" : "Acknowledge"}
-                    </button>
-                    <Link
-                      href="/doctor/appointments"
-                      className="flex-1 py-2.5 rounded-full text-xs font-semibold border border-white/20 text-white hover:bg-white/10 text-center transition-all cursor-pointer"
-                    >
-                      View Appointments
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                <div className="relative z-10 space-y-2 py-2">
-                  <p className="text-xs font-semibold text-white">0 triage alerts right now</p>
-                  <p className="text-[11px] text-white/60 leading-relaxed">
-                    Flagged vitals and patient risk patterns from your consultations will surface here automatically.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* CARD: QUICK ACTIONS */}
-            <div className="p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)]">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-3">
-                Quick actions
-              </h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Link
-                  href="/doctor/appointments"
-                  className="p-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 hover:bg-slate-100 transition-all cursor-pointer block"
-                >
-                  <svg className="w-4 h-4 text-[#E3202B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
-                  </svg>
-                  <h4 className="text-xs font-bold text-[#1D1F22] mt-1.5">Appointments</h4>
-                  <p className="text-[10px] text-[#64748B]">{metrics.pendingConsults} active</p>
-                </Link>
-
-                <a
-                  href="#schedule-settings"
-                  className="p-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 hover:bg-slate-100 transition-all cursor-pointer block"
-                >
-                  <svg className="w-4 h-4 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
-                  <h4 className="text-xs font-bold text-[#1D1F22] mt-1.5">Schedule &amp; Fees</h4>
-                  <p className="text-[10px] text-[#64748B]">Slots &amp; pricing</p>
-                </a>
-
-                <Link
-                  href="/doctor/articles"
-                  className="p-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 hover:bg-slate-100 transition-all cursor-pointer block"
-                >
-                  <svg className="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                  </svg>
-                  <h4 className="text-xs font-bold text-[#1D1F22] mt-1.5">Write article</h4>
-                  <p className="text-[10px] text-[#64748B]">{metrics.articlesTotal} submitted</p>
-                </Link>
-
-                <Link
-                  href="/doctor/patients"
-                  className="p-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 hover:bg-slate-100 transition-all cursor-pointer block"
-                >
-                  <svg className="w-4 h-4 text-[#E3202B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                  </svg>
-                  <h4 className="text-xs font-bold text-[#1D1F22] mt-1.5">Patient directory</h4>
-                  <p className="text-[10px] text-[#64748B]">{metrics.activePatients} assigned</p>
-                </Link>
-              </div>
-            </div>
-
-            {/* CARD: COHORT SNAPSHOT */}
-            <div className="p-6 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] text-center">
-              <h3 className="text-xs font-semibold text-[#1D1F22]">Cohort snapshot</h3>
-              <p className="text-[11px] text-[#64748B]">
-                Your {metrics.activePatients} active {metrics.activePatients === 1 ? "patient" : "patients"}
-              </p>
-
-              <div className="relative w-28 h-28 mx-auto my-4 flex items-center justify-center">
-                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="38" className="stroke-slate-100" strokeWidth="6" fill="none" />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="38"
-                    stroke="#E3202B"
-                    strokeWidth="6"
-                    strokeDasharray={2 * Math.PI * 38}
-                    strokeDashoffset={
-                      metrics.activePatients > 0 ? 2 * Math.PI * 38 * 0.25 : 2 * Math.PI * 38
-                    }
-                    strokeLinecap="round"
-                    fill="none"
-                  />
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-2xl font-extrabold text-[#1D1F22]">
-                    {metrics.activePatients}
-                  </span>
-                  <span className="text-[10px] text-[#64748B] font-mono">assigned</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
-                <div>
-                  <p className="text-xs font-bold text-[#1D1F22]">{cohortAverages.avgBmi}</p>
-                  <span className="text-[10px] text-[#64748B]">avg BMI</span>
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-amber-600">{cohortAverages.avgSleep}</p>
-                  <span className="text-[10px] text-[#64748B]">avg sleep</span>
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#E3202B]">{cohortAverages.attentionCount}</p>
-                  <span className="text-[10px] text-[#64748B]">attention</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <p className="text-center text-xs text-[#94A3B8] pt-4">
-          AI outputs support clinical judgement and are never used to diagnose or prescribe without a doctor&apos;s review.
+        <p className="text-center text-[11px] text-[#94A3B8] pt-2">
+          AI outputs support clinical judgement and do not diagnose or prescribe without a doctor&apos;s review.
         </p>
       </main>
     </div>

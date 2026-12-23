@@ -55,7 +55,6 @@ const PATIENT_ROUTES = [
   "/dashboard",
   "/health-analysis",
   "/health-check-in",
-  "/food-scanner",
   "/body-explorer",
   "/doctors",
   "/booking",

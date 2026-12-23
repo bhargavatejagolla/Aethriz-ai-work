@@ -16,7 +16,6 @@ export type PatientNavTab =
   | "analysis"
   | "doctors"
   | "bookings"
-  | "food-scanner"
   | "body-explorer"
   | "stories"
   | "subscription";

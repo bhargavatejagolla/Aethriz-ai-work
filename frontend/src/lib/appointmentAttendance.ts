@@ -31,8 +31,28 @@ export interface AppointmentAttendanceMeta {
   finePaidAt?: string;
 }
 
+export const JOIN_EARLY_MINUTES = 5;
 export const MISSED_GRACE_MINUTES = 5;
 export const PATIENT_MISSED_FINE_INR = 200;
+
+export function getJoinWindowState(
+  scheduledAtIso: string,
+  nowMs: number = Date.now()
+): { canJoin: boolean; minutesUntilJoin: number } {
+  const scheduledMs = new Date(scheduledAtIso).getTime();
+  if (Number.isNaN(scheduledMs)) {
+    return { canJoin: false, minutesUntilJoin: 0 };
+  }
+  const openAtMs = scheduledMs - JOIN_EARLY_MINUTES * 60 * 1000;
+  const diffMs = openAtMs - nowMs;
+  if (diffMs <= 0) {
+    return { canJoin: true, minutesUntilJoin: 0 };
+  }
+  return {
+    canJoin: false,
+    minutesUntilJoin: Math.ceil(diffMs / 60000),
+  };
+}
 
 export const DOCTOR_MISSED_REASON_PRESETS = [
   "Doctor is busy in clinic",

@@ -16,6 +16,7 @@ import { getSession, getAuthHeaders } from "@/lib/auth";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import {
   evaluateAppointmentAttendance,
+  JOIN_EARLY_MINUTES,
   parseSlotLabel,
   PATIENT_MISSED_FINE_INR,
   PATIENT_MISSED_REASON_PRESETS,
@@ -295,7 +296,7 @@ export default function PatientMissedConsultBanner({
         });
         const meetingStarted = new Date(appt.scheduledAt).getTime() <= Date.now();
         const canJoin =
-          !evalInfo.patientJoined && evalInfo.minutesPastScheduled >= -15;
+          !evalInfo.patientJoined && evalInfo.minutesPastScheduled >= -JOIN_EARLY_MINUTES;
 
         return (
           <div

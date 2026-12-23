@@ -76,7 +76,7 @@ export default function PersonalSuggestionBox({
               Personal Suggestion
             </h2>
             <p className="text-xs text-[#545B61]">
-              Common context box — AETHRIZ AI reads these notes across Health Analysis, Food Scanner, and AI Chat.
+              Common context box — AETHRIZ AI reads these notes across Health Analysis and AI Chat.
             </p>
           </div>
         </div>

@@ -133,7 +133,7 @@ function buildPersonalizedClinicalReply(prompt: string, ctx: HealthContext): {
       reply: `Based on your current health score (${score}/100), HbA1c (${hba1c}%), and BMI (${bmi}), a balanced anti-inflammatory plate works best: half non-starchy vegetables, one quarter lean protein, and one quarter high-fiber complex carbs.`,
       actionTips: [
         "Start meals with fiber/vegetables before eating rice, bread, or starches",
-        "Use the AETHRIZ Food Scanner before meals to check glycemic impact",
+        "Pair carbohydrates with protein and healthy fats to steady blood glucose",
         "Space dinner at least 2.5–3 hours before sleep for better overnight glucose recovery",
       ],
     };

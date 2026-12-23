@@ -8,7 +8,7 @@ import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import DoctorFeedbackModal from "@/components/appointments/DoctorFeedbackModal";
-import { parseAppointmentNotes, parseSlotLabel, sortSlotLabels } from "@/lib/appointmentAttendance";
+import { getJoinWindowState, JOIN_EARLY_MINUTES, parseAppointmentNotes, parseSlotLabel, sortSlotLabels } from "@/lib/appointmentAttendance";
 import { getSession, getAuthHeaders, UserProfile } from "@/lib/auth";
 import {
   getLatestHealthReport,
@@ -339,6 +339,7 @@ function BookingPageContent() {
   >([]);
   const [loadingMyBookings, setLoadingMyBookings] = useState(false);
   const [showPastBookings, setShowPastBookings] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [activeVideoBooking, setActiveVideoBooking] = useState<{
     id: string;
     doctorName: string;
@@ -388,6 +389,8 @@ function BookingPageContent() {
 
   useEffect(() => {
     void loadMyBookings();
+    const tick = window.setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => window.clearInterval(tick);
   }, []);
 
   // Animated Booking Confirmation State
@@ -578,55 +581,43 @@ function BookingPageContent() {
           </h1>
         </div>
 
-        {/* ============ MY BOOKED CONSULTATIONS (LIVE FROM SUPABASE) ============ */}
-        <div className="bg-white rounded-[26px] p-5 sm:p-6 border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-[#1D1F22]">
-                My booked consultations ({myBookings.length})
-              </h2>
-              <p className="text-[11.5px] text-[#64748B]">
-                Live appointments scheduled with AETHRIZ clinicians
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadMyBookings()}
-              className="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 text-xs font-semibold text-[#1D1F22] transition-colors cursor-pointer"
-            >
-              {loadingMyBookings ? "Refreshing..." : "Refresh"}
-            </button>
-          </div>
+        {/* ============ MY BOOKED CONSULTATIONS (SHOWN ONLY WHEN A MEETING IS SCHEDULED) ============ */}
+        {activeBooking && (() => {
+          const activeList = myBookings
+            .filter((b) => b.status === "confirmed" || b.status === "pending")
+            .sort(
+              (a, b) =>
+                new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()
+            );
+          const pastList = myBookings.filter(
+            (b) => b.status !== "confirmed" && b.status !== "pending"
+          );
+          const visibleList = showPastBookings
+            ? [...activeList, ...pastList]
+            : activeList;
 
-          {myBookings.length === 0 ? (
-            <p className="text-xs text-[#64748B] bg-[#F8FAFC] border border-dashed border-slate-200 rounded-2xl p-4">
-              You have no booked consultations yet (0). Pick a doctor, date, and time below to book your first visit.
-            </p>
-          ) : (
-            (() => {
-              const activeList = myBookings
-                .filter((b) => b.status === "confirmed" || b.status === "pending")
-                .sort(
-                  (a, b) =>
-                    new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()
-                );
-              const pastList = myBookings.filter(
-                (b) => b.status !== "confirmed" && b.status !== "pending"
-              );
-              const visibleList = showPastBookings
-                ? [...activeList, ...pastList]
-                : activeList;
+          return (
+            <div className="bg-white rounded-[26px] p-5 sm:p-6 border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-[#1D1F22]">
+                    My booked consultations ({activeList.length})
+                  </h2>
+                  <p className="text-[11.5px] text-[#64748B]">
+                    Live appointments scheduled with AETHRIZ clinicians
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadMyBookings()}
+                  className="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 text-xs font-semibold text-[#1D1F22] transition-colors cursor-pointer"
+                >
+                  {loadingMyBookings ? "Refreshing..." : "Refresh"}
+                </button>
+              </div>
 
-              return (
-                <div className="space-y-3">
-                  {activeList.length === 0 && !showPastBookings && (
-                    <p className="text-xs text-[#64748B] bg-[#F8FAFC] border border-dashed border-slate-200 rounded-2xl p-3.5">
-                      No active upcoming consultations.
-                    </p>
-                  )}
-
-                  {visibleList.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {visibleList.map((b) => {
                         const dt = new Date(b.scheduledAt);
                         const when = Number.isNaN(dt.getTime())
@@ -666,27 +657,39 @@ function BookingPageContent() {
                                 {parseAppointmentNotes(b.notes).cleanNotes}
                               </p>
                             )}
-                            {b.type !== "offline" && b.status !== "cancelled" && b.status !== "completed" && (
-                              <div className="pt-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveVideoBooking({
-                                      id: b.id,
-                                      doctorName: b.doctorName,
-                                      doctorSpecialty: b.doctorSpecialty,
-                                      scheduledAt: when,
-                                    });
-                                  }}
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#c81922] text-white text-[11px] font-semibold transition-colors cursor-pointer"
-                                >
-                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                  </svg>
-                                  Join Video Room
-                                </button>
-                              </div>
-                            )}
+                            {b.type !== "offline" && b.status !== "cancelled" && b.status !== "completed" && (() => {
+                              const joinWindow = getJoinWindowState(b.scheduledAt, nowMs);
+                              return (
+                                <div className="pt-1">
+                                  <button
+                                    type="button"
+                                    disabled={!joinWindow.canJoin}
+                                    onClick={() => {
+                                      if (!joinWindow.canJoin) return;
+                                      setActiveVideoBooking({
+                                        id: b.id,
+                                        doctorName: b.doctorName,
+                                        doctorSpecialty: b.doctorSpecialty,
+                                        scheduledAt: when,
+                                      });
+                                    }}
+                                    title={
+                                      joinWindow.canJoin
+                                        ? "Join your scheduled video consultation"
+                                        : `Join opens ${JOIN_EARLY_MINUTES} minutes before the scheduled time`
+                                    }
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#c81922] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                                  >
+                                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                    </svg>
+                                    {joinWindow.canJoin
+                                      ? "Join Video Room"
+                                      : `Opens ${JOIN_EARLY_MINUTES}m before`}
+                                  </button>
+                                </div>
+                              );
+                            })()}
                             {(() => {
                               const parsedMeta = parseAppointmentNotes(b.notes).meta;
                               const canReview =
@@ -730,7 +733,6 @@ function BookingPageContent() {
                         );
                       })}
                     </div>
-                  )}
 
                   {pastList.length > 0 && (
                     <button
@@ -744,10 +746,9 @@ function BookingPageContent() {
                     </button>
                   )}
                 </div>
-              );
-            })()
-          )}
-        </div>
+            </div>
+          );
+        })()}
 
         <PatientMissedConsultBanner
           onUpdated={() => {
