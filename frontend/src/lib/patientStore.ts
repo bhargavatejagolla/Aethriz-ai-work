@@ -39,13 +39,28 @@ export interface PatientBookingRecord {
   createdAt: string;
 }
 
-const REPORT_KEY = "aethriz_latest_health_report";
-const BOOKINGS_KEY = "aethriz_patient_bookings";
+const LEGACY_REPORT_KEY = "aethriz_latest_health_report";
+const LEGACY_BOOKINGS_KEY = "aethriz_patient_bookings";
+
+function getActiveUserId(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const raw = localStorage.getItem("aethriz_session");
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { id?: unknown };
+    return typeof parsed?.id === "string" ? parsed.id : "";
+  } catch {
+    return "";
+  }
+}
 
 export function saveLatestHealthReport(report: PatientHealthReport): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(REPORT_KEY, JSON.stringify(report));
+    const uid = getActiveUserId();
+    localStorage.removeItem(LEGACY_REPORT_KEY);
+    if (!uid) return;
+    localStorage.setItem(`${LEGACY_REPORT_KEY}_${uid}`, JSON.stringify(report));
   } catch {
     // ignore storage quota errors
   }
@@ -54,7 +69,9 @@ export function saveLatestHealthReport(report: PatientHealthReport): void {
 export function getLatestHealthReport(): PatientHealthReport | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(REPORT_KEY);
+    const uid = getActiveUserId();
+    if (!uid) return null;
+    const raw = localStorage.getItem(`${LEGACY_REPORT_KEY}_${uid}`);
     return raw ? (JSON.parse(raw) as PatientHealthReport) : null;
   } catch {
     return null;
@@ -64,8 +81,11 @@ export function getLatestHealthReport(): PatientHealthReport | null {
 export function savePatientBooking(booking: PatientBookingRecord): void {
   if (typeof window === "undefined") return;
   try {
+    const uid = getActiveUserId();
+    localStorage.removeItem(LEGACY_BOOKINGS_KEY);
+    if (!uid) return;
     const existing = getPatientBookings();
-    localStorage.setItem(BOOKINGS_KEY, JSON.stringify([booking, ...existing]));
+    localStorage.setItem(`${LEGACY_BOOKINGS_KEY}_${uid}`, JSON.stringify([booking, ...existing]));
   } catch {
     // ignore storage quota errors
   }
@@ -74,7 +94,9 @@ export function savePatientBooking(booking: PatientBookingRecord): void {
 export function getPatientBookings(): PatientBookingRecord[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(BOOKINGS_KEY);
+    const uid = getActiveUserId();
+    if (!uid) return [];
+    const raw = localStorage.getItem(`${LEGACY_BOOKINGS_KEY}_${uid}`);
     return raw ? (JSON.parse(raw) as PatientBookingRecord[]) : [];
   } catch {
     return [];
