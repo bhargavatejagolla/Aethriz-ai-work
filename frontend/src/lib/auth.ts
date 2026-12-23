@@ -143,6 +143,26 @@ export function clearSession() {
   if (typeof window === "undefined") return;
   localStorage.removeItem("aethriz_session");
   localStorage.removeItem("aethriz_auth_user");
+  localStorage.removeItem("aethriz_personal_suggestion");
+  localStorage.removeItem("aethriz_latest_health_report");
+  localStorage.removeItem("aethriz_patient_bookings");
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (
+        k &&
+        (k.startsWith("aethriz_personal_suggestion_") ||
+          k.startsWith("aethriz_latest_health_report_") ||
+          k.startsWith("aethriz_patient_bookings_"))
+      ) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // ignore
+  }
   window.dispatchEvent(new Event("aethriz-session-change"));
 }
 
@@ -203,6 +223,7 @@ export async function fetchCurrentSession(): Promise<{
         email: doc?.email || dbUserRow?.email || user.email || "",
         phone: doc?.phone || user.phone || (meta.phone as string) || undefined,
         role: "doctor",
+        avatar: doc?.profileImage || (meta.avatar_url as string) || undefined,
         specialty: doc?.specialization || (meta.specialty as string) || undefined,
         medicalRegNo: doc?.registrationNo || (meta.medicalRegNo as string) || undefined,
         hospital: doc?.hospital || (meta.hospital as string) || undefined,
@@ -248,6 +269,7 @@ export async function fetchCurrentSession(): Promise<{
       email: pProf?.email || user.email || "",
       phone: pProf?.phone || user.phone || undefined,
       role: resolvedRole,
+      avatar: pProf?.profileImage || (meta.avatar_url as string) || undefined,
       diet: pHealth?.diet || (meta.diet as string) || undefined,
       goals: Array.isArray(pHealth?.goals)
         ? pHealth.goals

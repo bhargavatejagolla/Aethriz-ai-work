@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
+import DoctorSettingsEditor from "@/components/doctor/DoctorSettingsEditor";
 import { getSession } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -33,6 +34,7 @@ interface DoctorFullProfile {
   institute: string;
   registrationNumber: string;
   fellowship: string;
+  profileImage?: string | null;
   reviews?: Array<{
     id: string;
     rating: number;
@@ -311,6 +313,7 @@ function DoctorProfileInner() {
   const [messageText, setMessageText] = useState("");
   const [messageSent, setMessageSent] = useState(false);
   const [isDoctorSession, setIsDoctorSession] = useState(false);
+  const [isOwnDoctorProfile, setIsOwnDoctorProfile] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -320,6 +323,11 @@ function DoctorProfileInner() {
       if (!active) return;
       if (session?.role === "doctor") {
         setIsDoctorSession(true);
+        if (!paramId || paramId === session.id) {
+          setIsOwnDoctorProfile(true);
+          setIsLoadingProfile(false);
+          return;
+        }
       }
 
       // If URL points to a static sample profile slug, display it directly
@@ -358,6 +366,11 @@ function DoctorProfileInner() {
         setNotFound(false);
 
         const d = json.doctor;
+        if (session?.role === "doctor" && (d.userId === session.id || d.id === session.id)) {
+          setIsOwnDoctorProfile(true);
+          setIsLoadingProfile(false);
+          return;
+        }
         const cleanName = String(d.name || "Clinician");
         const initials =
           cleanName
@@ -400,6 +413,7 @@ function DoctorProfileInner() {
           institute: d.hospital || "AETHRIZ Clinical Partner",
           registrationNumber: `${d.registrationNo || "Pending"} · ${d.verificationStatus || "pending"}`,
           fellowship: d.documentName ? `Verified Credential (${d.documentName})` : "AETHRIZ Clinical Network",
+          profileImage: typeof d.profileImage === "string" && d.profileImage ? d.profileImage : null,
         });
         setIsDbProfile(true);
         setVerificationBadge(
@@ -419,6 +433,10 @@ function DoctorProfileInner() {
       active = false;
     };
   }, [paramId]);
+
+  if (isOwnDoctorProfile) {
+    return <DoctorSettingsEditor lookupId={paramId || undefined} />;
+  }
 
   if (isLoadingProfile) {
     return (
@@ -525,14 +543,23 @@ function DoctorProfileInner() {
             <div className="relative flex-shrink-0 self-center sm:self-auto">
               {/* Soft Pink Outer Halo */}
               <div
-                className="w-32 h-32 sm:w-36 sm:h-36 rounded-[28px] flex items-center justify-center shadow-[0_12px_28px_rgba(227,32,43,0.12)] border border-[#F6C6CC]/80"
+                className="w-32 h-32 sm:w-36 sm:h-36 rounded-[28px] overflow-hidden flex items-center justify-center shadow-[0_12px_28px_rgba(227,32,43,0.12)] border border-[#F6C6CC]/80"
                 style={{
                   background: "linear-gradient(135deg, #FFE8EB 0%, #FFD6DC 50%, #FFC9D1 100%)",
                 }}
               >
-                <span className="text-4xl sm:text-5xl font-light text-[#1D1F22] tracking-tight">
-                  {doctor.initials}
-                </span>
+                {doctor.profileImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={doctor.profileImage}
+                    alt={doctor.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-4xl sm:text-5xl font-light text-[#1D1F22] tracking-tight">
+                    {doctor.initials}
+                  </span>
+                )}
               </div>
 
               {/* Decorative Red Dot on Left Orbit */}

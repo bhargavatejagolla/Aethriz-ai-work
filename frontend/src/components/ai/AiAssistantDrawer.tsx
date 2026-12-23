@@ -32,6 +32,15 @@ interface ChatMessage {
   actionTips?: string[];
 }
 
+export interface RecommendedDoctorCard {
+  id: string;
+  name: string;
+  specialization: string;
+  hospital?: string;
+  videoFee?: number;
+  profileImage?: string | null;
+}
+
 interface AiAssistantDrawerProps {
   open: boolean;
   onClose: () => void;
@@ -40,6 +49,69 @@ interface AiAssistantDrawerProps {
   initialPrompt?: string;
   context?: AiAssistantContext;
   quickPrompts?: string[];
+  recommendedDoctor?: RecommendedDoctorCard | null;
+}
+
+function renderInlineBold(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#1D1F22]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function FormattedAssistantMessage({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/);
+  const blocks: Array<
+    | { type: "p"; content: string }
+    | { type: "ul"; items: string[] }
+  > = [];
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    const bulletMatch = line.match(/^[-*•]\s+(.*)$/);
+    if (bulletMatch) {
+      const last = blocks[blocks.length - 1];
+      if (last && last.type === "ul") {
+        last.items.push(bulletMatch[1]);
+      } else {
+        blocks.push({ type: "ul", items: [bulletMatch[1]] });
+      }
+    } else {
+      blocks.push({ type: "p", content: line });
+    }
+  }
+
+  return (
+    <div className="space-y-2.5">
+      {blocks.map((block, idx) =>
+        block.type === "ul" ? (
+          <ul
+            key={idx}
+            className="rounded-xl bg-slate-50/90 border border-slate-200/70 p-3 space-y-2"
+          >
+            {block.items.map((item, i) => (
+              <li key={i} className="flex items-start gap-2 text-xs text-[#334155] leading-relaxed">
+                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#E3202B] flex-shrink-0" />
+                <span>{renderInlineBold(item)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p key={idx} className="text-xs sm:text-[13px] text-[#334155] leading-relaxed">
+            {renderInlineBold(block.content)}
+          </p>
+        )
+      )}
+    </div>
+  );
 }
 
 export default function AiAssistantDrawer({
@@ -50,6 +122,7 @@ export default function AiAssistantDrawer({
   initialPrompt = "",
   context,
   quickPrompts = [],
+  recommendedDoctor = null,
 }: AiAssistantDrawerProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -238,13 +311,17 @@ export default function AiAssistantDrawer({
                   className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
                 >
                   <div
-                    className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed ${
+                    className={`max-w-[92%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed ${
                       m.role === "user"
                         ? "bg-[#1D1F22] text-white rounded-br-sm"
                         : "bg-white text-[#1D1F22] border border-slate-200/80 shadow-sm rounded-bl-sm"
                     }`}
                   >
-                    <p className="whitespace-pre-line">{m.text}</p>
+                    {m.role === "assistant" ? (
+                      <FormattedAssistantMessage text={m.text} />
+                    ) : (
+                      <p className="whitespace-pre-line">{m.text}</p>
+                    )}
                     {m.actionTips && m.actionTips.length > 0 && (
                       <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
                         <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#C8161F]">
@@ -287,20 +364,65 @@ export default function AiAssistantDrawer({
               )}
             </div>
 
-            {/* Footer: Doctor Booking CTA + Chat Input */}
+            {/* Footer: Recommended Doctor Card + Chat Input */}
             <div className="bg-white border-t border-slate-200/80 p-4 space-y-3">
-              <Link
-                href="/doctors"
-                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-rose-50/70 hover:bg-rose-50 border border-rose-200/70 transition-colors"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Stethoscope className="w-4 h-4 text-[#E3202B] flex-shrink-0" />
-                  <span className="text-xs font-semibold text-[#1D1F22] truncate">
-                    Want a clinical review? Book a verified doctor
+              {recommendedDoctor ? (
+                <Link
+                  href={`/doctor/profile?id=${encodeURIComponent(recommendedDoctor.id)}`}
+                  onClick={onClose}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-50/90 to-white hover:from-rose-100/80 border border-rose-200/80 transition-colors group"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {recommendedDoctor.profileImage ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={recommendedDoctor.profileImage}
+                        alt={recommendedDoctor.name}
+                        className="w-10 h-10 rounded-xl object-cover border border-rose-200 flex-shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl bg-rose-100 text-[#E3202B] font-bold text-xs flex items-center justify-center flex-shrink-0">
+                        {recommendedDoctor.name
+                          .replace(/^Dr\.?\s*/i, "")
+                          .split(" ")
+                          .filter(Boolean)
+                          .map((w) => w[0])
+                          .join("")
+                          .slice(0, 2)
+                          .toUpperCase() || "DR"}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#1D1F22] truncate">
+                        {recommendedDoctor.name}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] truncate">
+                        {recommendedDoctor.specialization}
+                        {typeof recommendedDoctor.videoFee === "number"
+                          ? ` · ₹${recommendedDoctor.videoFee}`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E3202B] whitespace-nowrap flex-shrink-0 group-hover:translate-x-0.5 transition-transform">
+                    <span>View Profile</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </span>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-[#E3202B] flex-shrink-0" />
-              </Link>
+                </Link>
+              ) : (
+                <Link
+                  href="/doctors"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-rose-50/70 hover:bg-rose-50 border border-rose-200/70 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Stethoscope className="w-4 h-4 text-[#E3202B] flex-shrink-0" />
+                    <span className="text-xs font-semibold text-[#1D1F22] truncate">
+                      Want a clinical review? Book a verified doctor
+                    </span>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#E3202B] flex-shrink-0" />
+                </Link>
+              )}
 
               <form onSubmit={handleSubmit} className="flex items-center gap-2">
                 <input

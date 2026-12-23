@@ -7,10 +7,23 @@ import type { ClientCreditStatus } from "@/lib/auth";
 interface CreditBadgeProps {
   credits: ClientCreditStatus | null;
   compact?: boolean;
+  isSignedIn?: boolean;
 }
 
-export default function CreditBadge({ credits, compact = false }: CreditBadgeProps) {
+export default function CreditBadge({
+  credits,
+  compact = false,
+  isSignedIn = false,
+}: CreditBadgeProps) {
   if (!credits) {
+    if (isSignedIn) {
+      return (
+        <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">
+          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span>Free: 3 / 3</span>
+        </span>
+      );
+    }
     return (
       <Link
         href="/login"

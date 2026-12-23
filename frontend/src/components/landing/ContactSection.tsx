@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Mail, Phone, MapPin, Send, CheckCircle2, Clock } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Mail, Phone, MapPin, Send, Check, Clock, Loader2 } from "lucide-react";
 import AethrizLogo from "@/components/ui/AethrizLogo/AethrizLogo";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 
@@ -32,16 +33,6 @@ export default function ContactSection() {
         throw new Error(json?.error || "Unable to send your message. Please try again.");
       }
       setSubmitted(true);
-      setTimeout(() => {
-        setSubmitted(false);
-        setFormData({
-          name: "",
-          email: "",
-          phone: "",
-          subject: "Patient Consultation Inquiry",
-          message: "",
-        });
-      }, 5000);
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error ? err.message : "Network error while sending inquiry."
@@ -111,8 +102,8 @@ export default function ContactSection() {
                   <Mail className="w-4 h-4" />
                 </div>
                 <div className="text-xs font-bold text-gray-900">Official Email</div>
-                <a href="mailto:aethriz.ai@gmail.com" className="text-xs font-mono text-red-600 hover:underline block font-semibold">
-                  aethriz.ai@gmail.com
+                <a href="mailto:aethriz.careers@gmail.com" className="text-xs font-mono text-red-600 hover:underline block font-semibold break-all">
+                  aethriz.careers@gmail.com
                 </a>
               </div>
             </div>
@@ -126,19 +117,91 @@ export default function ContactSection() {
           </div>
 
           {/* Right Column: Interactive Contact Form */}
-          <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-sm">
+          <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <AnimatePresence mode="wait">
             {submitted ? (
-              <div className="py-12 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-6 h-6" />
+              <motion.div
+                key="contact-sent"
+                initial={{ opacity: 0, scale: 0.94, y: 16 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: -12 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                className="py-10 text-center space-y-4"
+              >
+                <div className="relative w-16 h-16 mx-auto flex items-center justify-center">
+                  <motion.span
+                    initial={{ scale: 0.6, opacity: 0.7 }}
+                    animate={{ scale: 1.55, opacity: 0 }}
+                    transition={{ duration: 1.1, ease: "easeOut" }}
+                    className="absolute inset-0 rounded-full bg-emerald-400/40"
+                  />
+                  <motion.span
+                    initial={{ scale: 0.8, opacity: 0.6 }}
+                    animate={{ scale: 1.3, opacity: 0 }}
+                    transition={{ duration: 0.9, delay: 0.12, ease: "easeOut" }}
+                    className="absolute inset-0 rounded-full border-2 border-emerald-400/60"
+                  />
+                  <motion.div
+                    initial={{ scale: 0, rotate: -25 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: "spring", stiffness: 320, damping: 18, delay: 0.08 }}
+                    className="relative w-16 h-16 rounded-full bg-emerald-500 text-white shadow-[0_10px_28px_rgba(16,185,129,0.35)] flex items-center justify-center"
+                  >
+                    <Check className="w-8 h-8 stroke-[3]" />
+                  </motion.div>
                 </div>
-                <h3 className="text-base font-bold text-gray-900">Inquiry Transmitted</h3>
-                <p className="text-xs text-gray-600 max-w-sm mx-auto font-medium">
-                  Thank you, <strong>{formData.name || "Colleague"}</strong>. Your message has been routed to our clinical coordination desk at <code>aethriz.ai@gmail.com</code>.
-                </p>
-              </div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.18 }}
+                  className="space-y-1.5"
+                >
+                  <h3 className="text-lg font-bold text-gray-900">Message Sent Successfully</h3>
+                  <p className="text-xs text-gray-600 max-w-sm mx-auto leading-relaxed">
+                    Thank you, <strong>{formData.name || "Colleague"}</strong>. Your inquiry has been routed to{" "}
+                    <span className="font-mono font-semibold text-[#C8161F]">
+                      aethriz.careers@gmail.com
+                    </span>
+                    .
+                  </p>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.28 }}
+                  className="pt-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmitted(false);
+                      setFormData({
+                        name: "",
+                        email: "",
+                        phone: "",
+                        subject: "Patient Consultation Inquiry",
+                        message: "",
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-[#FF243F] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Send another message</span>
+                  </button>
+                </motion.div>
+              </motion.div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+              <motion.form
+                key="contact-form"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                onSubmit={handleSubmit}
+                className="space-y-4 text-xs"
+              >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-gray-700 font-bold mb-1 font-mono">
@@ -231,11 +294,16 @@ export default function ContactSection() {
                   suppressHydrationWarning
                   className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-[#FF243F] text-white font-bold text-xs shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer group disabled:opacity-60"
                 >
-                  <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-0.5 transition-transform" />
+                  {submitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-0.5 transition-transform" />
+                  )}
                   <span>{submitting ? "Sending..." : "Send Message"}</span>
                 </button>
-              </form>
+              </motion.form>
             )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

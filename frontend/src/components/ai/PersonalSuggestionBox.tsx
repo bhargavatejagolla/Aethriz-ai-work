@@ -73,10 +73,10 @@ export default function PersonalSuggestionBox({
           </div>
           <div>
             <h2 className="text-sm sm:text-base font-bold text-[#1D1F22]">
-              Personal Suggestion
+              Symptoms
             </h2>
             <p className="text-xs text-[#545B61]">
-              Common context box — AETHRIZ AI reads these notes across Health Analysis and AI Chat.
+              Describe any health issues, discomfort, or regular not-feeling-well signs so AETHRIZ AI includes them in your analysis.
             </p>
           </div>
         </div>
@@ -106,7 +106,7 @@ export default function PersonalSuggestionBox({
           setValue(next);
           onValueChange?.(next);
         }}
-        placeholder="Write your personal preferences, allergies, conditions, meal habits, or instructions you want AI to remember..."
+        placeholder="Describe health issues or how you've been feeling (e.g. fatigue, headache after meals, poor sleep, body pain)..."
         className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 focus:bg-white px-4 py-3 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-200 resize-y"
       />
     </section>

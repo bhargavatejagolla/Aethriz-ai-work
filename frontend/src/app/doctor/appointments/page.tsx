@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Video,
-  Building2,
+  Building2,/*  */
   RefreshCw,
   Search,
   X,
@@ -136,6 +136,7 @@ export default function DoctorAppointmentsPage() {
   const [activeTab, setActiveTab] = useState<ViewMode>("timeline");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [hoveredAptId, setHoveredAptId] = useState<string | null>(null);
   const [drawerAptId, setDrawerAptId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [copilotDismissed, setCopilotDismissed] = useState(false);
@@ -513,6 +514,8 @@ export default function DoctorAppointmentsPage() {
                     const isOnline = apt.type === "online";
                     const cleanNote = parseAppointmentNotes(apt.notes).cleanNotes;
                     const isDrawerOpen = drawerAptId === apt.id;
+                    const isHovered = hoveredAptId === apt.id;
+                    const previewInsight = buildCopilotInsights(apt);
 
                     return (
                       <motion.div
@@ -524,111 +527,216 @@ export default function DoctorAppointmentsPage() {
                           delay: Math.min(idx * 0.03, 0.2),
                           ease: [0.16, 1, 0.3, 1],
                         }}
+                        onMouseEnter={() => setHoveredAptId(apt.id)}
+                        onMouseLeave={() => setHoveredAptId((prev) => (prev === apt.id ? null : prev))}
                         onClick={() => openDrawer(apt)}
-                        className={`group rounded-2xl bg-white border p-4 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all cursor-pointer ${isDrawerOpen
+                        className={`group rounded-2xl bg-white border overflow-hidden transition-all cursor-pointer ${isDrawerOpen
                           ? "border-[#E3202B] ring-2 ring-[#E3202B]/10 shadow-sm"
-                          : "border-slate-200/80 hover:border-slate-300 hover:shadow-[0_6px_20px_rgba(29,31,34,0.04)]"
+                          : isHovered
+                            ? "border-slate-300 shadow-[0_10px_28px_rgba(29,31,34,0.06)]"
+                            : "border-slate-200/80 hover:border-slate-300"
                           }`}
                       >
-                        {/* Left: Time + Patient */}
-                        <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
-                          {/* Time Column */}
-                          <div className="w-[82px] flex-shrink-0">
-                            <p className="text-sm font-semibold text-[#1D1F22] whitespace-nowrap">
-                              {timeStr}
-                            </p>
-                            <span className="inline-flex items-center gap-1 text-[11px] text-[#64748B] mt-0.5">
-                              {isOnline ? (
-                                <Video className="w-3 h-3 text-[#E3202B]" />
-                              ) : (
-                                <Building2 className="w-3 h-3 text-sky-600" />
-                              )}
-                              {isOnline ? "Video" : "In-clinic"}
-                            </span>
-                          </div>
-
-                          <span className="hidden sm:block w-px h-9 bg-slate-100 flex-shrink-0" />
-
-                          {/* Avatar + Name + Meta */}
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div
-                              className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-xs flex-shrink-0 ring-2 ring-offset-2 ${apt.patient.severity === "Attention"
-                                ? "bg-rose-50 text-[#E3202B] ring-rose-200"
-                                : apt.patient.severity === "Watch"
-                                  ? "bg-amber-50 text-amber-700 ring-amber-200"
-                                  : "bg-slate-100 text-[#1D1F22] ring-slate-200/70"
-                                }`}
-                            >
-                              {apt.patient.initials}
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="text-sm font-semibold text-[#1D1F22] truncate">
-                                  {apt.patient.name}
-                                </h3>
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badge.pillClass}`}
-                                >
-                                  {badge.label}
-                                </span>
-                                {apt.patient.severity === "Attention" && (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E3202B] text-white">
-                                    Priority
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-xs text-[#64748B] truncate mt-0.5">
-                                {[
-                                  apt.patient.code,
-                                  apt.patient.age ? `${apt.patient.age}y` : null,
-                                  apt.patient.bp ? `BP ${apt.patient.bp}` : null,
-                                  apt.patient.bmi ? `BMI ${apt.patient.bmi}` : null,
-                                  cleanNote || apt.patient.medicalHistory || null,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
+                        <div className="p-4 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                          {/* Left: Time + Patient */}
+                          <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
+                            {/* Time Column */}
+                            <div className="w-[82px] flex-shrink-0">
+                              <p className="text-sm font-semibold text-[#1D1F22] whitespace-nowrap">
+                                {timeStr}
                               </p>
+                              <span className="inline-flex items-center gap-1 text-[11px] text-[#64748B] mt-0.5">
+                                {isOnline ? (
+                                  <Video className="w-3 h-3 text-[#E3202B]" />
+                                ) : (
+                                  <Building2 className="w-3 h-3 text-sky-600" />
+                                )}
+                                {isOnline ? "Video" : "In-clinic"}
+                              </span>
+                            </div>
+
+                            <span className="hidden sm:block w-px h-9 bg-slate-100 flex-shrink-0" />
+
+                            {/* Avatar + Name + Meta */}
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <div
+                                className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-xs flex-shrink-0 ring-2 ring-offset-2 ${apt.patient.severity === "Attention"
+                                  ? "bg-rose-50 text-[#E3202B] ring-rose-200"
+                                  : apt.patient.severity === "Watch"
+                                    ? "bg-amber-50 text-amber-700 ring-amber-200"
+                                    : "bg-slate-100 text-[#1D1F22] ring-slate-200/70"
+                                  }`}
+                              >
+                                {apt.patient.initials}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="text-sm font-semibold text-[#1D1F22] truncate">
+                                    {apt.patient.name}
+                                  </h3>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badge.pillClass}`}
+                                  >
+                                    {badge.label}
+                                  </span>
+                                  {apt.patient.severity === "Attention" && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E3202B] text-white">
+                                      Priority
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-[#64748B] truncate mt-0.5">
+                                  {[
+                                    apt.patient.code,
+                                    apt.patient.age ? `${apt.patient.age}y` : null,
+                                    apt.patient.bp ? `BP ${apt.patient.bp}` : null,
+                                    apt.patient.bmi ? `BMI ${apt.patient.bmi}` : null,
+                                    cleanNote || apt.patient.medicalHistory || null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        {/* Right: Direct Actions */}
-                        <div
-                          className="flex items-center gap-2 flex-shrink-0 pl-[98px] sm:pl-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {isOnline && apt.status !== "completed" && apt.status !== "cancelled" && (
+                          {/* Right: Direct Actions */}
+                          <div
+                            className="flex items-center gap-2 flex-shrink-0 pl-[98px] sm:pl-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {isOnline && apt.status !== "completed" && apt.status !== "cancelled" && (
+                              <button
+                                type="button"
+                                disabled={!joinWindow.canJoin}
+                                onClick={() => {
+                                  if (!joinWindow.canJoin) return;
+                                  setCallTargetApt(apt);
+                                }}
+                                title={
+                                  joinWindow.canJoin
+                                    ? "Join video call"
+                                    : `Opens ${JOIN_EARLY_MINUTES} minutes before scheduled time`
+                                }
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <Video className="w-3.5 h-3.5" />
+                                <span>
+                                  {joinWindow.canJoin ? "Join Call" : `Opens ${JOIN_EARLY_MINUTES}m before`}
+                                </span>
+                              </button>
+                            )}
+
                             <button
                               type="button"
-                              disabled={!joinWindow.canJoin}
-                              onClick={() => {
-                                if (!joinWindow.canJoin) return;
-                                setCallTargetApt(apt);
-                              }}
-                              title={
-                                joinWindow.canJoin
-                                  ? "Join video call"
-                                  : `Opens ${JOIN_EARLY_MINUTES} minutes before scheduled time`
-                              }
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              onClick={() => openDrawer(apt)}
+                              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-slate-100 hover:bg-[#1D1F22] hover:text-white text-[#1D1F22] text-xs font-semibold transition-colors cursor-pointer"
                             >
-                              <Video className="w-3.5 h-3.5" />
-                              <span>
-                                {joinWindow.canJoin ? "Join Call" : `Opens ${JOIN_EARLY_MINUTES}m before`}
-                              </span>
+                              <span>Details</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
                             </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => openDrawer(apt)}
-                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-slate-100 hover:bg-[#1D1F22] hover:text-white text-[#1D1F22] text-xs font-semibold transition-colors cursor-pointer"
-                          >
-                            <span>Details</span>
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
+                          </div>
                         </div>
+
+                        {/* Hover Dropdown Details Preview */}
+                        <AnimatePresence initial={false}>
+                          {isHovered && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: "auto" }}
+                              exit={{ opacity: 0, height: 0 }}
+                              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                              className="overflow-hidden border-t border-slate-100 bg-slate-50/70"
+                            >
+                              <div className="px-4 py-3.5 sm:px-5 space-y-3">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                  <div className="rounded-xl bg-white border border-slate-200/70 px-3 py-2">
+                                    <p className="text-[10px] font-medium uppercase tracking-wide text-[#94A3B8]">
+                                      Blood Pressure
+                                    </p>
+                                    <p className="text-xs font-semibold text-[#1D1F22] mt-0.5">
+                                      {apt.patient.bp || "—"}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-xl bg-white border border-slate-200/70 px-3 py-2">
+                                    <p className="text-[10px] font-medium uppercase tracking-wide text-[#94A3B8]">
+                                      BMI
+                                    </p>
+                                    <p className="text-xs font-semibold text-[#1D1F22] mt-0.5">
+                                      {apt.patient.bmi ? `${apt.patient.bmi}` : "—"}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-xl bg-white border border-slate-200/70 px-3 py-2">
+                                    <p className="text-[10px] font-medium uppercase tracking-wide text-[#94A3B8]">
+                                      Sleep
+                                    </p>
+                                    <p className="text-xs font-semibold text-[#1D1F22] mt-0.5">
+                                      {apt.patient.sleepHours ? `${apt.patient.sleepHours} hrs` : "—"}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-xl bg-white border border-slate-200/70 px-3 py-2">
+                                    <p className="text-[10px] font-medium uppercase tracking-wide text-[#94A3B8]">
+                                      Triage
+                                    </p>
+                                    <p
+                                      className={`text-xs font-semibold mt-0.5 ${apt.patient.severity === "Attention"
+                                        ? "text-[#E3202B]"
+                                        : apt.patient.severity === "Watch"
+                                          ? "text-amber-700"
+                                          : "text-emerald-700"
+                                        }`}
+                                    >
+                                      {apt.patient.severity}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#475569]">
+                                  {apt.patient.email && (
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <Mail className="w-3 h-3 text-[#94A3B8]" />
+                                      {apt.patient.email}
+                                    </span>
+                                  )}
+                                  {apt.patient.phone && (
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <Phone className="w-3 h-3 text-[#94A3B8]" />
+                                      {apt.patient.phone}
+                                    </span>
+                                  )}
+                                  <span className="inline-flex items-center gap-1.5 text-[#1D1F22] font-medium">
+                                    <Sparkles className="w-3 h-3 text-[#E3202B]" />
+                                    {previewInsight.headline}
+                                  </span>
+                                </div>
+
+                                {(apt.patient.medicalHistory || apt.patient.allergies || cleanNote) && (
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                                    {apt.patient.medicalHistory && (
+                                      <p className="text-[#475569] bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
+                                        <span className="font-semibold text-[#1D1F22]">History: </span>
+                                        {apt.patient.medicalHistory}
+                                      </p>
+                                    )}
+                                    {apt.patient.allergies && (
+                                      <p className="text-[#475569] bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
+                                        <span className="font-semibold text-[#1D1F22]">Allergies: </span>
+                                        {apt.patient.allergies}
+                                      </p>
+                                    )}
+                                    {cleanNote && (
+                                      <p className="text-[#475569] bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
+                                        <span className="font-semibold text-[#1D1F22]">Booking Note: </span>
+                                        {cleanNote}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </motion.div>
                     );
                   })}

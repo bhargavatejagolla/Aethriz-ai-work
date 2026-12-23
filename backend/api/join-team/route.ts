@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
           yearsExperience,
           cvFileName,
           statement,
-          notifyEmail: "aethriz.ai@gmail.com",
+          notifyEmail: "aethriz.careers@gmail.com",
           status: "pending",
         },
       })

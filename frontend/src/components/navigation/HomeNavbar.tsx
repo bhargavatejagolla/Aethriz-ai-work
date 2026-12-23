@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useBrandHomeHref } from "@/lib/useBrandHomeHref";
+import {
+  fetchCurrentSession,
+  getRoleHomePath,
+  getSession,
+  type UserProfile,
+} from "@/lib/auth";
 
 const NAV_ITEMS = [
   { id: "technology", label: "Technology" },
@@ -18,7 +24,88 @@ export default function HomeNavbar() {
   const isHome = pathname === "/";
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<string>("technology");
+  const [sessionUser, setSessionUser] = useState<UserProfile | null>(null);
+  const manualScrollLockRef = useRef<boolean>(false);
+  const manualLockTimerRef = useRef<number | null>(null);
   const brandHref = useBrandHomeHref(isHome ? "#top" : "/");
+
+  useEffect(() => {
+    if (!isHome) return;
+    const sectionIds = ["technology", "mission", "faq"] as const;
+    let rafId: number | null = null;
+
+    const updateActiveSection = () => {
+      rafId = null;
+      if (manualScrollLockRef.current) return;
+
+      const triggerY = window.scrollY + window.innerHeight * 0.35;
+      let nextActive: string = sectionIds[0];
+
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        if (top <= triggerY) {
+          nextActive = id;
+        }
+      }
+
+      setActiveSection((prev) => (prev === nextActive ? prev : nextActive));
+    };
+
+    const onScrollOrResize = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateActiveSection);
+    };
+
+    updateActiveSection();
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
+  }, [isHome]);
+
+  useEffect(() => {
+    let active = true;
+
+    const syncSession = () => {
+      const localUser = getSession();
+      if (localUser?.role) {
+        if (active) setSessionUser(localUser);
+        return;
+      }
+
+      let isLoggingOut = false;
+      try {
+        isLoggingOut = sessionStorage.getItem("aethriz_logging_out") === "1";
+      } catch {
+        // ignore storage errors
+      }
+      if (isLoggingOut) {
+        if (active) setSessionUser(null);
+        return;
+      }
+
+      void fetchCurrentSession().then(({ user }) => {
+        if (!active) return;
+        setSessionUser(user?.role ? user : null);
+      });
+    };
+
+    syncSession();
+    window.addEventListener("aethriz-session-change", syncSession);
+    window.addEventListener("storage", syncSession);
+    return () => {
+      active = false;
+      window.removeEventListener("aethriz-session-change", syncSession);
+      window.removeEventListener("storage", syncSession);
+    };
+  }, []);
+
+  const dashboardHref = sessionUser?.role ? getRoleHomePath(sessionUser.role) : "/dashboard";
 
   const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
     if (!isHome) {
@@ -27,6 +114,14 @@ export default function HomeNavbar() {
     }
     e.preventDefault();
     setMobileMenuOpen(false);
+    manualScrollLockRef.current = true;
+    if (manualLockTimerRef.current !== null) {
+      window.clearTimeout(manualLockTimerRef.current);
+    }
+    manualLockTimerRef.current = window.setTimeout(() => {
+      manualScrollLockRef.current = false;
+      manualLockTimerRef.current = null;
+    }, 800);
     setActiveSection(sectionId);
     const target = document.getElementById(sectionId);
     if (target) {
@@ -172,28 +267,53 @@ export default function HomeNavbar() {
             </Link>
           )}
 
-          <Link
-            href="/login"
-            className="ae-btn-dark inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] whitespace-nowrap"
-            style={{
-              background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
-            }}
-          >
-            <span>Sign in</span>
-            <svg
-              aria-hidden="true"
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          {sessionUser ? (
+            <Link
+              href={dashboardHref}
+              className="ae-btn-dark inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] whitespace-nowrap"
+              style={{
+                background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
+              }}
             >
-              <path d="M7 17L17 7M8 7h9v9" />
-            </svg>
-          </Link>
+              <span>Dashboard</span>
+              <svg
+                aria-hidden="true"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M7 17L17 7M8 7h9v9" />
+              </svg>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="ae-btn-dark inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] whitespace-nowrap"
+              style={{
+                background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
+              }}
+            >
+              <span>Sign in</span>
+              <svg
+                aria-hidden="true"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M7 17L17 7M8 7h9v9" />
+              </svg>
+            </Link>
+          )}
 
           {/* Mobile & Tablet Hamburger Toggle */}
           <button
@@ -327,16 +447,29 @@ export default function HomeNavbar() {
             </Link>
           )}
 
-          <Link
-            href="/login"
-            onClick={() => setMobileMenuOpen(false)}
-            className="p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
-          >
-            <span>Sign in</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <path d="M7 17L17 7M17 7H7M17 7V17" />
-            </svg>
-          </Link>
+          {sessionUser ? (
+            <Link
+              href={dashboardHref}
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
+            >
+              <span>Dashboard</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M7 17L17 7M17 7H7M17 7V17" />
+              </svg>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
+            >
+              <span>Sign in</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M7 17L17 7M17 7H7M17 7V17" />
+              </svg>
+            </Link>
+          )}
         </div>
       )}
     </header>

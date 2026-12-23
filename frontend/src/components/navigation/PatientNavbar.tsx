@@ -29,14 +29,22 @@ export default function PatientNavbar({ activeTab }: Props) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    const session = getSession();
-    if (session) {
-      setUser(session);
-    }
+    const syncLocal = () => {
+      const session = getSession();
+      if (session) setUser(session);
+    };
+    syncLocal();
 
     fetchCurrentSession().then(({ user: serverUser }) => {
       if (serverUser) setUser(serverUser);
     });
+
+    window.addEventListener("aethriz-session-change", syncLocal);
+    window.addEventListener("storage", syncLocal);
+    return () => {
+      window.removeEventListener("aethriz-session-change", syncLocal);
+      window.removeEventListener("storage", syncLocal);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -124,9 +132,18 @@ export default function PatientNavbar({ activeTab }: Props) {
             href={user?.role === "doctor" ? "/doctor-portal" : "/profile"}
             className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-full bg-[#FCECEE] hover:bg-[#F9DFE2] border border-[#F6C6CC] text-xs font-semibold text-[#1D1F22] transition-all cursor-pointer shadow-2xs group"
           >
-            <div className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[10.5px] transition-transform group-hover:scale-105">
-              {initials}
-            </div>
+            {user?.avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.avatar}
+                alt={cleanName}
+                className="w-6 h-6 rounded-full object-cover transition-transform group-hover:scale-105 flex-shrink-0"
+              />
+            ) : (
+              <div className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[10.5px] transition-transform group-hover:scale-105">
+                {initials}
+              </div>
+            )}
             <span className="hidden sm:inline font-medium">
               {user?.role === "doctor" ? "Doctor Portal" : "My Profile"}
             </span>

@@ -242,6 +242,14 @@ export async function PATCH(req: NextRequest) {
           ? body.registrationNo.trim()
           : existingDoc?.registration_no || "",
       bio: typeof body.bio === "string" ? body.bio.trim() : existingDoc?.bio || "",
+      ...(body.profileImage !== undefined
+        ? {
+            profile_image:
+              typeof body.profileImage === "string" && body.profileImage.trim()
+                ? body.profileImage.trim()
+                : null,
+          }
+        : {}),
       availability: updatedAvail as Json,
       verification_status:
         existingDoc?.verification_status === "verified" ||

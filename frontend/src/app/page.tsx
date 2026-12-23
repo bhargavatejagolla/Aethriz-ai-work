@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
+import { motion, AnimatePresence } from "framer-motion";
 import HomeNavbar from "@/components/navigation/HomeNavbar";
 
 const Hero3DAtlas = dynamic(
@@ -60,7 +61,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="bg-[#F1F5F9] text-[#1D1F22] font-sans text-base leading-normal antialiased overflow-x-clip selection:bg-[#E3202B] selection:text-white min-h-screen pt-20 sm:pt-24">
+    <div className="bg-[#F1F5F9] text-[#1D1F22] font-sans text-base leading-normal antialiased overflow-x-clip selection:bg-[#E3202B] selection:text-white min-h-screen pt-16 sm:pt-20">
       {/* ============ UNIFIED FIXED GLASS NAVBAR ============ */}
       <HomeNavbar />
 
@@ -69,7 +70,7 @@ export default function LandingPage() {
       <div id="body-explorer" className="scroll-mt-24" />
       <section
         id="overview"
-        className="relative max-w-[1240px] mx-auto px-6 pt-6 sm:pt-10 pb-12 sm:pb-20 flex flex-wrap items-center gap-8 scroll-mt-24"
+        className="relative max-w-[1240px] mx-auto px-6 pt-2 sm:pt-3 pb-12 sm:pb-20 flex flex-wrap items-center gap-8 scroll-mt-24"
       >
         {/* Left Column: Headline & Value Proposition */}
         <div className="w-full lg:flex-[1.25_1_520px] min-w-0 relative z-10">
@@ -276,7 +277,7 @@ export default function LandingPage() {
           {/* Floating Glass Telemetry Cards */}
           {/* Card 1: Top Left - Health Score */}
           <div
-            className="ae-float-c ae-hide-sm absolute top-8 -left-4 w-[212px] p-3.5 sm:p-4 rounded-[22px] flex items-center gap-3.5 border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px] leading-snug"
+            className="ae-float-c ae-hide-sm absolute top-8 left-0 xl:-left-2 w-[212px] p-3.5 sm:p-4 rounded-[22px] flex items-center gap-3.5 border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px] leading-snug"
             style={{
               background:
                 "linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.52))",
@@ -331,7 +332,7 @@ export default function LandingPage() {
 
           {/* Card 2: Top Right - Live Heart Rate */}
           <div
-            className="ae-float-b absolute top-[120px] -right-7 w-[200px] p-3.5 sm:p-4 rounded-[22px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px]"
+            className="ae-float-b absolute top-[120px] right-0 sm:right-2 xl:right-1 w-[196px] p-3.5 sm:p-4 rounded-[22px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px]"
             style={{
               background:
                 "linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.52))",
@@ -383,7 +384,7 @@ export default function LandingPage() {
 
           {/* Card 3: Bottom Right - Post-Meal Glucose */}
           <div
-            className="ae-float-c ae-hide-sm absolute top-[352px] -right-12 w-[228px] p-3.5 sm:p-4 rounded-[22px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px]"
+            className="ae-float-c ae-hide-sm absolute top-[352px] right-0 sm:right-2 xl:right-1 w-[224px] p-3.5 sm:p-4 rounded-[22px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px]"
             style={{
               background:
                 "linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.52))",
@@ -2469,30 +2470,126 @@ export default function LandingPage() {
           </div>
 
           {/* Form */}
+          <AnimatePresence mode="wait">
           {formSubmitted ? (
-            <div className="relative mt-12 max-w-[560px] mx-auto p-8 rounded-3xl bg-[#EAF6EF] border border-[#A7E2C0] text-center animate-in fade-in duration-300">
-              <div className="w-14 h-14 mx-auto rounded-full bg-[#1E7A4C] text-white flex items-center justify-center mb-4 shadow-sm">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 6L9 17l-5-5" />
-                </svg>
+            <motion.div
+              key="home-contact-success"
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -16, scale: 0.97 }}
+              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+              className="relative mt-10 max-w-[580px] mx-auto p-8 sm:p-10 rounded-[32px] bg-white/95 border border-emerald-200/90 shadow-[0_24px_60px_rgba(16,185,129,0.14)] text-center overflow-hidden"
+            >
+              {/* Soft ambient glow */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full bg-emerald-200/40 blur-3xl"
+              />
+
+              {/* Animated Checkmark Badge with Ripple Rings */}
+              <div className="relative w-20 h-20 mx-auto mb-5 flex items-center justify-center">
+                <motion.span
+                  aria-hidden="true"
+                  initial={{ scale: 0.65, opacity: 0.8 }}
+                  animate={{ scale: 1.75, opacity: 0 }}
+                  transition={{ duration: 1.3, ease: "easeOut" }}
+                  className="absolute inset-0 rounded-full bg-emerald-400/35"
+                />
+                <motion.span
+                  aria-hidden="true"
+                  initial={{ scale: 0.75, opacity: 0.7 }}
+                  animate={{ scale: 1.45, opacity: 0 }}
+                  transition={{ duration: 1.05, delay: 0.14, ease: "easeOut" }}
+                  className="absolute inset-0 rounded-full border-2 border-emerald-400/60"
+                />
+                <motion.div
+                  initial={{ scale: 0, rotate: -20 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 18, delay: 0.08 }}
+                  className="relative w-20 h-20 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_14px_30px_rgba(16,185,129,0.38)] flex items-center justify-center"
+                >
+                  <svg
+                    width="34"
+                    height="34"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <motion.path
+                      d="M5 13l4 4L19 7"
+                      initial={{ pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ duration: 0.45, delay: 0.25, ease: "easeOut" }}
+                    />
+                  </svg>
+                </motion.div>
               </div>
-              <h3 className="text-2xl font-medium text-[#1E7A4C] mb-2" style={{ fontFamily: "'Inter Tight', sans-serif" }}>
-                Registration Received!
-              </h3>
-              <p className="text-[#32363A] text-[15px] leading-relaxed">
-                Thank you for joining our exclusive early access circle. Our clinical and engineering team will contact you with your personalized invite.
-              </p>
-              <button
-                type="button"
-                onClick={() => setFormSubmitted(false)}
-                suppressHydrationWarning
-                className="mt-6 px-6 py-2 rounded-full bg-white text-[#1E7A4C] font-medium text-sm shadow-xs border border-[#A7E2C0]"
+
+              <motion.h3
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.32, delay: 0.22 }}
+                className="relative text-2xl sm:text-3xl font-semibold tracking-tight text-[#1D1F22]"
+                style={{ fontFamily: "'Inter Tight', sans-serif" }}
               >
-                Submit another request
-              </button>
-            </div>
+                Message Sent Successfully
+              </motion.h3>
+
+              <motion.p
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.32, delay: 0.3 }}
+                className="relative mt-2.5 text-[#545B61] text-sm sm:text-[15px] leading-relaxed max-w-[420px] mx-auto"
+              >
+                Thank you{formData.name ? `, ${formData.name}` : ""}. Your inquiry has been recorded and routed to our team.
+              </motion.p>
+
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.32, delay: 0.38 }}
+                className="relative mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 border border-emerald-200/80 text-xs font-mono font-semibold text-emerald-800"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>aethriz.careers@gmail.com</span>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.32, delay: 0.46 }}
+                className="relative mt-7 flex flex-wrap items-center justify-center gap-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormSubmitted(false);
+                    setFormData({
+                      name: "",
+                      email: "",
+                      phone: "",
+                      language: "English",
+                      message: "",
+                      updates: true,
+                    });
+                  }}
+                  suppressHydrationWarning
+                  className="px-6 py-2.5 rounded-full bg-[#1D1F22] hover:bg-[#E3202B] text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+                >
+                  Send another message
+                </button>
+              </motion.div>
+            </motion.div>
           ) : (
-            <form
+            <motion.form
+              key="home-contact-form"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
               onSubmit={handleFormSubmit}
               className="relative mt-7 max-w-[660px] mx-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5"
             >
@@ -2614,8 +2711,9 @@ export default function LandingPage() {
                   </svg>
                 </button>
               </div>
-            </form>
+            </motion.form>
           )}
+          </AnimatePresence>
         </div>
       </section>
 
@@ -2725,7 +2823,7 @@ export default function LandingPage() {
               <span className="underline underline-offset-4 decoration-[1.5px]">YouTube</span>
             </a>
             <a
-              href="mailto:contact@aethriz.com"
+              href="mailto:aethriz.careers@gmail.com"
               className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
               <svg

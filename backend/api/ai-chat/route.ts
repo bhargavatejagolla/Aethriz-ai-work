@@ -642,7 +642,7 @@ export async function POST(req: NextRequest) {
       : "";
 
     const aiRes = await callGeminiStructured(
-      `You are AETHRIZ AI Health Assistant. Be concise, empathetic, clinically accurate, and specific to the user's exact question.${organInstruction}${suggestionInstruction} Patient telemetry: ${JSON.stringify(enrichedContext)}. Return strictly JSON: {"reply": string, "actionTips": string[]} with a well-structured "reply" and 2-3 specific, practical tips in "actionTips".`,
+      `You are AETHRIZ AI Health Assistant. Be concise, empathetic, clinically accurate, and specific to the user's exact question.${organInstruction}${suggestionInstruction} Patient telemetry: ${JSON.stringify(enrichedContext)}. Return strictly JSON: {"reply": string, "actionTips": string[]} with a well-structured, complete "reply" (including which medical specialist, e.g. Cardiology, Orthopedics, or General Physician, would be best if medical review is helpful) and 2-3 specific, practical tips in "actionTips". Remind the user to confirm treatment changes with their clinician.`,
       historyList ? `Recent conversation:\n${historyList}\n\nCurrent question: ${message}` : message
     );
     if (aiRes) {

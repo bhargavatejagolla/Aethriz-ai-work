@@ -25,6 +25,13 @@ interface ParsedOtherDetails {
   generatedAt?: string;
   personalSuggestion?: string;
   followedDoctors?: string[];
+  freeAnalysesUsed?: number;
+  lastAnalysisResult?: Record<string, unknown> | null;
+  heartRate?: number;
+  dailyWaterLiters?: number;
+  exerciseFrequencyPerWeek?: number;
+  foodPreferences?: string;
+  lifestyleHabits?: string;
   [key: string]: unknown;
 }
 
@@ -274,6 +281,22 @@ export async function GET(req: NextRequest) {
         followedDoctors: Array.isArray(other.followedDoctors)
           ? (other.followedDoctors as string[])
           : [],
+        freeAnalysesUsed:
+          typeof other.freeAnalysesUsed === "number" && Number.isFinite(other.freeAnalysesUsed)
+            ? Math.max(0, Math.floor(other.freeAnalysesUsed))
+            : 0,
+        lastAnalysisResult:
+          other.lastAnalysisResult && typeof other.lastAnalysisResult === "object"
+            ? other.lastAnalysisResult
+            : null,
+        heartRate: typeof other.heartRate === "number" ? other.heartRate : null,
+        dailyWaterLiters: typeof other.dailyWaterLiters === "number" ? other.dailyWaterLiters : null,
+        exerciseFrequencyPerWeek:
+          typeof other.exerciseFrequencyPerWeek === "number"
+            ? other.exerciseFrequencyPerWeek
+            : null,
+        foodPreferences: typeof other.foodPreferences === "string" ? other.foodPreferences : "",
+        lifestyleHabits: typeof other.lifestyleHabits === "string" ? other.lifestyleHabits : "",
         updatedAt: healthRes.data?.updated_at || null,
       },
       appointments,
@@ -343,6 +366,12 @@ export async function PATCH(req: NextRequest) {
     if (typeof body.dob === "string") profileUpdates.dob = body.dob.trim() || null;
     if (typeof body.gender === "string") profileUpdates.gender = body.gender.trim();
     if (typeof body.address === "string") profileUpdates.address = body.address.trim();
+    if (body.profileImage !== undefined) {
+      profileUpdates.profile_image =
+        typeof body.profileImage === "string" && body.profileImage.trim()
+          ? body.profileImage.trim()
+          : null;
+    }
 
     if (Object.keys(profileUpdates).length > 1) {
       const { error: profErr } = await supabaseAdmin
@@ -390,6 +419,13 @@ export async function PATCH(req: NextRequest) {
       "generatedAt",
       "personalSuggestion",
       "followedDoctors",
+      "freeAnalysesUsed",
+      "lastAnalysisResult",
+      "heartRate",
+      "dailyWaterLiters",
+      "exerciseFrequencyPerWeek",
+      "foodPreferences",
+      "lifestyleHabits",
     ];
     const directOtherUpdates: Record<string, unknown> = {};
     directOtherKeys.forEach((k) => {
@@ -468,6 +504,12 @@ export async function PATCH(req: NextRequest) {
     if (typeof body.dob === "string") patientPayload.dob = body.dob.trim() || null;
     if (typeof body.gender === "string") patientPayload.gender = body.gender.trim();
     if (typeof body.address === "string") patientPayload.address = body.address.trim();
+    if (body.profileImage !== undefined) {
+      patientPayload.profile_image =
+        typeof body.profileImage === "string" && body.profileImage.trim()
+          ? body.profileImage.trim()
+          : null;
+    }
     if (typeof mergedOther.ageGroup === "string") patientPayload.age_group = mergedOther.ageGroup;
     if (typeof mergedOther.diet === "string") patientPayload.diet = mergedOther.diet;
     if (Array.isArray(mergedOther.goals)) patientPayload.goals = mergedOther.goals;
