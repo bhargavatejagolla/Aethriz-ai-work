@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
+import AiAssistantDrawer from "@/components/ai/AiAssistantDrawer";
 import { getSession, saveSession, UserProfile } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getLatestHealthReport, PatientHealthReport } from "@/lib/patientStore";
@@ -361,6 +362,7 @@ export default function BodyExplorerPage() {
   const [systemsOpen, setSystemsOpen] = useState(false);
   const [subPartsOpen, setSubPartsOpen] = useState(false);
   const [zoomCommand, setZoomCommand] = useState<{ dir: -1 | 1; seq: number } | null>(null);
+  const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
 
   const selectedSex: BodySex = state.sex || "male";
   const selectedAgeGroup: AgeGroup = state.ageGroup || "young";
@@ -1719,31 +1721,42 @@ export default function BodyExplorerPage() {
                   )}
 
                   {/* Actions Footer */}
-                  <div className="pt-2 flex items-center gap-2">
+                  <div className="pt-2 space-y-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setState((prev) => ({
-                          ...prev,
-                          isolate: !prev.isolate,
-                          explode: 0,
-                        }))
-                      }
-                      className={`flex-1 py-2.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                        state.isolate
-                          ? "bg-[#E3202B] text-white"
-                          : "bg-[#1D1F22] text-white hover:bg-black"
-                      }`}
+                      onClick={() => setAiAssistantOpen(true)}
+                      className="w-full py-2.5 px-4 rounded-full text-xs font-semibold text-white shadow-[0_6px_18px_rgba(227,32,43,0.22)] hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
                     >
-                      {state.isolate ? "Show Full Body" : "Isolate Part"}
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Ask AI about this organ</span>
                     </button>
-                    <Link
-                      href="/doctors"
-                      className="inline-flex items-center gap-1 px-4 py-2.5 rounded-full border border-slate-200 hover:border-slate-300 text-xs font-semibold text-[#1D1F22] transition-colors"
-                    >
-                      <Stethoscope className="w-3.5 h-3.5 text-[#E3202B]" />
-                      <span>Consult</span>
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setState((prev) => ({
+                            ...prev,
+                            isolate: !prev.isolate,
+                            explode: 0,
+                          }))
+                        }
+                        className={`flex-1 py-2.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                          state.isolate
+                            ? "bg-[#E3202B] text-white"
+                            : "bg-[#1D1F22] text-white hover:bg-black"
+                        }`}
+                      >
+                        {state.isolate ? "Show Full Body" : "Isolate Part"}
+                      </button>
+                      <Link
+                        href="/doctors"
+                        className="inline-flex items-center gap-1 px-4 py-2.5 rounded-full border border-slate-200 hover:border-slate-300 text-xs font-semibold text-[#1D1F22] transition-colors"
+                      >
+                        <Stethoscope className="w-3.5 h-3.5 text-[#E3202B]" />
+                        <span>Consult</span>
+                      </Link>
+                    </div>
                   </div>
                 </motion.div>
               ) : (
@@ -1850,6 +1863,44 @@ export default function BodyExplorerPage() {
           </aside>
         </div>
       </main>
+
+      {(() => {
+        const selectedOrganTitle =
+          selectedConcept?.name || activeOrganDetail?.name || primarySelectedPart?.name || "Selected Organ";
+        const selectedOrganSystem =
+          selectedSystemMeta?.name || activeOrganDetail?.systemName || "Anatomical Structure";
+        const selectedOrganOverview = primarySelectedPart
+          ? getStructureExplanation(
+              selectedConcept?.name || primarySelectedPart.name,
+              primarySelectedPart.system
+            )
+          : activeOrganDetail?.description || "";
+        return (
+          <AiAssistantDrawer
+            open={aiAssistantOpen}
+            onClose={() => setAiAssistantOpen(false)}
+            title={`Ask AI: ${selectedOrganTitle}`}
+            subtitle={selectedOrganSystem}
+            initialPrompt={`Explain the ${selectedOrganTitle} (${selectedOrganSystem}), how my vitals relate to it, and simple care steps or when to see a doctor.`}
+            context={{
+              organName: selectedOrganTitle,
+              organSystem: selectedOrganSystem,
+              organDescription: selectedOrganOverview,
+              systolicBP: healthReport?.systolicBp,
+              diastolicBP: healthReport?.diastolicBp,
+              bpCategory: healthReport?.bpCategory,
+              bmi: healthReport ? Number(healthReport.bmi) : livePatientRecord?.bmi ?? undefined,
+              sleepHours: healthReport?.sleepHours ?? livePatientRecord?.sleepHours ?? undefined,
+              overallScore: healthReport?.vitalityScore,
+            }}
+            quickPrompts={[
+              `What symptoms affect the ${selectedOrganTitle}?`,
+              `Daily habits to protect my ${selectedOrganTitle}`,
+              "Should I book a specialist for this?",
+            ]}
+          />
+        );
+      })()}
     </div>
   );
 }

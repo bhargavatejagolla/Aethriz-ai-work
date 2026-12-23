@@ -1,14 +1,17 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
+import { Sparkles, Stethoscope } from "lucide-react";
 import { useLanguage } from "@/lib/language";
 import UpgradeModal from "./UpgradeModal";
 import CreditBadge from "./CreditBadge";
+import AiAssistantDrawer from "./AiAssistantDrawer";
 import type { ClientCreditStatus } from "@/lib/auth";
 import { getSession } from "@/lib/auth";
 import { invokeEdgeFunction } from "@/lib/supabase/client";
-import { saveLatestHealthReport } from "@/lib/patientStore";
+import { saveLatestHealthReport, type PatientHealthReport } from "@/lib/patientStore";
 import {
   getStoredPersonalSuggestion,
   loadPersonalSuggestionFromServer,
@@ -78,6 +81,10 @@ export default function HealthLifestylePanel() {
   const [dailyWaterLiters, setDailyWaterLiters] = useState(2.2);
   const [sleepHours, setSleepHours] = useState(6.8);
   const [exerciseFrequencyPerWeek, setExerciseFrequencyPerWeek] = useState(3);
+  const [systolicBp, setSystolicBp] = useState(120);
+  const [diastolicBp, setDiastolicBp] = useState(80);
+  const [heartRate, setHeartRate] = useState(72);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [lifestyleHabits, setLifestyleHabits] = useState(
     "Desk work 8 hrs/day, light evening walk"
   );
@@ -189,6 +196,19 @@ export default function HealthLifestylePanel() {
     );
   };
 
+  const classifyBp = (sys: number, dia: number): PatientHealthReport["bpCategory"] => {
+    if (sys < 90 || dia < 60) return "Low";
+    if (sys >= 140 || dia >= 90) return "High (Stage 2)";
+    if (sys >= 130 || dia >= 80) return "High (Stage 1)";
+    if (sys >= 120 && dia < 80) return "Elevated";
+    return "Normal";
+  };
+
+  const bpCategory = classifyBp(Number(systolicBp), Number(diastolicBp));
+  const needsDoctorCheck =
+    bpCategory !== "Normal" ||
+    (result ? result.bmi < 18.5 || result.bmi >= 25 || result.pillarScores.sleep < 70 : false);
+
   const isPaidPlan = credits?.accountType === "paid";
   const isFreeLimitReached = !isPaidPlan && freeAnalysesUsed >= FREE_ANALYSIS_LIMIT;
   const freeAnalysesRemaining = Math.max(0, FREE_ANALYSIS_LIMIT - freeAnalysesUsed);
@@ -282,9 +302,9 @@ export default function HealthLifestylePanel() {
         heightCm: Number(heightCm),
         weightKg: Number(weightKg),
         bmi: String(finalResult.bmi),
-        systolicBp: 120,
-        diastolicBp: 80,
-        bpCategory: "Normal",
+        systolicBp: Number(systolicBp),
+        diastolicBp: Number(diastolicBp),
+        bpCategory: classifyBp(Number(systolicBp), Number(diastolicBp)),
         bloodSugar: 100,
         sugarType: "Fasting",
         sugarCategory: "Normal",
@@ -495,6 +515,40 @@ export default function HealthLifestylePanel() {
           />
         </div>
 
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">Systolic BP (mmHg)</label>
+          <input
+            type="number"
+            min={70}
+            max={240}
+            value={systolicBp}
+            onChange={(e) => setSystolicBp(Number(e.target.value))}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">Diastolic BP (mmHg)</label>
+          <input
+            type="number"
+            min={40}
+            max={150}
+            value={diastolicBp}
+            onChange={(e) => setDiastolicBp(Number(e.target.value))}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">Resting Heart Rate (bpm)</label>
+          <input
+            type="number"
+            min={35}
+            max={200}
+            value={heartRate}
+            onChange={(e) => setHeartRate(Number(e.target.value))}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
+          />
+        </div>
+
         <div className="md:col-span-3">
           <label className="block text-xs font-semibold text-slate-600 mb-1">Lifestyle Habits</label>
           <input
@@ -583,6 +637,93 @@ export default function HealthLifestylePanel() {
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-sm font-bold text-[#1D1F22]">Your Visual Health Report</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAiDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-[#C8161F] border border-rose-200/80 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Explain Vitals &amp; Next Steps</span>
+              </button>
+              {needsDoctorCheck && (
+                <Link
+                  href="/doctors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold transition-colors"
+                >
+                  <Stethoscope className="w-3.5 h-3.5 text-rose-400" />
+                  <span>Book a Doctor</span>
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* Vitals, BP, BMI & Sleep Plain-Language Summary */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-4 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Blood Pressure &amp; HR
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    bpCategory === "Normal"
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : bpCategory === "Elevated"
+                      ? "bg-amber-50 text-amber-800 border border-amber-200"
+                      : "bg-rose-50 text-[#C8161F] border border-rose-200"
+                  }`}
+                >
+                  {bpCategory}
+                </span>
+              </div>
+              <p className="text-lg font-bold text-[#1D1F22]">
+                {systolicBp}/{diastolicBp} <span className="text-xs font-medium text-slate-500">mmHg · {heartRate} bpm</span>
+              </p>
+              <p className="text-xs text-[#545B61]">
+                {bpCategory === "Normal"
+                  ? "Healthy circulation. Keep sodium moderate and stay active."
+                  : "Outside optimal (<120/80). Track morning readings and consider a doctor check-in."}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-4 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  BMI Score
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-[#1D1F22]">
+                  {result.bmiCategory}
+                </span>
+              </div>
+              <p className="text-lg font-bold text-[#1D1F22]">
+                {result.bmi} <span className="text-xs font-medium text-slate-500">kg/m²</span>
+              </p>
+              <p className="text-xs text-[#545B61]">
+                {result.bmi >= 18.5 && result.bmi < 25
+                  ? "In the balanced range. Maintain protein, fiber, and weekly movement."
+                  : "Adjust daily meal portions and activity; discuss targets with a clinician if needed."}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-4 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Sleep Score
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  {sleepHours}h / night
+                </span>
+              </div>
+              <p className="text-lg font-bold text-[#1D1F22]">
+                {result.pillarScores.sleep}% <span className="text-xs font-medium text-slate-500">quality</span>
+              </p>
+              <p className="text-xs text-[#545B61]">
+                {sleepHours >= 7
+                  ? "Supporting overnight metabolic and cardiovascular recovery."
+                  : "Below 7 hours — aim for an earlier wind-down and limit late caffeine."}
+              </p>
+            </div>
           </div>
 
           {/* Top Metrics & Animated Pillar Charts */}
@@ -735,6 +876,33 @@ export default function HealthLifestylePanel() {
           </div>
         </motion.div>
       )}
+
+      <AiAssistantDrawer
+        open={aiDrawerOpen}
+        onClose={() => setAiDrawerOpen(false)}
+        title="Vitals & Health Explanation"
+        subtitle="Plain-language BP, BMI, sleep & next steps"
+        initialPrompt="Explain my vitals, BP, BMI, and sleep scores, and give me simple next steps or let me know if I should book a doctor."
+        context={{
+          age: Number(age),
+          bmi: result?.bmi ?? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1)),
+          bmiCategory: result?.bmiCategory,
+          systolicBP: Number(systolicBp),
+          diastolicBP: Number(diastolicBp),
+          bpCategory,
+          heartRate: Number(heartRate),
+          sleepHours: Number(sleepHours),
+          sleepScore: result?.pillarScores?.sleep,
+          overallScore: result?.wellnessScore,
+          goals: healthGoals,
+          diet: dietaryPreferences,
+        }}
+        quickPrompts={[
+          "Explain my blood pressure in simple words",
+          "What simple next steps improve my sleep score?",
+          "Should I book a doctor for these vitals?",
+        ]}
+      />
     </section>
   );
 }

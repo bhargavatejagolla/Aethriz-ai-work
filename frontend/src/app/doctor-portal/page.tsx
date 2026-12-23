@@ -25,6 +25,7 @@ import {
 import { getSession, saveSession } from "@/lib/auth";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
 import DoctorMissedConsultPanel from "@/components/appointments/DoctorMissedConsultPanel";
+import PatientSummaryCard from "@/components/doctor/PatientSummaryCard";
 import {
   DEFAULT_DOCTOR_SLOTS,
   format24hToSlotLabel,
@@ -957,6 +958,24 @@ export default function DoctorPortalPage() {
                                 )}
                               </div>
                             )}
+
+                            {/* One-Click AI Clinical Summary */}
+                            <PatientSummaryCard
+                              patient={{
+                                id: p.id,
+                                name: p.name,
+                                age: p.age ?? undefined,
+                                gender: p.gender,
+                                bp: p.bp,
+                                bmi: p.bmi,
+                                sleepHours: p.sleepHours,
+                                diet: p.diet,
+                                activity: p.activity,
+                                allergies: p.allergies,
+                                medicalHistory: p.medicalHistory,
+                                goals: p.goals,
+                              }}
+                            />
 
                             {/* Individual Vitals Bar Graphs */}
                             <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-100 space-y-3.5">

@@ -11,6 +11,8 @@ interface HealthContext {
   diastolicBP?: number;
   bpCategory?: string;
   heartRate?: number;
+  sleepHours?: number;
+  sleepScore?: number;
   fastingGlucose?: number;
   hba1c?: number;
   totalCholesterol?: number;
@@ -22,6 +24,9 @@ interface HealthContext {
   diet?: string;
   personalSuggestion?: string;
   overallScore?: number;
+  organName?: string;
+  organSystem?: string;
+  organDescription?: string;
 }
 
 async function resolvePersonalSuggestion(req: NextRequest, bodyVal?: unknown, ctxVal?: unknown): Promise<string> {
@@ -74,9 +79,77 @@ function buildPersonalizedClinicalReply(prompt: string, ctx: HealthContext): {
   const bpCat = ctx.bpCategory || "Normal";
   const hr = ctx.heartRate ?? 72;
   const bmi = ctx.bmi ?? 23.1;
+  const bmiCat =
+    ctx.bmiCategory ||
+    (bmi < 18.5 ? "Underweight" : bmi < 25 ? "Normal" : bmi < 30 ? "Overweight" : "Obese");
+  const sleepHrs = ctx.sleepHours ?? 7.2;
+  const sleepScore =
+    ctx.sleepScore ?? Math.min(100, Math.max(40, Math.round((sleepHrs / 8) * 100)));
   const ldl = ctx.ldl ?? 108;
   const hdl = ctx.hdl ?? 52;
   const score = ctx.overallScore ?? 84;
+
+  // 1. Explicit Organ / Body Explorer Context
+  const knownOrgans = [
+    "heart", "lungs", "lung", "brain", "liver", "kidney", "kidneys", "stomach",
+    "pancreas", "thyroid", "spine", "shoulder", "knee", "ribcage", "skull",
+    "pelvis", "spleen", "small intestine", "colon", "esophagus", "trachea",
+    "diaphragm", "uterus", "ovary", "prostate", "bladder", "femur", "humerus",
+    "biceps", "deltoid", "quadriceps", "hamstring",
+  ];
+  const matchedOrganFromPrompt = knownOrgans.find((o) =>
+    new RegExp(`\\b${o.replace(/\s+/g, "\\s+")}\\b`, "i").test(prompt)
+  );
+  const organLabel = (ctx.organName || matchedOrganFromPrompt || "").trim();
+
+  if (organLabel && (ctx.organName || matchedOrganFromPrompt) && !q.includes("hba1c") && !q.includes("cholesterol")) {
+    const sysContext = ctx.organSystem ? ` (${ctx.organSystem})` : "";
+    const descPart = ctx.organDescription ? ` ${ctx.organDescription}` : "";
+    const needsDoctorReview = sys >= 130 || dia >= 80 || bmi >= 30 || bmi < 18.5 || sleepHrs < 6;
+    return {
+      reply: `Regarding the ${organLabel}${sysContext}:${descPart} Based on your current vitals (BP ${sys}/${dia} mmHg · ${bpCat}, resting HR ${hr} bpm, BMI ${bmi} · ${bmiCat}, sleep ${sleepHrs} hrs), maintaining steady circulation, hydration, and recovery directly supports ${organLabel} function.${needsDoctorReview ? " Because some of your tracked vitals are outside the optimal range, consider booking an Aethriz specialist consultation for a personalized review." : ""}`,
+      actionTips: [
+        `Monitor any localized discomfort, swelling, or unusual fatigue related to your ${organLabel}`,
+        `Support ${organLabel} health with balanced nutrition, 2.5L daily hydration, and 7–8 hours of sleep`,
+        "Book a doctor consultation via /doctors if symptoms persist beyond 5–7 days",
+      ],
+    };
+  }
+
+  // 2. Combined or Dedicated Sleep + BMI + Vitals Queries
+  if (q.includes("sleep") || q.includes("bmi") || q.includes("vitals") || q.includes("score") || q.includes("next step")) {
+    const bpStatusNote =
+      sys >= 140 || dia >= 90
+        ? "in the Stage 2 high range — booking a physician consultation is strongly recommended"
+        : sys >= 130 || dia >= 80
+        ? "mildly elevated — track daily readings and consider a doctor check-in"
+        : sys < 90 || dia < 60
+        ? "on the lower side — stay hydrated and consult a clinician if dizzy"
+        : "in the normal range (< 120/80 mmHg)";
+    const sleepNote =
+      sleepHrs >= 7 && sleepHrs <= 9
+        ? "within the optimal 7–9 hour recovery window"
+        : sleepHrs < 7
+        ? "below the 7-hour target, which can raise cortisol and blood pressure"
+        : "above 9 hours — monitor daytime energy";
+
+    return {
+      reply: `Your vitals snapshot: Blood Pressure is ${sys}/${dia} mmHg (${bpCat}, ${bpStatusNote}), BMI is ${bmi} (${bmiCat}), and Sleep is ${sleepHrs} hrs/night (Sleep Score ~${sleepScore}/100, ${sleepNote}). Overall Wellness Score: ${score}/100.`,
+      actionTips: [
+        sys >= 130 || dia >= 80
+          ? "Limit sodium under 2,000 mg/day, take a 15-minute post-meal walk, and book a doctor visit if readings stay elevated"
+          : "Maintain your healthy BP with regular aerobic movement and potassium-rich whole foods",
+        bmi >= 25
+          ? "Aim for a modest calorie deficit with high-protein, high-fiber meals and 150 min/week of activity"
+          : bmi < 18.5
+          ? "Increase nutrient-dense calories and resistance training, and review with a nutritionist"
+          : "Keep your BMI steady with balanced protein, vegetables, and whole grains",
+        sleepHrs < 7
+          ? "Set a consistent bedtime, dim screens 45 minutes before sleep, and avoid caffeine after 2 PM"
+          : "Keep your consistent sleep-wake schedule to protect metabolic and cardiac recovery",
+      ],
+    };
+  }
 
   if (q.includes("hba1c") || q.includes("a1c") || q.includes("sugar") || q.includes("glucose") || q.includes("diabet")) {
     const status =
@@ -160,9 +233,156 @@ function buildPersonalizedClinicalReply(prompt: string, ctx: HealthContext): {
   };
 }
 
+interface ClinicianPatientPayload {
+  name?: string;
+  age?: number | string;
+  gender?: string;
+  bp?: string;
+  bloodSugar?: string | number;
+  bmi?: number | string | null;
+  sleepHours?: number | string | null;
+  diet?: string;
+  activity?: string;
+  allergies?: string;
+  medicalHistory?: string;
+  goals?: string[];
+}
+
+function buildClinicianPatientSummary(p: ClinicianPatientPayload): {
+  reply: string;
+  actionTips: string[];
+} {
+  const name = p.name || "Patient";
+  const demo = [p.age ? `${p.age}y` : null, p.gender || null].filter(Boolean).join(" · ");
+  const vitals: string[] = [];
+  if (p.bp) vitals.push(`BP ${p.bp}`);
+  if (p.bloodSugar !== undefined && p.bloodSugar !== "" && p.bloodSugar !== "—") {
+    vitals.push(`Blood Sugar ${p.bloodSugar}`);
+  }
+  if (p.bmi !== undefined && p.bmi !== null && p.bmi !== "") vitals.push(`BMI ${p.bmi}`);
+  if (p.sleepHours !== undefined && p.sleepHours !== null && p.sleepHours !== "") {
+    vitals.push(`Sleep ${p.sleepHours}h`);
+  }
+
+  const flags: string[] = [];
+  const bpMatch = String(p.bp || "").match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+  if (bpMatch) {
+    const sys = Number(bpMatch[1]);
+    const dia = Number(bpMatch[2]);
+    if (sys >= 140 || dia >= 90) flags.push(`Elevated BP (${sys}/${dia} mmHg — Stage 2 range)`);
+    else if (sys >= 130 || dia >= 80) flags.push(`Borderline/Stage 1 BP (${sys}/${dia} mmHg)`);
+  }
+  const bmiNum = Number(p.bmi);
+  if (Number.isFinite(bmiNum) && bmiNum > 0) {
+    if (bmiNum >= 30) flags.push(`BMI ${bmiNum} (Obese range)`);
+    else if (bmiNum >= 25) flags.push(`BMI ${bmiNum} (Overweight range)`);
+    else if (bmiNum < 18.5) flags.push(`BMI ${bmiNum} (Underweight range)`);
+  }
+  const sleepNum = Number(p.sleepHours);
+  if (Number.isFinite(sleepNum) && sleepNum > 0 && sleepNum < 6.5) {
+    flags.push(`Short sleep (${sleepNum}h/night)`);
+  }
+
+  const allergyLine = p.allergies?.trim()
+    ? `Allergies: ${p.allergies.trim()}.`
+    : "No documented allergies.";
+  const historyLine = p.medicalHistory?.trim()
+    ? `History: ${p.medicalHistory.trim()}.`
+    : "No major past medical history recorded.";
+  const vitalsLine = vitals.length > 0 ? vitals.join(" · ") : "No recent vitals recorded";
+
+  return {
+    reply: `Clinical Summary for ${name}${demo ? ` (${demo})` : ""}: Vitals — ${vitalsLine}. ${allergyLine} ${historyLine}`,
+    actionTips: [
+      flags.length > 0 ? `Key clinical flags: ${flags.join("; ")}` : "Vitals within stable baseline parameters",
+      p.allergies?.trim()
+        ? `Verify allergy precautions (${p.allergies.trim()}) prior to prescribing`
+        : "Confirm allergy status verbally during consultation",
+      p.goals && p.goals.length > 0
+        ? `Align care plan with patient goals: ${p.goals.join(", ")}`
+        : "Review medication adherence, lifestyle targets, and follow-up interval",
+    ],
+  };
+}
+
+function buildClinicianArticleAssist(
+  action: "draft" | "simplify" | "structure",
+  title: string,
+  category: string,
+  content: string
+): { reply: string; actionTips: string[] } {
+  const cleanTitle = title.trim() || "Clinical Health Guide";
+  const cleanCategory = category.trim() || "General Health";
+  const cleanContent = content.trim();
+
+  if (action === "draft") {
+    return {
+      reply: `${cleanTitle}\n\nOverview\n${cleanTitle} is an important focus area in ${cleanCategory}. Early awareness, regular monitoring of key vitals, and evidence-based daily habits can significantly improve long-term patient outcomes.\n\nKey Warning Signs & When to Seek Care\n• Persistent or worsening symptoms lasting more than 5–7 days\n• Sudden changes in blood pressure, blood glucose, or energy levels\n• Any acute chest discomfort, shortness of breath, or dizziness\n\nPractical Daily Steps\n• Track core vitals consistently and share updates with your clinician\n• Prioritize balanced nutrition, 2.5L daily hydration, and 7–8 hours of sleep\n• Schedule a preventive consultation with a verified AETHRIZ specialist for personalized guidance.`,
+      actionTips: [
+        "Review and customize clinical thresholds for your target patient group",
+        "Add a real-world clinical takeaway or patient example before submitting",
+      ],
+    };
+  }
+
+  if (action === "simplify") {
+    const base =
+      cleanContent ||
+      `${cleanTitle} affects everyday energy and long-term wellness. Keeping track of simple daily numbers like blood pressure, sleep, and nutrition helps you and your doctor catch changes early.`;
+    const simplified = base
+      .replace(/\bhypertension\b/gi, "high blood pressure")
+      .replace(/\bhyperglycemia\b/gi, "high blood sugar")
+      .replace(/\bhypoglycemia\b/gi, "low blood sugar")
+      .replace(/\bcardiovascular\b/gi, "heart and blood vessel")
+      .replace(/\bmetabolic\b/gi, "energy and metabolism")
+      .replace(/\betiology\b/gi, "root cause")
+      .replace(/\bprognosis\b/gi, "expected recovery")
+      .replace(/\bsymptomatic\b/gi, "showing symptoms");
+    return {
+      reply: `Plain-Language Patient Version (${cleanTitle}):\n\n${simplified}\n\nWhat this means for you:\n• Focus on small, steady daily habits rather than sudden changes.\n• Keep your doctor updated if new symptoms appear or persist.`,
+      actionTips: [
+        "Replaced complex clinical terms with patient-friendly language",
+        "Added clear bulleted takeaways for readability",
+      ],
+    };
+  }
+
+  // structure
+  const sentences = (cleanContent || `${cleanTitle} overview and clinical guidance for ${cleanCategory}.`)
+    .split(/(?<=[.!?])\s+/)
+    .filter(Boolean);
+  const intro = sentences.slice(0, Math.max(1, Math.ceil(sentences.length / 2))).join(" ");
+  const details = sentences.slice(Math.max(1, Math.ceil(sentences.length / 2))).join(" ");
+
+  return {
+    reply: `1. Clinical Overview — ${cleanTitle}\n${intro}\n\n2. Key Insights (${cleanCategory})\n${details || "Regular preventive monitoring and structured lifestyle adjustments help reduce long-term complications."}\n\n3. Actionable Next Steps for Patients\n• Monitor relevant vitals and log changes in the AETHRIZ portal\n• Follow balanced nutrition, hydration, and sleep routines\n• Consult a verified AETHRIZ specialist if symptoms persist`,
+    actionTips: [
+      "Organized into 3 clear sections: Overview, Key Insights, and Next Steps",
+      "Ready for editorial review and patient publication",
+    ],
+  };
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const mode = typeof body?.mode === "string" ? body.mode.trim() : "";
+
+    if (mode === "clinician_patient_summary") {
+      const patient = (body?.patient || {}) as ClinicianPatientPayload;
+      return NextResponse.json(buildClinicianPatientSummary(patient));
+    }
+
+    if (mode === "clinician_article_assist") {
+      const actionRaw = String(body?.action || "draft").toLowerCase();
+      const action: "draft" | "simplify" | "structure" =
+        actionRaw === "simplify" || actionRaw === "structure" ? actionRaw : "draft";
+      const title = String(body?.title || "");
+      const category = String(body?.category || "");
+      const content = String(body?.content || "");
+      return NextResponse.json(buildClinicianArticleAssist(action, title, category, content));
+    }
+
     const message = String(body?.message || "").trim();
     const context: HealthContext = body?.context || {};
 

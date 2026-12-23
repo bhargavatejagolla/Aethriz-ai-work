@@ -2252,7 +2252,6 @@ export default function LandingPage() {
         <div className="flex flex-col gap-2.5">
           {/* FAQ 1 */}
           <details
-            open
             className="bg-white rounded-[22px] px-6 sm:px-7 shadow-xs group"
           >
             <summary className="flex justify-between items-center gap-4 min-h-[76px] text-lg font-medium text-[#1D1F22]">

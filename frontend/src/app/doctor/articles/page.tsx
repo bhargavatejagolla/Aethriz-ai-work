@@ -17,6 +17,8 @@ import {
   ShieldAlert,
   Send,
   RefreshCw,
+  Sparkles,
+  Loader2,
 } from "lucide-react";
 
 interface DoctorArticleItem {
@@ -68,6 +70,8 @@ export default function DoctorArticlesPage() {
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [aiAssistLoading, setAiAssistLoading] = useState<"draft" | "simplify" | "structure" | null>(null);
+  const [aiAssistNote, setAiAssistNote] = useState("");
 
   const loadArticles = useCallback(async (showSpinner = true) => {
     if (showSpinner) {
@@ -175,6 +179,53 @@ export default function DoctorArticlesPage() {
       setErrorMsg(getErrorMessage(err, "Unable to submit article."));
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleArticleAssist = async (action: "draft" | "simplify" | "structure") => {
+    setErrorMsg("");
+    setAiAssistNote("");
+    if (action === "draft" && !title.trim()) {
+      setErrorMsg("Enter an Article Headline first so AI can draft it.");
+      return;
+    }
+    if ((action === "simplify" || action === "structure") && !content.trim()) {
+      setErrorMsg("Write or draft some article content first before simplifying or structuring.");
+      return;
+    }
+
+    setAiAssistLoading(action);
+    try {
+      const res = await fetch("/api/ai-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "clinician_article_assist",
+          action,
+          title,
+          category,
+          content,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || typeof json?.reply !== "string") {
+        setErrorMsg("Unable to run AI writing assistant right now.");
+      } else {
+        setContent(json.reply);
+        const tips = Array.isArray(json.actionTips) ? json.actionTips : [];
+        setAiAssistNote(
+          tips[0] ||
+            (action === "draft"
+              ? "Draft generated — review and customize before submitting."
+              : action === "simplify"
+              ? "Simplified medical jargon for patients."
+              : "Structured into clean clinical sections.")
+        );
+      }
+    } catch {
+      setErrorMsg("Network error while running AI writing assistant.");
+    } finally {
+      setAiAssistLoading(null);
     }
   };
 
@@ -343,9 +394,40 @@ export default function DoctorArticlesPage() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-[#475569] uppercase tracking-wider mb-1.5">
-                Article Body &amp; Clinical Data
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-semibold text-[#475569] uppercase tracking-wider">
+                  Article Body &amp; Clinical Data
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { key: "draft", label: "Draft" },
+                      { key: "simplify", label: "Simplify" },
+                      { key: "structure", label: "Structure" },
+                    ] as const
+                  ).map((btn) => (
+                    <button
+                      key={btn.key}
+                      type="button"
+                      disabled={!isVerified || isSubmitting || aiAssistLoading !== null}
+                      onClick={() => void handleArticleAssist(btn.key)}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-[#C8161F] border border-rose-200/80 text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      {aiAssistLoading === btn.key ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
+                      <span>{btn.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {aiAssistNote && (
+                <p className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-xl px-3 py-1.5 mb-2">
+                  {aiAssistNote}
+                </p>
+              )}
               <textarea
                 rows={8}
                 value={content}

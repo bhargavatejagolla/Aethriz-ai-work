@@ -15,6 +15,9 @@ import {
   Sparkles,
   Video,
   MapPin,
+  HeartPulse,
+  Moon,
+  Scale,
 } from "lucide-react";
 import {
   getSession,
@@ -23,10 +26,11 @@ import {
   fetchCurrentSession,
   ClientCreditStatus,
 } from "@/lib/auth";
+import { getLatestHealthReport, type PatientHealthReport } from "@/lib/patientStore";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
-import PersonalSuggestionBox from "@/components/ai/PersonalSuggestionBox";
+import AiAssistantDrawer from "@/components/ai/AiAssistantDrawer";
 
 interface UpcomingAppointmentItem {
   id: string;
@@ -76,6 +80,15 @@ export default function DashboardPage() {
   const [upcomingBookings, setUpcomingBookings] = useState<UpcomingAppointmentItem[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(true);
   const [activeVideoAppt, setActiveVideoAppt] = useState<UpcomingAppointmentItem | null>(null);
+  const [healthReport, setHealthReport] = useState<PatientHealthReport | null>(null);
+  const [liveVitals, setLiveVitals] = useState<{
+    systolicBp: number;
+    diastolicBp: number;
+    bpCategory: string;
+    bmi: number;
+    sleepHours: number;
+  } | null>(null);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
 
   const loadUpcomingBookings = React.useCallback(async () => {
     setLoadingBookings(true);
@@ -112,21 +125,92 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    const session = getSession();
-    if (session) {
-      setUser(session);
-    }
+    let active = true;
+    const latestReport = getLatestHealthReport();
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const session = getSession();
+      if (session) setUser(session);
+      if (latestReport) setHealthReport(latestReport);
+    });
 
     fetchCurrentSession().then(({ user: serverUser, credits: serverCredits }) => {
-      if (serverUser) setUser(serverUser);
+      if (serverUser) {
+        setUser(serverUser);
+        if (serverUser.id) {
+          void getAuthHeaders().then((headers) => {
+            if (!headers.Authorization) return;
+            fetch(`/api/patient/data?userId=${encodeURIComponent(serverUser.id)}`, { headers })
+              .then((r) => r.json())
+              .then((pJson) => {
+                const pd = pJson?.data;
+                if (!pd) return;
+                const bpStr = String(pd.bp || "");
+                const bpMatch = bpStr.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+                const sys = bpMatch ? Number(bpMatch[1]) : latestReport?.systolicBp ?? 118;
+                const dia = bpMatch ? Number(bpMatch[2]) : latestReport?.diastolicBp ?? 76;
+                const other = (pd.other_details || {}) as Record<string, unknown>;
+                const bmiVal = pd.bmi ? Number(pd.bmi) : latestReport ? Number(latestReport.bmi) : 23.1;
+                const sleepVal = other.sleep_hours ? Number(other.sleep_hours) : latestReport?.sleepHours ?? 7.2;
+                const cat =
+                  sys >= 140 || dia >= 90
+                    ? "High (Stage 2)"
+                    : sys >= 130 || dia >= 80
+                    ? "High (Stage 1)"
+                    : sys >= 120 && dia < 80
+                    ? "Elevated"
+                    : sys < 90 || dia < 60
+                    ? "Low"
+                    : "Normal";
+                setLiveVitals({
+                  systolicBp: sys,
+                  diastolicBp: dia,
+                  bpCategory: cat,
+                  bmi: Number.isFinite(bmiVal) ? bmiVal : 23.1,
+                  sleepHours: Number.isFinite(sleepVal) ? sleepVal : 7.2,
+                });
+              })
+              .catch(() => {});
+          });
+        }
+      }
       if (serverCredits) setCredits(serverCredits);
       void loadUpcomingBookings();
     });
+
+    return () => {
+      active = false;
+    };
   }, [loadUpcomingBookings]);
 
   const firstName = (user?.name || "Friend").replace(/^Dr\.?\s+/i, "").split(" ")[0];
   const trialExhausted = credits ? credits.availableCredits <= 0 : false;
   const appDownloadUrl = process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL || "https://aethriz.com/download";
+
+  const sysBp = liveVitals?.systolicBp ?? healthReport?.systolicBp ?? 118;
+  const diaBp = liveVitals?.diastolicBp ?? healthReport?.diastolicBp ?? 76;
+  const bpCategory =
+    liveVitals?.bpCategory ??
+    healthReport?.bpCategory ??
+    (sysBp >= 130 || diaBp >= 80 ? "Elevated" : "Normal");
+  const bmiVal = liveVitals?.bmi ?? (healthReport ? Number(healthReport.bmi) : 23.1);
+  const bmiCategory =
+    bmiVal < 18.5 ? "Underweight" : bmiVal < 25 ? "Normal" : bmiVal < 30 ? "Overweight" : "Obese";
+  const sleepHours = liveVitals?.sleepHours ?? healthReport?.sleepHours ?? 7.2;
+  const sleepScore = Math.min(100, Math.max(40, Math.round((sleepHours / 8) * 100)));
+  const suggestDoctor = bpCategory !== "Normal" || bmiVal < 18.5 || bmiVal >= 25 || sleepHours < 6.5;
+
+  const vitalsNextSteps = [
+    bpCategory === "Normal"
+      ? "Keep blood pressure steady with 150 min/week of brisk walking and moderate sodium."
+      : "Your BP is outside optimal (<120/80 mmHg) — log morning readings and consider booking a doctor.",
+    bmiVal >= 18.5 && bmiVal < 25
+      ? "BMI is in the healthy range — maintain balanced protein, fiber, and hydration."
+      : "Adjust meal portions with high-fiber vegetables and lean protein, or review with a clinician.",
+    sleepHours >= 7
+      ? "Sleep duration supports recovery — keep a consistent bedtime and wake window."
+      : "Aim for 7–8 hours of sleep; limit screens 45 minutes before bed and caffeine after 2 PM.",
+  ];
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] text-[#1D1F22] pb-16 relative overflow-x-hidden">
@@ -176,10 +260,138 @@ export default function DashboardPage() {
         {/* Missed Consultation Alert & Reschedule System */}
         <PatientMissedConsultBanner />
 
-        {/* Common Personal Suggestion Box (shared across all AI tools) */}
-        <div className="mb-5">
-          <PersonalSuggestionBox />
-        </div>
+        {/* Vitals, BP, BMI & Sleep Score Explanation Card */}
+        <motion.section
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.03 }}
+          className="mb-5 bg-white rounded-[28px] p-6 sm:p-7 border border-slate-200/80 shadow-[0_8px_30px_rgba(29,31,34,0.04)] space-y-5"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2
+                className="text-base sm:text-lg font-bold text-[#1D1F22]"
+                style={{ fontFamily: "'Inter Tight', sans-serif" }}
+              >
+                Vitals, BP, BMI &amp; Sleep Scores
+              </h2>
+              <p className="text-xs text-[#545B61]">
+                Plain-language explanation of your latest readings with simple next steps
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAiDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-rose-50 hover:bg-rose-100 text-[#C8161F] border border-rose-200/80 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Explain Vitals with AI</span>
+              </button>
+              <Link
+                href="/doctors"
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+                  suggestDoctor
+                    ? "bg-[#1D1F22] hover:bg-black text-white"
+                    : "bg-slate-100 hover:bg-slate-200 text-[#1D1F22]"
+                }`}
+              >
+                <Stethoscope className="w-3.5 h-3.5 text-[#E3202B]" />
+                <span>{suggestDoctor ? "Suggested: Book a Doctor" : "Book a Doctor"}</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div className="rounded-2xl bg-[#FAFBFD] border border-slate-200/80 p-4 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#545B61]">
+                  <HeartPulse className="w-4 h-4 text-[#E3202B]" />
+                  Blood Pressure
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    bpCategory === "Normal"
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : bpCategory === "Elevated"
+                      ? "bg-amber-50 text-amber-800 border border-amber-200"
+                      : "bg-rose-50 text-[#C8161F] border border-rose-200"
+                  }`}
+                >
+                  {bpCategory}
+                </span>
+              </div>
+              <p className="text-xl font-bold text-[#1D1F22]">
+                {sysBp}/{diaBp} <span className="text-xs font-medium text-[#545B61]">mmHg</span>
+              </p>
+              <p className="text-xs text-[#545B61] leading-relaxed">
+                {bpCategory === "Normal"
+                  ? "Healthy arterial pressure (<120/80). Supports heart and kidney longevity."
+                  : "Above optimal (<120/80). Monitor daily and review with a physician."}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#FAFBFD] border border-slate-200/80 p-4 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#545B61]">
+                  <Scale className="w-4 h-4 text-sky-600" />
+                  BMI Score
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 text-[#1D1F22]">
+                  {bmiCategory}
+                </span>
+              </div>
+              <p className="text-xl font-bold text-[#1D1F22]">
+                {bmiVal} <span className="text-xs font-medium text-[#545B61]">kg/m²</span>
+              </p>
+              <p className="text-xs text-[#545B61] leading-relaxed">
+                {bmiCategory === "Normal"
+                  ? "Balanced body mass index (18.5–24.9) for metabolic and joint health."
+                  : "Outside 18.5–24.9 — pair nutrition adjustments with regular movement."}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#FAFBFD] border border-slate-200/80 p-4 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#545B61]">
+                  <Moon className="w-4 h-4 text-indigo-600" />
+                  Sleep Score
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  {sleepHours} hrs/night
+                </span>
+              </div>
+              <p className="text-xl font-bold text-[#1D1F22]">
+                {sleepScore} <span className="text-xs font-medium text-[#545B61]">/ 100</span>
+              </p>
+              <p className="text-xs text-[#545B61] leading-relaxed">
+                {sleepHours >= 7
+                  ? "Good nightly recovery window supporting hormone and glucose balance."
+                  : "Under 7 hours — prioritize earlier wind-down to lower daily fatigue."}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-slate-50/90 border border-slate-200/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C8161F]">
+                Simple Next Steps
+              </p>
+              <ul className="text-xs text-[#475569] space-y-1">
+                {vitalsNextSteps.map((step, idx) => (
+                  <li key={idx}>• {step}</li>
+                ))}
+              </ul>
+            </div>
+            <Link
+              href="/health-analysis"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E3202B] hover:underline flex-shrink-0"
+            >
+              <span>Update vitals</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </motion.section>
 
         {/* BENTO ROW 1: Upcoming Appointments + Visual Quick Actions */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
@@ -490,6 +702,29 @@ export default function DashboardPage() {
           }}
         />
       )}
+
+      <AiAssistantDrawer
+        open={aiDrawerOpen}
+        onClose={() => setAiDrawerOpen(false)}
+        title="Vitals & Health Assistant"
+        subtitle="Personalized BP, BMI & sleep explanation"
+        initialPrompt="Explain my vitals, BP, BMI, and sleep scores, and give me simple next steps or suggest booking a doctor."
+        context={{
+          systolicBP: sysBp,
+          diastolicBP: diaBp,
+          bpCategory,
+          bmi: bmiVal,
+          bmiCategory,
+          sleepHours,
+          sleepScore,
+          overallScore: healthReport?.vitalityScore ?? 84,
+        }}
+        quickPrompts={[
+          "Is my blood pressure normal?",
+          "How can I improve my sleep score?",
+          "Should I book a doctor?",
+        ]}
+      />
     </div>
   );
 }

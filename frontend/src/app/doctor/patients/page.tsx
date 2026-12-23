@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
+import PatientSummaryCard from "@/components/doctor/PatientSummaryCard";
 import { getSession } from "@/lib/auth";
 import {
   EMPTY_WORKSPACE,
@@ -273,6 +274,24 @@ export default function DoctorPatientsPage() {
                     </Link>
                   </div>
                 </div>
+
+                {/* One-Click AI Clinical Summary */}
+                <PatientSummaryCard
+                  patient={{
+                    id: selectedPatient.id,
+                    name: selectedPatient.name,
+                    age: selectedPatient.age ?? undefined,
+                    gender: selectedPatient.gender,
+                    bp: selectedPatient.bp,
+                    bmi: selectedPatient.bmi,
+                    sleepHours: selectedPatient.sleepHours,
+                    diet: selectedPatient.diet,
+                    activity: selectedPatient.activity,
+                    allergies: selectedPatient.allergies,
+                    medicalHistory: selectedPatient.medicalHistory,
+                    goals: selectedPatient.goals,
+                  }}
+                />
 
                 {/* Vitals Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
