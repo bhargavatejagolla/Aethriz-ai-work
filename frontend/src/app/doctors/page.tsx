@@ -6,6 +6,8 @@ import Image from "next/image";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { fetchDoctors, DoctorRecord } from "@backend/lib/data";
 import { getSession, getAuthHeaders } from "@/lib/auth";
+import { getLatestHealthReport } from "@/lib/patientStore";
+import { getStoredPersonalSuggestion } from "@/lib/personalSuggestion";
 
 export interface Doctor {
   id: string;
@@ -201,6 +203,84 @@ export default function FindDoctorsPage() {
   const [doctorsList, setDoctorsList] = useState<Doctor[]>([]);
   const [isLoadingDoctors, setIsLoadingDoctors] = useState(true);
   const [bookedDoctorIds, setBookedDoctorIds] = useState<Set<string>>(new Set());
+  const [aiRecommendation, setAiRecommendation] = useState<{
+    specialty: Doctor["specialty"];
+    reason: string;
+    loading: boolean;
+  }>({
+    specialty: "General Physician",
+    reason: "Analyzing your latest health check-in and vitals to suggest the best-fit specialist...",
+    loading: true,
+  });
+
+  useEffect(() => {
+    let active = true;
+    const loadRecommendation = async () => {
+      const localReport = getLatestHealthReport();
+      const personalNote = getStoredPersonalSuggestion();
+      let mergedReport: Record<string, unknown> = {
+        ...(localReport ? { ...localReport } : {}),
+        ...(personalNote ? { personalSuggestion: personalNote } : {}),
+      };
+
+      try {
+        const s = getSession();
+        if (s?.id) {
+          const headers = await getAuthHeaders();
+          if (headers.Authorization) {
+            const pRes = await fetch(`/api/patient/data?userId=${encodeURIComponent(s.id)}`, { headers });
+            const pJson = await pRes.json().catch(() => ({}));
+            const pd = pJson?.data;
+            if (pd) {
+              const bpMatch = String(pd.bp || "").match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+              const other = (pd.other_details || {}) as Record<string, unknown>;
+              mergedReport = {
+                ...mergedReport,
+                ...(bpMatch ? { systolicBp: Number(bpMatch[1]), diastolicBp: Number(bpMatch[2]) } : {}),
+                ...(pd.bmi ? { bmi: pd.bmi } : {}),
+                ...(other.sleep_hours ? { sleepHours: other.sleep_hours } : {}),
+                ...(pd.medical_history ? { medicalHistory: pd.medical_history } : {}),
+              };
+            }
+          }
+        }
+      } catch {
+        // non-blocking
+      }
+
+      try {
+        const res = await fetch("/api/ai-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "patient_doctor_match", report: mergedReport }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!active) return;
+        const spec = (["Endocrinology", "Cardiology", "Nutrition", "Thyroid", "General Physician"].includes(
+          json?.recommendedSpecialty
+        )
+          ? json.recommendedSpecialty
+          : "General Physician") as Doctor["specialty"];
+        const reason =
+          typeof json?.reason === "string" && json.reason.trim()
+            ? json.reason.trim()
+            : "Based on your profile, a General Physician is a helpful starting point—or pick any specialist above.";
+        setAiRecommendation({ specialty: spec, reason, loading: false });
+      } catch {
+        if (!active) return;
+        setAiRecommendation({
+          specialty: "General Physician",
+          reason: "A General Physician can review your vitals and guide next steps, or choose any specialist above.",
+          loading: false,
+        });
+      }
+    };
+
+    void loadRecommendation();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     fetchDoctors({ verifiedOnly: true })
@@ -529,13 +609,17 @@ export default function FindDoctorsPage() {
               <div className="space-y-1 max-w-xl">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[#FF858B]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B] ae-pulse-glow" />
-                  <span>AI-matched for you</span>
+                  <span>
+                    {aiRecommendation.loading
+                      ? "Matching with your health analysis..."
+                      : `AI Suggestion · ${aiRecommendation.specialty}`}
+                  </span>
                 </div>
                 <h3 className="text-lg sm:text-[19px] font-medium text-white tracking-tight leading-snug">
-                  Your last report shows a borderline HbA1c. An endocrinologist is a good next conversation.
+                  {aiRecommendation.reason}
                 </h3>
                 <p className="text-xs text-[#94A3B8]">
-                  AETHRIZ can share your summary with the doctor you book, so the visit starts informed.
+                  This is only a suggestion — you can filter or book any specialist you prefer.
                 </p>
               </div>
             </div>
@@ -544,12 +628,20 @@ export default function FindDoctorsPage() {
             <button
               type="button"
               onClick={() => {
-                setSelectedSpecialty("Endocrinology");
+                setSelectedSpecialty(
+                  selectedSpecialty === aiRecommendation.specialty
+                    ? "All"
+                    : aiRecommendation.specialty
+                );
                 setSearchQuery("");
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#18191E] hover:bg-slate-100 text-xs font-semibold shadow-md transition-all active:scale-95 cursor-pointer flex-shrink-0 self-start md:self-auto"
             >
-              <span>Show endocrinologists</span>
+              <span>
+                {selectedSpecialty === aiRecommendation.specialty
+                  ? "Show all doctors"
+                  : `Show ${aiRecommendation.specialty}`}
+              </span>
               <span>→</span>
             </button>
           </div>
@@ -565,7 +657,7 @@ export default function FindDoctorsPage() {
             <span>Sorted by:</span>
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
+              onChange={(e) => setSortBy(e.target.value as "soonest" | "rating" | "fee")}
               className="bg-transparent font-medium text-[#1D1F22] focus:outline-none cursor-pointer"
             >
               <option value="soonest">soonest available</option>
@@ -613,7 +705,7 @@ export default function FindDoctorsPage() {
                               Booked
                             </span>
                           )}
-                          {doc.isAiMatch && (
+                          {doc.specialty === aiRecommendation.specialty && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold text-[#E3202B] border border-red-200/80 bg-red-50/50">
                               AI match
                             </span>

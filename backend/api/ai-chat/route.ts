@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import fs from "node:fs";
+import path from "node:path";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getSupabasePublishableKey, getSupabaseUrl, WEBSITE_DB_SCHEMA } from "@backend/lib/supabase/config";
 import { createClient } from "@supabase/supabase-js";
@@ -363,14 +365,228 @@ function buildClinicianArticleAssist(
   };
 }
 
+function readEnvVarFromDisk(key: string): string {
+  const direct = process.env[key]?.trim();
+  if (direct) return direct;
+  try {
+    const envPath = path.resolve(process.cwd(), ".env");
+    if (!fs.existsSync(envPath)) return "";
+    const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq === -1) continue;
+      if (trimmed.slice(0, eq).trim() === key) {
+        return trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+      }
+    }
+  } catch {
+    // ignore disk read errors
+  }
+  return "";
+}
+
+async function callGeminiStructured(
+  systemInstruction: string,
+  userPrompt: string
+): Promise<{ reply: string; actionTips: string[] } | null> {
+  const geminiKey =
+    readEnvVarFromDisk("GEMINI_API_KEY") || readEnvVarFromDisk("GOOGLE_API_KEY");
+  if (!geminiKey) return null;
+
+  const configuredModel = readEnvVarFromDisk("GEMINI_MODEL");
+  const candidateModels = Array.from(
+    new Set(
+      [configuredModel, "gemini-flash-lite-latest"].filter((m): m is string => Boolean(m))
+    )
+  );
+
+  for (const model of candidateModels) {
+    try {
+      const gRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.4,
+              responseMimeType: "application/json",
+            },
+          }),
+        }
+      );
+
+      if (gRes.ok) {
+        const gData = await gRes.json();
+        const parts = gData?.candidates?.[0]?.content?.parts;
+        const rawText = Array.isArray(parts)
+          ? (
+              parts.find(
+                (p: { thought?: boolean; text?: unknown }) =>
+                  !p?.thought && typeof p?.text === "string" && p.text.trim().length > 0
+              )?.text ?? parts[0]?.text
+            )?.trim()
+          : undefined;
+        if (!rawText) continue;
+
+        try {
+          const cleaned = rawText
+            .replace(/^```json\s*/i, "")
+            .replace(/^```\s*/i, "")
+            .replace(/```\s*$/i, "")
+            .trim();
+          const parsed = JSON.parse(cleaned) as { reply?: unknown; actionTips?: unknown };
+          if (typeof parsed?.reply === "string" && parsed.reply.trim()) {
+            const tips = Array.isArray(parsed.actionTips)
+              ? parsed.actionTips.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+              : [];
+            return { reply: parsed.reply.trim(), actionTips: tips.slice(0, 4) };
+          }
+        } catch {
+          return { reply: rawText, actionTips: [] };
+        }
+      }
+
+      if (gRes.status !== 404 && gRes.status !== 429 && gRes.status < 500) {
+        break;
+      }
+    } catch {
+      // try next candidate or fall back
+    }
+  }
+  return null;
+}
+
+const DOCTOR_SPECIALTIES = [
+  "Endocrinology",
+  "Cardiology",
+  "Nutrition",
+  "Thyroid",
+  "General Physician",
+] as const;
+
+type DoctorSpecialty = (typeof DOCTOR_SPECIALTIES)[number];
+
+function buildDeterministicDoctorMatch(report: Record<string, unknown>): {
+  recommendedSpecialty: DoctorSpecialty;
+  reason: string;
+} {
+  const sys = Number(report?.systolicBp ?? 118);
+  const dia = Number(report?.diastolicBp ?? 76);
+  const sugar = Number(report?.bloodSugar ?? 96);
+  const bmi = Number(report?.bmi ?? 23);
+  const goal = String(report?.healthGoal || "").toLowerCase();
+  const note = String(report?.personalSuggestion || "").toLowerCase();
+
+  if (note.includes("thyroid") || goal.includes("thyroid")) {
+    return {
+      recommendedSpecialty: "Thyroid",
+      reason: "Based on your health notes and goals, a Thyroid specialist can evaluate hormone balance and energy levels.",
+    };
+  }
+  if (sys >= 130 || dia >= 80 || goal.includes("heart") || note.includes("chest") || note.includes("bp")) {
+    return {
+      recommendedSpecialty: "Cardiology",
+      reason: `Your recorded blood pressure (${sys}/${dia} mmHg) points toward Cardiology for a preventive heart and BP check.`,
+    };
+  }
+  if (sugar >= 110 || goal.includes("sugar") || note.includes("diabetes") || note.includes("hba1c")) {
+    return {
+      recommendedSpecialty: "Endocrinology",
+      reason: `Your metabolic profile and blood sugar (${sugar} mg/dL) make Endocrinology a strong next conversation.`,
+    };
+  }
+  if (bmi >= 25 || bmi < 18.5 || goal.includes("weight") || goal.includes("diet") || note.includes("diet")) {
+    return {
+      recommendedSpecialty: "Nutrition",
+      reason: `With a BMI of ${bmi}, a Nutrition specialist can tailor a practical meal and metabolic plan for you.`,
+    };
+  }
+  return {
+    recommendedSpecialty: "General Physician",
+    reason: "A General Physician can review your overall vitals, sleep, and preventive health check-in.",
+  };
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const mode = typeof body?.mode === "string" ? body.mode.trim() : "";
 
+    if (mode === "patient_doctor_match") {
+      const report = (body?.report || {}) as Record<string, unknown>;
+      const fallbackMatch = buildDeterministicDoctorMatch(report);
+      const geminiKey =
+        readEnvVarFromDisk("GEMINI_API_KEY") || readEnvVarFromDisk("GOOGLE_API_KEY");
+      const model = readEnvVarFromDisk("GEMINI_MODEL") || "gemini-flash-lite-latest";
+
+      if (geminiKey) {
+        try {
+          const gRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                systemInstruction: {
+                  parts: [
+                    {
+                      text: `You are AETHRIZ Care Navigator. Based on the patient's health analysis and vitals, suggest ONE best-fit specialist from strictly this list: ${JSON.stringify(DOCTOR_SPECIALTIES)}. Return ONLY valid JSON: {"recommendedSpecialty": string, "reason": string}. Keep "reason" to 1-2 clear, empathetic sentences referencing their actual numbers/goals, and note it is only a suggestion.`,
+                    },
+                  ],
+                },
+                contents: [
+                  { role: "user", parts: [{ text: `Patient health analysis: ${JSON.stringify(report)}` }] },
+                ],
+                generationConfig: {
+                  temperature: 0.25,
+                  responseMimeType: "application/json",
+                },
+              }),
+            }
+          );
+          if (gRes.ok) {
+            const gData = await gRes.json();
+            const rawText = gData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (rawText) {
+              const cleaned = rawText
+                .replace(/^```json\s*/i, "")
+                .replace(/^```\s*/i, "")
+                .replace(/```\s*$/i, "")
+                .trim();
+              const parsed = JSON.parse(cleaned) as {
+                recommendedSpecialty?: string;
+                reason?: string;
+              };
+              const matched = DOCTOR_SPECIALTIES.find(
+                (s) => s.toLowerCase() === String(parsed?.recommendedSpecialty || "").trim().toLowerCase()
+              );
+              if (matched && typeof parsed?.reason === "string" && parsed.reason.trim()) {
+                return NextResponse.json({
+                  recommendedSpecialty: matched,
+                  reason: parsed.reason.trim(),
+                });
+              }
+            }
+          }
+        } catch {
+          // fall back
+        }
+      }
+      return NextResponse.json(fallbackMatch);
+    }
+
     if (mode === "clinician_patient_summary") {
       const patient = (body?.patient || {}) as ClinicianPatientPayload;
-      return NextResponse.json(buildClinicianPatientSummary(patient));
+      const aiRes = await callGeminiStructured(
+        `You are AETHRIZ Clinical Copilot assisting a verified physician. Summarize the selected patient's vitals (BP, BMI, sleep, blood sugar), allergies, and medical history in 2-4 crisp, clinically accurate sentences. Highlight any out-of-range vitals or allergy precautions. Return strictly JSON: {"reply": string, "actionTips": string[]} with 2-3 short clinical action items.`,
+        `Patient record: ${JSON.stringify(patient)}`
+      );
+      return NextResponse.json(aiRes ?? buildClinicianPatientSummary(patient));
     }
 
     if (mode === "clinician_article_assist") {
@@ -380,7 +596,19 @@ export async function POST(req: NextRequest) {
       const title = String(body?.title || "");
       const category = String(body?.category || "");
       const content = String(body?.content || "");
-      return NextResponse.json(buildClinicianArticleAssist(action, title, category, content));
+
+      const taskInstruction =
+        action === "draft"
+          ? `Draft a clear, evidence-backed medical article for patients under category "${category || "General Health"}" titled "${title}". Include an Overview, Key Warning Signs & When to Seek Care, and Practical Daily Steps.`
+          : action === "simplify"
+          ? `Rewrite the provided medical article in plain, empathetic patient-friendly language while preserving clinical accuracy. Add a short "What this means for you" bullet section.`
+          : `Restructure the provided medical article into clean clinical sections: 1. Clinical Overview, 2. Key Insights, and 3. Actionable Next Steps for Patients.`;
+
+      const aiRes = await callGeminiStructured(
+        `You are AETHRIZ Clinical Editorial Assistant helping verified doctors write patient-ready medical articles. ${taskInstruction} Return strictly JSON: {"reply": string, "actionTips": string[]} where "reply" is the complete article text and "actionTips" has 2 short editorial notes.`,
+        `Title: ${title}\nCategory: ${category}\nExisting Content:\n${content || "(none)"}`
+      );
+      return NextResponse.json(aiRes ?? buildClinicianArticleAssist(action, title, category, content));
     }
 
     const message = String(body?.message || "").trim();
@@ -399,57 +627,26 @@ export async function POST(req: NextRequest) {
       ? { ...context, personalSuggestion }
       : context;
 
-    const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)?.trim();
-    if (geminiKey) {
-      const configuredModel = process.env.GEMINI_MODEL?.trim();
-      const candidateModels = Array.from(
-        new Set(
-          [
-            configuredModel,
-            "gemini-flash-lite-latest",
-            "gemini-3.5-flash-lite",
-            "gemini-3.8-flash",
-          ].filter((m): m is string => Boolean(m))
-        )
-      );
-      const suggestionInstruction = personalSuggestion
-        ? ` User Personal Suggestion / Preferences: ${personalSuggestion}.`
-        : "";
-      const sysPrompt = `You are AETHRIZ AI Clinical Assistant. Be concise, empathetic, accurate, and practical. Patient telemetry: ${JSON.stringify(enrichedContext)}.${suggestionInstruction} Return 2-4 sentences plus 2-3 short bullet tips. Remind user to confirm treatment changes with their clinician.`;
+    const organInstruction = enrichedContext.organName
+      ? ` The user is currently inspecting "${enrichedContext.organName}" (${enrichedContext.organSystem || "Anatomical Structure"}) in the 3D Body Explorer. Answer their EXACT question about "${enrichedContext.organName}" directly—do not give a generic template. Structure "reply" cleanly with short labeled sections (e.g., "Role & Function:", "Vitals Connection:", "What to Watch For:") using plain text line breaks.`
+      : "";
+    const suggestionInstruction = personalSuggestion
+      ? ` User Personal Suggestion / Preferences: ${personalSuggestion}.`
+      : "";
+    const historyList = Array.isArray(body?.history)
+      ? (body.history as Array<{ role?: string; text?: string }>)
+          .slice(-6)
+          .filter((h) => typeof h?.text === "string" && h.text.trim())
+          .map((h) => `${h.role === "user" ? "User" : "Assistant"}: ${h.text!.trim()}`)
+          .join("\n")
+      : "";
 
-      for (const model of candidateModels) {
-        const gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": geminiKey,
-            },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: `${sysPrompt}\n\nUser question: ${message}` }] }],
-            }),
-          }
-        );
-        if (gRes.ok) {
-          const gData = await gRes.json();
-          const parts = gData?.candidates?.[0]?.content?.parts;
-          const text = Array.isArray(parts)
-            ? (
-                parts.find(
-                  (p: { thought?: boolean; text?: unknown }) =>
-                    !p?.thought && typeof p?.text === "string" && p.text.trim().length > 0
-                )?.text ?? parts[0]?.text
-              )?.trim()
-            : undefined;
-          if (text) {
-            return NextResponse.json({ reply: text, actionTips: [] });
-          }
-        }
-        if (gRes.status !== 404 && gRes.status !== 429 && gRes.status < 500) {
-          break;
-        }
-      }
+    const aiRes = await callGeminiStructured(
+      `You are AETHRIZ AI Health Assistant. Be concise, empathetic, clinically accurate, and specific to the user's exact question.${organInstruction}${suggestionInstruction} Patient telemetry: ${JSON.stringify(enrichedContext)}. Return strictly JSON: {"reply": string, "actionTips": string[]} with a well-structured "reply" and 2-3 specific, practical tips in "actionTips".`,
+      historyList ? `Recent conversation:\n${historyList}\n\nCurrent question: ${message}` : message
+    );
+    if (aiRes) {
+      return NextResponse.json(aiRes);
     }
 
     const result = buildPersonalizedClinicalReply(message, enrichedContext);

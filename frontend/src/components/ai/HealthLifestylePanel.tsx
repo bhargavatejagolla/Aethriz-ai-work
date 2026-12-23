@@ -237,6 +237,34 @@ export default function HealthLifestylePanel() {
       }
 
       const idempotencyKey = `ha-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const requestPayload = {
+        language,
+        ...(suggestionText ? { personalSuggestion: suggestionText } : {}),
+        profile: {
+          age: Number(age),
+          heightCm: Number(heightCm),
+          weightKg: Number(weightKg),
+          systolicBp: Number(systolicBp),
+          diastolicBp: Number(diastolicBp),
+          heartRate: Number(heartRate),
+          activityLevel,
+          dietaryPreferences,
+          foodPreferences,
+          dailyWaterLiters: Number(dailyWaterLiters),
+          sleepHours: Number(sleepHours),
+          exerciseFrequencyPerWeek: Number(exerciseFrequencyPerWeek),
+          lifestyleHabits,
+          ...(suggestionText
+            ? {
+                personalSuggestion: suggestionText,
+                moreHealthDetails: suggestionText,
+              }
+            : {}),
+          healthGoals,
+          consentGiven: true,
+        },
+      };
+
       const res = await invokeEdgeFunction<{
         code?: string;
         freeAnalysesUsed?: number;
@@ -244,30 +272,7 @@ export default function HealthLifestylePanel() {
       }>("health-analysis", {
         method: "POST",
         idempotencyKey,
-        body: {
-          language,
-          ...(suggestionText ? { personalSuggestion: suggestionText } : {}),
-          profile: {
-            age: Number(age),
-            heightCm: Number(heightCm),
-            weightKg: Number(weightKg),
-            activityLevel,
-            dietaryPreferences,
-            foodPreferences,
-            dailyWaterLiters: Number(dailyWaterLiters),
-            sleepHours: Number(sleepHours),
-            exerciseFrequencyPerWeek: Number(exerciseFrequencyPerWeek),
-            lifestyleHabits,
-            ...(suggestionText
-              ? {
-                  personalSuggestion: suggestionText,
-                  moreHealthDetails: suggestionText,
-                }
-              : {}),
-            healthGoals,
-            consentGiven: true,
-          },
-        },
+        body: requestPayload,
       });
 
       if (res.status === 402 || res.data?.code === "FREE_ANALYSIS_LIMIT_REACHED") {
@@ -281,16 +286,29 @@ export default function HealthLifestylePanel() {
         return;
       }
 
-      if (!res.ok || !res.data?.data) {
+      let finalResult: HealthAnalysisResult | null = res.ok && res.data?.data ? res.data.data : null;
+
+      if (!finalResult) {
+        const localRes = await fetch("/api/health-analysis", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(requestPayload),
+        });
+        const localJson = await localRes.json().catch(() => ({}));
+        if (localRes.ok && localJson?.data) {
+          finalResult = localJson.data as HealthAnalysisResult;
+        }
+      }
+
+      if (!finalResult) {
         setErrorMsg(
           res.error ||
-            "AI health analysis service is unavailable or requires sign-in. Please try again."
+            "AI health analysis service is unavailable. Please try again."
         );
         setLoading(false);
         return;
       }
 
-      const finalResult = res.data.data;
       setResult(finalResult);
       const nextUsed = freeAnalysesUsed + 1;
       setFreeAnalysesUsed(nextUsed);

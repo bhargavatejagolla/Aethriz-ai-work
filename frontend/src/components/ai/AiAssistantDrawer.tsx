@@ -83,6 +83,7 @@ export default function AiAssistantDrawer({
             message: trimmed,
             ...(personalSuggestion ? { personalSuggestion } : {}),
             context: context || {},
+            history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -116,7 +117,7 @@ export default function AiAssistantDrawer({
         setLoading(false);
       }
     },
-    [context]
+    [context, messages]
   );
 
   useEffect(() => {
