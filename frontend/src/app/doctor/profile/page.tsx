@@ -3,7 +3,6 @@
 import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";

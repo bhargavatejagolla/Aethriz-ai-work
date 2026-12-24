@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadAtlasModel, type SystemGeometry } from "./atlas-loader";
@@ -20,10 +20,11 @@ export default function DashboardBodyMap3D({ activeHotspot, onSelectHotspot }: P
   const controlsRef = useRef<OrbitControls | null>(null);
 
   const [activeView, setActiveView] = useState<"front" | "side" | "back">("front");
-  const [modelReady, setModelReady] = useState(false);
 
-  activeHotspotRef.current = activeHotspot;
-  onSelectRef.current = onSelectHotspot;
+  useLayoutEffect(() => {
+    activeHotspotRef.current = activeHotspot;
+    onSelectRef.current = onSelectHotspot;
+  });
 
   // Smooth camera orientation transition when Front / Side / Back buttons are tapped
   const handleViewChange = (view: "front" | "side" | "back") => {
@@ -227,7 +228,7 @@ export default function DashboardBodyMap3D({ activeHotspot, onSelectHotspot }: P
       if (disposed) return;
       let colorHex = 0xa85b50; // muscular terracotta
       let roughness = 0.48;
-      let metalness = 0.12;
+      const metalness = 0.12;
 
       if (system === "cardiac") {
         colorHex = 0xdc2626;
@@ -254,8 +255,6 @@ export default function DashboardBodyMap3D({ activeHotspot, onSelectHotspot }: P
     // Load from central model cache / progressive stream
     loadAtlasModel((item) => {
       addSystemMesh(item);
-    }).then(() => {
-      if (!disposed) setModelReady(true);
     });
 
     // Raycast Interaction

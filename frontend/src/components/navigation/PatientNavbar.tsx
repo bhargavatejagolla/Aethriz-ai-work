@@ -1,5 +1,6 @@
 "use client";
 
+import LanguagePicker from "@/components/i18n/LanguagePicker";
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -11,6 +12,7 @@ import {
   UserProfile,
 } from "@/lib/auth";
 import { useDismiss } from "@/hooks/useDismiss";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export type PatientNavTab =
   | "dashboard"
@@ -21,11 +23,21 @@ export type PatientNavTab =
   | "stories"
   | "subscription";
 
+const NAV_ITEMS = [
+  { href: "/dashboard", label: "nav.ai_health", tab: "dashboard" },
+  { href: "/health-analysis", label: "nav.analysis", tab: "analysis" },
+  { href: "/doctors", label: "nav.doctors", tab: "doctors" },
+  { href: "/booking", label: "nav.bookings", tab: "bookings" },
+  { href: "/body-explorer", label: "nav.body_explorer", tab: "body-explorer" },
+  { href: "/stories", label: "nav.stories", tab: "stories" },
+] as const;
+
 interface Props {
   activeTab?: PatientNavTab;
 }
 
 export default function PatientNavbar({ activeTab }: Props) {
+  const { t } = useI18n();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -75,7 +87,7 @@ export default function PatientNavbar({ activeTab }: Props) {
   return (
     <header ref={headerRef} className="nav-sticky nav-shell z-40 w-full">
       <nav
-        aria-label="Main Navigation"
+        aria-label={t("nav.main_navigation")}
         className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3 sm:pl-5 flex items-center justify-between gap-2 sm:gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
@@ -90,7 +102,7 @@ export default function PatientNavbar({ activeTab }: Props) {
               priority
             />
           </div>
-          <span className="flex flex-col leading-none">
+          <span className="flex flex-col leading-none max-[359px]:sr-only">
             <span
               className="font-bold text-[16px] tracking-[0.14em] text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
@@ -105,14 +117,7 @@ export default function PatientNavbar({ activeTab }: Props) {
 
         {/* Center Navigation Pills */}
         <div className="hidden lg:flex items-center gap-0.5 text-[12.5px] font-medium text-[#545B61] whitespace-nowrap">
-          {[
-            { href: "/dashboard", label: "AI Health", tab: "dashboard" },
-            { href: "/health-analysis", label: "Analysis", tab: "analysis" },
-            { href: "/doctors", label: "Doctors", tab: "doctors" },
-            { href: "/booking", label: "Bookings", tab: "bookings" },
-            { href: "/body-explorer", label: "Body Explorer", tab: "body-explorer" },
-            { href: "/stories", label: "Stories", tab: "stories" },
-          ].map((item) => (
+          {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -123,13 +128,14 @@ export default function PatientNavbar({ activeTab }: Props) {
                   : "hover:text-[#1D1F22] hover:bg-slate-50"
               }`}
             >
-              {item.label}
+              {t(item.label)}
             </Link>
           ))}
         </div>
 
         {/* Right Action: Profile & Logout */}
         <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+          <LanguagePicker compact />
 
           {/* User Profile Pill Capsule */}
           <Link
@@ -149,7 +155,7 @@ export default function PatientNavbar({ activeTab }: Props) {
               </div>
             )}
             <span className="sr-only sm:not-sr-only font-medium">
-              {user?.role === "doctor" ? "Doctor Portal" : "My Profile"}
+              {user?.role === "doctor" ? t("nav.doctor_portal") : t("nav.my_profile")}
             </span>
           </Link>
 
@@ -157,20 +163,20 @@ export default function PatientNavbar({ activeTab }: Props) {
           <button
             type="button"
             onClick={handleLogout}
-            title="Sign out"
+            title={t("nav.sign_out")}
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-xs font-semibold text-[#C8161F] shadow-2xs transition-all cursor-pointer flex-shrink-0"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
             </svg>
-            <span>Logout</span>
+            <span>{t("nav.logout")}</span>
           </button>
 
           {/* Mobile Hamburger Menu Button */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label="Toggle navigation menu"
+            aria-label={t("nav.toggle")}
             aria-expanded={mobileMenuOpen}
             className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#1D1F22] hover:bg-slate-100 transition-colors cursor-pointer"
           >
@@ -190,17 +196,10 @@ export default function PatientNavbar({ activeTab }: Props) {
       {/* Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
         <nav
-          aria-label="Menu"
+          aria-label={t("nav.menu")}
           className="lg:hidden absolute inset-x-3 sm:inset-x-6 top-full max-w-[900px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain"
         >
-          {[
-            { href: "/dashboard", label: "AI Health", tab: "dashboard" },
-            { href: "/health-analysis", label: "Analysis", tab: "analysis" },
-            { href: "/doctors", label: "Doctors", tab: "doctors" },
-            { href: "/booking", label: "Bookings", tab: "bookings" },
-            { href: "/body-explorer", label: "Body Explorer", tab: "body-explorer" },
-            { href: "/stories", label: "Stories", tab: "stories" },
-          ].map((item) => (
+          {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -211,7 +210,7 @@ export default function PatientNavbar({ activeTab }: Props) {
                 : "bg-slate-50/80 text-[#1D1F22] hover:bg-slate-100"
                 }`}
             >
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
               {activeTab === item.tab && <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />}
             </Link>
           ))}
@@ -221,7 +220,7 @@ export default function PatientNavbar({ activeTab }: Props) {
               onClick={handleLogout}
               className="px-3.5 py-1.5 rounded-full bg-red-50 text-[#C8161F] text-xs font-semibold hover:bg-red-100 transition-colors cursor-pointer"
             >
-              Sign out
+              {t("nav.sign_out")}
             </button>
           </div>
         </nav>

@@ -36,7 +36,7 @@ It is operated by Aethriz AI Healthcare And Advanced Research Private Limited as
 
 ## Surfaces
 ### S1 Patient & Clinical API Routes
-- paths: `backend/api/patient/**`, `backend/api/appointments/**`, `backend/api/anatomy-profile/**`, `backend/api/health-analysis/**`, `backend/api/ai-chat/**`, `backend/api/translate/**`, `backend/api/edge/**`
+- paths: `backend/api/patient/**`, `backend/api/appointments/**`, `backend/api/anatomy-profile/**`, `backend/api/health-analysis/**`, `backend/api/ai-chat/**`, `backend/api/edge/**`
 - reached by: P1, P2, P3
 - input: JSON bodies, query parameters (`userId`), `Authorization: Bearer` JWT or SSR cookies.
 - invariants:

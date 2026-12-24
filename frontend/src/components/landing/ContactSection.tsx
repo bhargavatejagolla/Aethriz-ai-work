@@ -1,12 +1,15 @@
 "use client";
 
+import SafetyText from "@/components/i18n/SafetyText";
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Phone, MapPin, Send, Check, Clock, Loader2 } from "lucide-react";
 import AethrizLogo from "@/components/ui/AethrizLogo/AethrizLogo";
 import ScrollReveal from "@/components/ui/ScrollReveal";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export default function ContactSection() {
+  const { t } = useI18n();
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -50,14 +53,14 @@ export default function ContactSection() {
             <div className="flex flex-wrap items-center gap-3">
               <AethrizLogo variant="full" size="sm" />
               <span className="text-[11px] font-mono font-bold text-[#C8161F] uppercase tracking-widest bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
-                CLINICAL INQUIRIES &amp; PARTNERSHIPS
+                {t("contact.badge")}
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#111318] tracking-tight mt-2">
-              Have a Clinical Inquiry or Question?
+              {t("contact.title")}
             </h2>
             <p className="text-xs sm:text-sm text-[#52627A] mt-1 font-medium leading-relaxed">
-              Our team is here to help. Send us your questions, suggestions, or partnership inquiries.
+              {t("contact.lead")}
             </p>
           </div>
 
@@ -68,7 +71,7 @@ export default function ContactSection() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-gray-900 font-mono uppercase tracking-wider flex items-center gap-2">
                   <MapPin className="w-4 h-4 flex-shrink-0 text-red-600" />
-                  <span>Registered Headquarters</span>
+                  <span>{t("contact.hq")}</span>
                 </h3>
                 <span className="flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
@@ -91,7 +94,7 @@ export default function ContactSection() {
                 <div className="w-8 h-8 rounded-xl bg-red-50 flex items-center justify-center text-red-600">
                   <Phone className="w-4 h-4" />
                 </div>
-                <div className="text-xs font-bold text-gray-900">Direct Telephone</div>
+                <div className="text-xs font-bold text-gray-900">{t("contact.phone")}</div>
                 <a href="tel:+917852982003" className="tap flex items-center text-xs font-mono text-red-700 hover:underline font-semibold">
                   +91 7852982003
                 </a>
@@ -101,7 +104,7 @@ export default function ContactSection() {
                 <div className="w-8 h-8 rounded-xl bg-red-50 flex items-center justify-center text-red-600">
                   <Mail className="w-4 h-4" />
                 </div>
-                <div className="text-xs font-bold text-gray-900">Official Email</div>
+                <div className="text-xs font-bold text-gray-900">{t("contact.mail")}</div>
                 <a href="mailto:aethriz.careers@gmail.com" className="tap flex items-center text-xs font-mono text-red-700 hover:underline font-semibold break-all">
                   aethriz.careers@gmail.com
                 </a>
@@ -111,7 +114,10 @@ export default function ContactSection() {
             <div className="bg-gradient-to-r from-red-50 to-rose-50 p-4 rounded-2xl border border-red-100 flex items-center gap-3">
               <Clock className="w-5 h-5 text-red-600 flex-shrink-0" />
               <div className="text-xs text-gray-700 font-medium">
-                <strong>Clinical Support Hours:</strong> Mon &ndash; Sat, 09:00 &ndash; 18:00 IST. Emergency AI telemetry services operate 24/7/365.
+                <p>{t("contact.hours")}</p>
+                <p className="mt-1">
+                  <SafetyText k="safety.emergency" />
+                </p>
               </div>
             </div>
           </div>
@@ -157,13 +163,9 @@ export default function ContactSection() {
                   transition={{ duration: 0.3, delay: 0.18 }}
                   className="space-y-1.5"
                 >
-                  <h3 className="text-lg font-bold text-gray-900">Message Sent Successfully</h3>
+                  <h3 className="text-lg font-bold text-gray-900">{t("common.message_sent")}</h3>
                   <p className="text-xs text-gray-600 max-w-sm mx-auto leading-relaxed">
-                    Thank you, <strong>{formData.name || "Colleague"}</strong>. Your inquiry has been routed to{" "}
-                    <span className="font-mono font-semibold text-[#C8161F]">
-                      aethriz.careers@gmail.com
-                    </span>
-                    .
+                    {t("home.thanks", { name: formData.name })}
                   </p>
                 </motion.div>
 
@@ -188,7 +190,7 @@ export default function ContactSection() {
                     className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-[#FF243F] text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Send another message</span>
+                    <span>{t("common.send_another")}</span>
                   </button>
                 </motion.div>
               </motion.div>
@@ -205,7 +207,7 @@ export default function ContactSection() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="landing-contactsection-full-name" className="block text-gray-700 font-bold mb-1 font-mono">
-                      Full Name *
+                      {t("contact.name")}
                     </label>
                     <input id="landing-contactsection-full-name"
                       type="text"
@@ -220,7 +222,7 @@ export default function ContactSection() {
 
                   <div>
                     <label htmlFor="landing-contactsection-email-address" className="block text-gray-700 font-bold mb-1 font-mono">
-                      Email Address *
+                      {t("contact.email")}
                     </label>
                     <input id="landing-contactsection-email-address"
                       type="email"
@@ -237,7 +239,7 @@ export default function ContactSection() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="landing-contactsection-phone-number" className="block text-gray-700 font-bold mb-1 font-mono">
-                      Phone Number
+                      {t("contact.phone_label")}
                     </label>
                     <input id="landing-contactsection-phone-number"
                       type="tel"
@@ -251,7 +253,7 @@ export default function ContactSection() {
 
                   <div>
                     <label htmlFor="landing-contactsection-inquiry-category" className="block text-gray-700 font-bold mb-1 font-mono">
-                      Inquiry Category
+                      {t("contact.category")}
                     </label>
                     <select id="landing-contactsection-inquiry-category"
                       value={formData.subject}
@@ -259,24 +261,24 @@ export default function ContactSection() {
                       suppressHydrationWarning
                       className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2 text-gray-900 font-sans focus:outline-none focus:border-red-500 focus:bg-white font-medium"
                     >
-                      <option>Patient Consultation Inquiry</option>
-                      <option>Hospital Tenant Integration</option>
-                      <option>Faculty & Doctor Onboarding</option>
-                      <option>Clinical Research Trial</option>
+                      <option value="Patient Consultation Inquiry">{t("contact.c1")}</option>
+                      <option value="Hospital Tenant Integration">{t("contact.c2")}</option>
+                      <option value="Faculty & Doctor Onboarding">{t("contact.c3")}</option>
+                      <option value="Clinical Research Trial">{t("contact.c4")}</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
                   <label htmlFor="landing-contactsection-message-details" className="block text-gray-700 font-bold mb-1 font-mono">
-                    Message Details *
+                    {t("contact.details")}
                   </label>
                   <textarea id="landing-contactsection-message-details"
                     rows={4}
                     required
                     value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    placeholder="Provide details regarding your clinical enquiry..."
+                    placeholder={t("contact.details_ph")}
                     suppressHydrationWarning
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-900 font-sans focus:outline-none focus:border-red-500 focus:bg-white"
                   />
@@ -299,7 +301,7 @@ export default function ContactSection() {
                   ) : (
                     <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-0.5 transition-transform" />
                   )}
-                  <span>{submitting ? "Sending..." : "Send Message"}</span>
+                  <span>{submitting ? t("common.sending") : t("contact.send")}</span>
                 </button>
               </motion.form>
             )}

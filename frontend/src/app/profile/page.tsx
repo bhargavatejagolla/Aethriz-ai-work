@@ -5,13 +5,10 @@ import Link from "next/link";
 import { Camera, Check, Loader2, Trash2, AlertCircle } from "lucide-react";
 import { getSession, saveSession, UserProfile } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import {
-  SUPPORTED_LANGUAGES,
-  useLanguage,
-  normalizeLanguage,
-} from "@/lib/language";
+import { getLanguageOptionLabel, isWebsiteLanguage, SUPPORTED_LANGUAGES } from "@/lib/language";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const GOALS_LIST = [
   "Blood sugar",
@@ -23,11 +20,11 @@ const GOALS_LIST = [
 ];
 
 export default function PatientSettingsPage() {
-  const [, setLanguage] = useLanguage();
-  const setLanguageRef = useRef(setLanguage);
+  const { t, tv, te, preference, choose, simple, setSimple } = useI18n();
+  const messagesRef = useRef({ t, te });
   useEffect(() => {
-    setLanguageRef.current = setLanguage;
-  }, [setLanguage]);
+    messagesRef.current = { t, te };
+  }, [t, te]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -44,7 +41,6 @@ export default function PatientSettingsPage() {
   const [dob, setDob] = useState("");
   const [gender, setGender] = useState<"" | "Female" | "Male" | "Other">("");
   const [address, setAddress] = useState("");
-  const [preferredLang, setPreferredLang] = useState("en");
 
   // Database-backed health fields
   const [height, setHeight] = useState("");
@@ -91,7 +87,7 @@ export default function PatientSettingsPage() {
         if (!active) return;
 
         if (!res.ok || !json.success) {
-          showNotice("error", json.error || "Unable to load profile from database.");
+          showNotice("error", messagesRef.current.te(json.error, "prof.e_load"));
           return;
         }
 
@@ -121,13 +117,8 @@ export default function PatientSettingsPage() {
         setMedicalHistory(String(h.medicalHistory || ""));
         setSelectedGoals(Array.isArray(h.goals) ? (h.goals as string[]) : []);
 
-        if (h.language) {
-          const langCode = normalizeLanguage(String(h.language));
-          setPreferredLang(langCode);
-          setLanguageRef.current(langCode);
-        }
       } catch {
-        if (active) showNotice("error", "Failed to connect to database.");
+        if (active) showNotice("error", messagesRef.current.t("prof.e_load"));
       } finally {
         if (active) setLoading(false);
       }
@@ -152,7 +143,7 @@ export default function PatientSettingsPage() {
       const sb = getSupabaseClient();
       const token = sb ? (await sb.auth.getSession()).data?.session?.access_token : undefined;
       if (!token) {
-        showNotice("error", "Please sign in again to upload a profile photo.");
+        showNotice("error", t("prof.e_session"));
         return;
       }
 
@@ -166,7 +157,7 @@ export default function PatientSettingsPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
-        showNotice("error", json.error || "Could not upload profile photo.");
+        showNotice("error", te(json.error, "prof.e_photo"));
         return;
       }
 
@@ -176,9 +167,9 @@ export default function PatientSettingsPage() {
         saveSession(updated);
         setUser(updated);
       }
-      showNotice("success", "Profile photo updated.");
+      showNotice("success", t("prof.photo_saved"));
     } catch {
-      showNotice("error", "Network error while uploading photo.");
+      showNotice("error", t("common.e_network"));
     } finally {
       setUploadingAvatar(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -192,7 +183,7 @@ export default function PatientSettingsPage() {
       const sb = getSupabaseClient();
       const token = sb ? (await sb.auth.getSession()).data?.session?.access_token : undefined;
       if (!token) {
-        showNotice("error", "Please sign in again.");
+        showNotice("error", t("prof.e_session"));
         return;
       }
 
@@ -202,7 +193,7 @@ export default function PatientSettingsPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
-        showNotice("error", json.error || "Could not remove photo.");
+        showNotice("error", te(json.error, "prof.e_photo"));
         return;
       }
 
@@ -212,9 +203,9 @@ export default function PatientSettingsPage() {
         saveSession(updated);
         setUser(updated);
       }
-      showNotice("success", "Profile photo removed.");
+      showNotice("success", t("prof.photo_removed"));
     } catch {
-      showNotice("error", "Network error while removing photo.");
+      showNotice("error", t("common.e_network"));
     } finally {
       setUploadingAvatar(false);
     }
@@ -223,13 +214,12 @@ export default function PatientSettingsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim()) {
-      showNotice("error", "Full name is required.");
+      showNotice("error", t("prof.e_name"));
       return;
     }
 
     setSaving(true);
     setNotice(null);
-    const langCode = normalizeLanguage(preferredLang);
     const mappedProfile = gender === "Female" ? "female" : gender === "Male" ? "male" : undefined;
 
     try {
@@ -239,7 +229,7 @@ export default function PatientSettingsPage() {
       const userId = user?.id || authSession?.user?.id;
 
       if (!userId || !token) {
-        showNotice("error", "Your session expired. Please sign in again.");
+        showNotice("error", t("prof.e_session"));
         return;
       }
 
@@ -263,13 +253,13 @@ export default function PatientSettingsPage() {
           bp: bp.trim(),
           medicalHistory: medicalHistory.trim(),
           allergies: allergies.trim(),
-          language: langCode,
+          language: preference,
           goals: selectedGoals,
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
-        showNotice("error", json.error || "Failed to save settings.");
+        showNotice("error", te(json.error, "prof.e_save"));
         return;
       }
 
@@ -284,7 +274,6 @@ export default function PatientSettingsPage() {
         }).catch(() => {});
       }
 
-      setLanguage(langCode);
       if (user) {
         const updatedUser: UserProfile = {
           ...user,
@@ -292,7 +281,7 @@ export default function PatientSettingsPage() {
           phone: phone.trim(),
           dob: dob.trim() || undefined,
           gender: gender || undefined,
-          language: langCode,
+          language: preference,
           avatar: profileImage || undefined,
           ...(mappedProfile ? { anatomyProfile: mappedProfile } : {}),
           goals: selectedGoals,
@@ -301,9 +290,9 @@ export default function PatientSettingsPage() {
         setUser(updatedUser);
       }
 
-      showNotice("success", "Settings saved to database.");
+      showNotice("success", t("prof.saved"));
     } catch {
-      showNotice("error", "Network error while saving settings.");
+      showNotice("error", t("prof.e_net"));
     } finally {
       setSaving(false);
     }
@@ -325,22 +314,22 @@ export default function PatientSettingsPage() {
       <main className="max-w-[820px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-[#586577]">Account / Settings</p>
+            <p className="text-xs font-medium text-[#586577]">{t("prof.crumb")}</p>
             <h1
               className="text-3xl font-semibold tracking-tight text-[#1D1F22] mt-1"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Profile Settings
+              {t("prof.title")}
             </h1>
             <p className="text-xs sm:text-sm text-[#586577] mt-0.5">
-              Synced directly with your AETHRIZ database record.
+              {t("prof.lead")}
             </p>
           </div>
           <Link
             href="/booking"
             className="tap inline-flex items-center text-xs font-semibold text-[#C8161F] hover:underline whitespace-nowrap"
           >
-            View my bookings →
+            {t("prof.bookings")}
           </Link>
         </div>
 
@@ -348,6 +337,7 @@ export default function PatientSettingsPage() {
 
         {notice && (
           <div
+            role={notice.type === "success" ? "status" : "alert"}
             className={`rounded-2xl px-4 py-3 text-xs font-semibold flex items-center gap-2 border ${
               notice.type === "success"
                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -366,7 +356,7 @@ export default function PatientSettingsPage() {
         {loading ? (
           <div className="bg-white rounded-3xl border border-slate-200/80 p-12 flex flex-col items-center justify-center gap-3 text-sm text-[#586577]">
             <Loader2 className="w-6 h-6 animate-spin text-[#E3202B]" />
-            <span>Loading your settings…</span>
+            <span>{t("prof.loading")}</span>
           </div>
         ) : (
           <form onSubmit={handleSave} className="space-y-6">
@@ -378,7 +368,7 @@ export default function PatientSettingsPage() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={profileImage}
-                      alt={fullName || "Profile photo"}
+                      alt={fullName || t("prof.photo")}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -386,8 +376,8 @@ export default function PatientSettingsPage() {
                   )}
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-[#1D1F22]">Profile Photo</h2>
-                  <p className="text-xs text-[#586577] mt-0.5">JPG, PNG, or WEBP · max 4 MB</p>
+                  <h2 className="text-sm font-bold text-[#1D1F22]">{t("prof.photo")}</h2>
+                  <p className="text-xs text-[#586577] mt-0.5">{t("prof.photo_d")}</p>
                 </div>
               </div>
 
@@ -410,14 +400,14 @@ export default function PatientSettingsPage() {
                   ) : (
                     <Camera className="w-3.5 h-3.5" />
                   )}
-                  <span>{profileImage ? "Change photo" : "Upload photo"}</span>
+                  <span>{profileImage ? t("prof.change") : t("prof.upload")}</span>
                 </button>
                 {profileImage && (
                   <button
                     type="button"
                     disabled={uploadingAvatar}
                     onClick={() => void handleRemoveAvatar()}
-                    title="Remove photo"
+                    title={t("prof.remove")}
                     className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 text-[#586577] hover:text-[#E3202B] hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -428,23 +418,23 @@ export default function PatientSettingsPage() {
 
             {/* Basic Account Details */}
             <section className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-[0_6px_24px_rgba(29,31,34,0.03)] space-y-4">
-              <h2 className="text-sm font-bold text-[#1D1F22]">Account Details</h2>
+              <h2 className="text-sm font-bold text-[#1D1F22]">{t("prof.account")}</h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Full name</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("common.full_name")}</span>
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Your full name"
+                    placeholder={t("prof.name_ph")}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-[#1D1F22] focus:bg-white focus:outline-none focus:border-[#E3202B]"
                   />
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Email (read-only)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("prof.email")}</span>
                   <input
                     type="email"
                     value={email}
@@ -454,7 +444,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Phone</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("prof.phone")}</span>
                   <input
                     type="tel"
                     value={phone}
@@ -465,7 +455,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Date of birth</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("prof.dob")}</span>
                   <input
                     type="date"
                     max={new Date().toISOString().split("T")[0]}
@@ -477,42 +467,59 @@ export default function PatientSettingsPage() {
 
                 <label className="space-y-1.5 block">
                   <span className="text-[11px] font-semibold text-[#586577]">
-                    Gender (3D Anatomy Profile)
+                    {t("prof.gender")}
                   </span>
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value as "" | "Female" | "Male" | "Other")}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-[#1D1F22] focus:bg-white focus:outline-none focus:border-[#E3202B]"
                   >
-                    <option value="">Not set</option>
-                    <option value="Female">Female</option>
-                    <option value="Male">Male</option>
-                    <option value="Other">Other</option>
+                    <option value="">{t("prof.not_set")}</option>
+                    <option value="Female">{t("opt.female")}</option>
+                    <option value="Male">{t("opt.male")}</option>
+                    <option value="Other">{t("opt.other")}</option>
                   </select>
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Preferred language</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("common.preferred_language")}</span>
                   <select
-                    value={preferredLang}
-                    onChange={(e) => setPreferredLang(e.target.value)}
+                    value={preference}
+                    onChange={(e) => void choose(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-[#1D1F22] focus:bg-white focus:outline-none focus:border-[#E3202B]"
                   >
-                    {SUPPORTED_LANGUAGES.map((l) => (
-                      <option key={l.code} value={l.code}>
-                        {l.nativeLabel} ({l.label})
-                      </option>
+                    {([true, false] as const).map((onWebsite) => (
+                      <optgroup key={String(onWebsite)} label={t(onWebsite ? "lang.launch_group" : "lang.other_group")}>
+                        {SUPPORTED_LANGUAGES.filter((l) => isWebsiteLanguage(l.code) === onWebsite).map((l) => (
+                          <option key={l.code} value={l.code} lang={l.code}>
+                            {getLanguageOptionLabel(l)}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </label>
 
+                <label className="flex min-h-11 items-center gap-3 sm:col-span-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={simple}
+                    onChange={(e) => setSimple(e.target.checked)}
+                    className="h-5 w-5 flex-shrink-0 accent-[#E3202B]"
+                  />
+                  <span className="text-xs text-[#1D1F22]">
+                    <span className="block font-semibold">{t("lang.simple")}</span>
+                    <span className="text-[#586577]">{t("lang.simple_hint")}</span>
+                  </span>
+                </label>
+
                 <label className="space-y-1.5 block sm:col-span-2">
-                  <span className="text-[11px] font-semibold text-[#586577]">City / Address</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("prof.address")}</span>
                   <input
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="City, State"
+                    placeholder={t("prof.address_ph")}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-[#1D1F22] focus:bg-white focus:outline-none focus:border-[#E3202B]"
                   />
                 </label>
@@ -521,11 +528,11 @@ export default function PatientSettingsPage() {
 
             {/* Health Basics */}
             <section className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-[0_6px_24px_rgba(29,31,34,0.03)] space-y-4">
-              <h2 className="text-sm font-bold text-[#1D1F22]">Health Basics</h2>
+              <h2 className="text-sm font-bold text-[#1D1F22]">{t("prof.basics")}</h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Height (cm)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("common.height")}</span>
                   <input
                     type="number"
                     min="0"
@@ -538,7 +545,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Weight (kg)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("common.weight")}</span>
                   <input
                     type="number"
                     min="0"
@@ -551,7 +558,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Blood pressure</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("prof.bp")}</span>
                   <input
                     type="text"
                     value={bp}
@@ -563,7 +570,7 @@ export default function PatientSettingsPage() {
 
                 <label className="space-y-1.5 block">
                   <span className="text-[11px] font-semibold text-[#586577]">
-                    Sleep hours / night
+                    {t("prof.sleep")}
                   </span>
                   <input
                     type="number"
@@ -578,41 +585,41 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Diet</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("prof.diet")}</span>
                   <input
                     type="text"
                     value={diet}
                     onChange={(e) => setDiet(e.target.value)}
-                    placeholder="e.g. Vegetarian"
+                    placeholder={t("prof.diet_ph")}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-[#1D1F22] focus:bg-white focus:outline-none focus:border-[#E3202B]"
                   />
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#586577]">Allergies</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("prof.allergies")}</span>
                   <input
                     type="text"
                     value={allergies}
                     onChange={(e) => setAllergies(e.target.value)}
-                    placeholder="None"
+                    placeholder={t("prof.none")}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-[#1D1F22] focus:bg-white focus:outline-none focus:border-[#E3202B]"
                   />
                 </label>
 
                 <label className="space-y-1.5 block sm:col-span-2">
-                  <span className="text-[11px] font-semibold text-[#586577]">Medical history</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">{t("prof.history")}</span>
                   <textarea
                     rows={2}
                     value={medicalHistory}
                     onChange={(e) => setMedicalHistory(e.target.value)}
-                    placeholder="Conditions, past surgeries, or notes for your doctor"
+                    placeholder={t("prof.history_ph")}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-[#1D1F22] focus:bg-white focus:outline-none focus:border-[#E3202B]"
                   />
                 </label>
               </div>
 
               <div className="space-y-2 pt-1">
-                <span className="text-[11px] font-semibold text-[#586577] block">Health goals</span>
+                <span className="text-[11px] font-semibold text-[#586577] block">{t("prof.goals")}</span>
                 <div className="flex flex-wrap gap-2">
                   {GOALS_LIST.map((goal) => {
                     const selected = selectedGoals.includes(goal);
@@ -620,6 +627,7 @@ export default function PatientSettingsPage() {
                       <button
                         key={goal}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => toggleGoal(goal)}
                         className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
                           selected
@@ -627,7 +635,7 @@ export default function PatientSettingsPage() {
                             : "bg-white border-slate-200 text-[#586577] hover:bg-slate-50"
                         }`}
                       >
-                        {selected ? `✓ ${goal}` : `+ ${goal}`}
+                        {selected ? `✓ ${tv(goal)}` : `+ ${tv(goal)}`}
                       </button>
                     );
                   })}
@@ -646,7 +654,7 @@ export default function PatientSettingsPage() {
                 ) : (
                   <Check className="w-3.5 h-3.5" />
                 )}
-                <span>{saving ? "Saving…" : "Save changes"}</span>
+                <span>{saving ? t("common.saving") : t("prof.save")}</span>
               </button>
             </div>
           </form>

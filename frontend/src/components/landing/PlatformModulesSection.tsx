@@ -6,7 +6,6 @@ import ScrollReveal from "@/components/ui/ScrollReveal";
 import {
   Activity,
   Heart,
-  Scan,
   Stethoscope,
   ShieldCheck,
   ArrowRight,

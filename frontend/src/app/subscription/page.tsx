@@ -90,7 +90,7 @@ export default function SubscriptionPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    void Promise.resolve().then(loadData);
   }, [loadData]);
 
   const handleSubscribe = async (planId: string) => {

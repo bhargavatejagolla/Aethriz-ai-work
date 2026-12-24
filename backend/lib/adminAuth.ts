@@ -123,6 +123,8 @@ export function getSupabaseAdminClient() {
   const supabaseUrl = getSupabaseUrl();
   const supabaseSecretKey = getSupabaseSecretKey();
 
+  // The database has no generated types yet, so rows are untyped here.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return createClient<any, typeof WEBSITE_DB_SCHEMA>(
     supabaseUrl,
     supabaseSecretKey,

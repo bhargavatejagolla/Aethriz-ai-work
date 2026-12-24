@@ -1,12 +1,13 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import { errorMessage } from "@backend/lib/errorMessage";
 
 interface SupabaseSmsHookPayload {
   user?: {
     id?: string;
     phone?: string;
     email?: string;
-    user_metadata?: Record<string, any>;
+    user_metadata?: Record<string, unknown>;
   };
   sms?: {
     otp?: string;
@@ -110,13 +111,13 @@ export async function POST(req: NextRequest) {
         }
 
         return NextResponse.json({ success: true }, { status: 200 });
-      } catch (exotelErr: any) {
+      } catch (exotelErr) {
         console.error("[Exotel Dispatch Exception]", exotelErr);
         return NextResponse.json(
           {
             error: {
               http_code: 500,
-              message: exotelErr?.message || "Exotel dispatch exception",
+              message: errorMessage(exotelErr, "Exotel dispatch exception"),
             },
           },
           { status: 500 }
@@ -142,13 +143,13 @@ export async function POST(req: NextRequest) {
 
     // Return 200 OK so Supabase marks the OTP delivery as successful
     return NextResponse.json({ success: true }, { status: 200 });
-  } catch (err: any) {
+  } catch (err) {
     console.error("[DEV OTP Hook Error]", err);
     return NextResponse.json(
       {
         error: {
           http_code: 500,
-          message: err?.message || "Internal server error processing SMS hook",
+          message: errorMessage(err, "Internal server error processing SMS hook"),
         },
       },
       { status: 500 }

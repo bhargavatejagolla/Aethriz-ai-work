@@ -12,15 +12,11 @@ import {
   X, 
   Users, 
   Activity, 
-  Scan, 
   BookOpen, 
-  Calendar, 
   PhoneCall, 
   LogIn, 
   LogOut,
   User,
-  ShieldAlert,
-  Cpu,
   Sparkles
 } from "lucide-react";
 
@@ -38,20 +34,6 @@ export default function FloatingNavbar() {
     { href: "/#faq", label: "FAQs", icon: BookOpen },
     { href: "/#contact", label: "Contact", icon: PhoneCall },
   ];
-
-  const getRoleBadgeStyle = (role: string) => {
-    switch (role) {
-      case "admin":
-        return "bg-indigo-100 text-indigo-700 border-indigo-200";
-      case "doctor":
-        return "bg-red-100 text-red-700 border-red-200";
-      case "nurse":
-        return "bg-emerald-100 text-emerald-700 border-emerald-200";
-      case "patient":
-      default:
-        return "bg-rose-100 text-rose-700 border-rose-200";
-    }
-  };
 
   return (
     <header ref={headerRef} className="fixed nav-shell left-0 right-0 z-50 pointer-events-none">

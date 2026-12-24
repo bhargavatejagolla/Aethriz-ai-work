@@ -622,3 +622,16 @@ details[open] .faq-plus { transform: rotate(45deg); background: #1D1F22; color: 
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Languages: the page stays hidden until its wording has loaded (see lib/i18n/initScript.ts). */
+.i18n-pending body {
+  visibility: hidden;
+}
+
+/* Indic scripts join letters and stack vowel signs: extra or negative tracking breaks words, and tight lines clip them. */
+html:not([lang="en"]) :not([lang="en"]) {
+  letter-spacing: normal !important;
+}
+html:not([lang="en"]) :is(h1, h2, h3, .leading-none, .leading-tight, .leading-snug) {
+  line-height: 1.4 !important;
+}

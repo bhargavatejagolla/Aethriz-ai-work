@@ -1,3 +1,4 @@
+import { applyAccountLanguage, currentChoice } from "@/lib/languageAccount";
 import { getSupabaseClient, invokeEdgeFunction } from "./supabase/client";
 
 export type UserRole = "patient" | "doctor" | "admin" | "nurse";
@@ -283,6 +284,7 @@ async function loadCurrentSession(
       return { user: mappedDoctor, credits: null };
     }
 
+    const languageChoice = currentChoice();
     const patientApiRes = await fetch(`/api/patient/data?userId=${encodeURIComponent(user.id)}`, {
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
       cache: "no-store",
@@ -327,6 +329,10 @@ async function loadCurrentSession(
       emailVerified: Boolean(user.email_confirmed_at),
     };
     saveSession(mappedUser);
+    // Only when the profile really answered: a failed request says nothing about the preference.
+    if (resolvedRole === "patient" && patientApiRes?.success) {
+      applyAccountLanguage(user.id, pHealth?.languageIsSet ? pHealth.language : null, languageChoice);
+    }
 
     let credits: ClientCreditStatus | null = null;
     try {

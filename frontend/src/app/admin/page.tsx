@@ -312,7 +312,7 @@ export default function AdminDashboardPage() {
     return () => {
       mounted = false;
     };
-  }, [fetchAdminData]);
+  }, [fetchAdminData, router]);
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();

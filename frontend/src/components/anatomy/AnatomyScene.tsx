@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -21,13 +21,18 @@ interface Props {
 
 export default function AnatomyScene({ atlas, state, onSelect, onProgress, onError, zoomCommand }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const [chunkPct, setChunkPct] = useState(0);
+  // Progress belongs to one atlas, so switching atlas starts again at 0.
+  const [progress, setProgress] = useState({ atlas, pct: 0 });
+  const chunkPct = progress.atlas === atlas ? progress.pct : 0;
   const latest = useRef(state);
-  const select = useRef(onSelect);
+  const callbacks = useRef({ onSelect, onProgress, onError });
   const zoomHelperRef = useRef<((dir: -1 | 1) => void) | null>(null);
-  latest.current = state;
-  select.current = onSelect;
-  const isNativeFemaleAtlas = atlas.sex === 'female';
+
+  // Kept in refs so that a parent re-render never rebuilds the 3D scene.
+  useLayoutEffect(() => {
+    latest.current = state;
+    callbacks.current = { onSelect, onProgress, onError };
+  });
 
   useEffect(() => {
     if (zoomCommand && zoomHelperRef.current) {
@@ -36,9 +41,9 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
   }, [zoomCommand]);
 
   useEffect(() => {
-    setChunkPct(0);
     const el = host.current;
     if (!el) return;
+    const isNativeFemaleAtlas = atlas.sex === 'female';
 
     let disposed = false;
     let frame = 0;
@@ -60,7 +65,7 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
         powerPreference: 'high-performance'
       });
     } catch {
-      onError('This browser could not initialize the 3D WebGL session. Please try a browser with WebGL enabled.');
+      callbacks.current.onError('This browser could not initialize the 3D WebGL session. Please try a browser with WebGL enabled.');
       return;
     }
 
@@ -395,8 +400,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.12, 0.18), partSelected * 
       lastState = null;
       loaded++;
       const pct = Math.round((loaded / atlas.chunks.length) * 100);
-      setChunkPct(pct);
-      onProgress(pct);
+      setProgress({ atlas, pct });
+      callbacks.current.onProgress(pct);
       dirty = true;
     };
 
@@ -424,7 +429,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.12, 0.18), partSelected * 
           dirty = true;
         }
       } catch (e) {
-        if (!disposed) onError(e instanceof Error ? e.message : 'Could not load anatomy geometry.');
+        if (!disposed) callbacks.current.onError(e instanceof Error ? e.message : 'Could not load anatomy geometry.');
       }
     })();
 
@@ -523,7 +528,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.12, 0.18), partSelected * 
       if (found < 0 && amount > 0.45) found = findTarget(e.clientX - rect.left, e.clientY - rect.top, e.pointerType === 'touch' ? 24 : 16);
       if (found >= 0) {
         hover.hidden = true;
-        select.current(atlas.parts[found].id);
+        callbacks.current.onSelect(atlas.parts[found].id);
       }
     };
 
@@ -623,8 +628,6 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.12, 0.18), partSelected * 
           if (!box.isEmpty()) {
             const center = box.getCenter(new T.Vector3());
             const size = box.getSize(new T.Vector3());
-            const w = el.clientWidth;
-            const h = el.clientHeight;
             const distance = Math.max(0.07, Math.max(size.y, size.x / camera.aspect, size.z) / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) * 1.35);
             controls.maxDistance = Math.max(40, distance * 2);
             controls.target.copy(center);
@@ -765,7 +768,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.12, 0.18), partSelected * 
         <div className="absolute top-16 left-2 md:top-3 md:left-3 z-20 flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200 shadow-xs pointer-events-none">
           <div className="w-3 h-3 rounded-full border-2 border-[#E3202B]/30 border-t-[#E3202B] animate-spin" />
           <span className="text-[11px] font-semibold text-[#1D1F22]">
-            Streaming {isNativeFemaleAtlas ? 'Female' : 'Male'} Atlas ({chunkPct}%)
+            Streaming {atlas.sex === 'female' ? 'Female' : 'Male'} Atlas ({chunkPct}%)
           </span>
         </div>
       )}

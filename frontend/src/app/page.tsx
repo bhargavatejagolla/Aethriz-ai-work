@@ -7,24 +7,15 @@ import HeroBody from "@/components/anatomy/HeroBody";
 import { motion, AnimatePresence } from "framer-motion";
 import HomeNavbar from "@/components/navigation/HomeNavbar";
 import { usePauseOffscreenAnimations } from "@/hooks/usePauseOffscreenAnimations";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import LanguagePicker from "@/components/i18n/LanguagePicker";
+import SafetyText from "@/components/i18n/SafetyText";
+import { getLanguageOptionLabel, isWebsiteLanguage, SUPPORTED_LANGUAGES } from "@/lib/languages-shared";
 
-const LANGUAGES = [
-  "English",
-  "हिन्दी",
-  "বাংলা",
-  "తెలుగు",
-  "मराठी",
-  "தமிழ்",
-  "ગુજરાતી",
-  "ಕನ್ನಡ",
-  "മലയാളം",
-  "ଓଡ଼ିଆ",
-  "ਪੰਜਾਬੀ",
-  "অসমীয়া",
-  "اردو",
-];
+const WEBSITE_LANGUAGES = SUPPORTED_LANGUAGES.filter((l) => isWebsiteLanguage(l.code));
 
 export default function LandingPage() {
+  const { t, te, locale } = useI18n();
   const pageRef = useRef<HTMLDivElement>(null);
   usePauseOffscreenAnimations(pageRef);
   const [reveal, setReveal] = useState<number | null>(null);
@@ -62,13 +53,12 @@ export default function LandingPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
-        throw new Error(json?.error || "Unable to register for early access right now.");
+        setFormError(te(json?.error, "home.err_register"));
+        return;
       }
       setFormSubmitted(true);
-    } catch (err: unknown) {
-      setFormError(
-        err instanceof Error ? err.message : "Unable to submit your request. Please try again."
-      );
+    } catch {
+      setFormError(t("home.err_submit"));
     } finally {
       setFormSubmitting(false);
     }
@@ -92,7 +82,7 @@ export default function LandingPage() {
         <div className="w-full lg:flex-[1.25_1_520px] min-w-0 relative z-10">
           <div className="ae-in inline-flex items-center gap-2.5 py-1.5 px-3.5 rounded-full bg-white shadow-xs text-[13px] text-[#545B61]">
             <span className="ae-pulse w-2 h-2 rounded-full bg-[#E3202B]" />
-            AI Health Intelligence — Active
+            {t("home.badge")}
           </div>
 
           <p
@@ -106,7 +96,9 @@ export default function LandingPage() {
             className="ae-in m-0 font-light text-[clamp(40px,5.3vw,78px)] leading-[1.02] tracking-[-0.04em] text-[#1D1F22]"
             style={{ fontFamily: "'Inter Tight', sans-serif", animationDelay: ".14s" }}
           >
-            <span className="font-medium text-[#1D1F22]">Intelligent</span>{" "}
+            {locale === "en" ? (
+              <>
+<span className="font-medium text-[#1D1F22]">Intelligent</span>{" "}
             <span className="font-bold bg-gradient-to-r from-[#E3202B] via-[#C8161F] to-[#FF4A51] bg-clip-text text-transparent">
               Health
             </span>
@@ -114,13 +106,19 @@ export default function LandingPage() {
             <span className="font-medium text-[#1D1F22]">Personal</span>
             <span className="font-semibold text-[#E3202B]">i</span>
             <span className="font-medium text-[#1D1F22]">zed.</span>
+              </>
+            ) : (
+              t("home.headline")
+            )}
           </h1>
 
           <p
             className="ae-in mt-7 max-w-[500px] text-lg leading-relaxed text-[#545B61]"
             style={{ animationDelay: ".22s" }}
           >
-            AETHRIZ turns your{" "}
+            {locale === "en" ? (
+              <>
+AETHRIZ turns your{" "}
             <span className="font-semibold text-[#1D1F22] underline decoration-[#E3202B]/40 decoration-2 underline-offset-4">
               health data
             </span>{" "}
@@ -135,10 +133,16 @@ export default function LandingPage() {
             — so you can make smarter daily choices, whatever your age, diet,{" "}
             <span className="font-semibold text-[#9F1018]">language</span> or
             location.
+              </>
+            ) : (
+              t("home.lead")
+            )}
           </p>
 
+          <LanguagePicker className="ae-in mt-7 w-full max-w-[260px]" />
+
           <div
-            className="ae-in mt-10 flex flex-wrap gap-3"
+            className="ae-in mt-6 flex flex-wrap gap-3"
             style={{ animationDelay: ".3s" }}
           >
             <Link
@@ -149,7 +153,7 @@ export default function LandingPage() {
                   "linear-gradient(100deg, #FFD3CF 0%, #F7E0EA 55%, #E9E4F5 100%)",
               }}
             >
-              Register now
+              {t("home.register_now")}
               <svg
                 aria-hidden="true"
                 width="16"
@@ -180,7 +184,7 @@ export default function LandingPage() {
                   <path d="M7 4.5v15l13-7.5z" />
                 </svg>
               </span>
-              See how it works
+              {t("home.see_how")}
             </Link>
           </div>
 
@@ -203,7 +207,7 @@ export default function LandingPage() {
                 <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
                 <path d="M9 12l2 2 4-4" />
               </svg>
-              Privacy-first by design
+              {t("home.privacy_first")}
             </span>
             <span className="inline-flex items-center gap-2">
               <svg
@@ -220,7 +224,7 @@ export default function LandingPage() {
                 <circle cx="12" cy="12" r="9" />
                 <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
               </svg>
-              22+ Indian languages
+              {t("home.lang_count")}
             </span>
           </div>
         </div>
@@ -492,13 +496,13 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ============ MARQUEE: 22+ INDIAN LANGUAGES ============ */}
+      {/* ============ MARQUEE: WEBSITE LANGUAGES ============ */}
       <section
-        aria-label="Languages supported"
+        aria-label={t("home.lang_count")}
         className="py-2 pb-20"
       >
         <p className="m-0 mb-6 text-center text-sm text-[#5F656C]">
-          Built for every community in Bharat — 22+ languages supported
+          {t("home.lang_count")}
         </p>
         <div
           className="overflow-hidden"
@@ -513,13 +517,13 @@ export default function LandingPage() {
             className="ae-marquee flex w-max gap-14 pr-14 motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:gap-x-8 motion-reduce:gap-y-3 motion-reduce:px-6 text-[26px] text-[#747B82] tracking-tight whitespace-nowrap"
             style={{ fontFamily: "'Inter Tight', 'Noto Sans', sans-serif" }}
           >
-            {LANGUAGES.map((language) => (
-              <span key={language}>{language}</span>
+            {WEBSITE_LANGUAGES.map(({ code, nativeLabel }) => (
+              <span key={code} lang={code}>{nativeLabel}</span>
             ))}
             {/* Repeated so the loop has no gap; hidden from screen readers and when motion is off. */}
-            {LANGUAGES.map((language) => (
-              <span key={`repeat-${language}`} aria-hidden="true" className="motion-reduce:hidden">
-                {language}
+            {WEBSITE_LANGUAGES.map(({ code, nativeLabel }) => (
+              <span key={`repeat-${code}`} aria-hidden="true" className="motion-reduce:hidden">
+                {nativeLabel}
               </span>
             ))}
           </div>
@@ -534,7 +538,7 @@ export default function LandingPage() {
         className="ae-rv max-w-[1240px] mx-auto px-6 scroll-mt-24"
       >
         {/* Phones: jump straight to either side; the card below can still be dragged */}
-        <div role="group" aria-label="Compare views" className="sm:hidden mb-3 grid grid-cols-2 gap-1 p-1 rounded-full bg-[#E2E7ED]">
+        <div role="group" aria-label={t("home.compare")} className="sm:hidden mb-3 grid grid-cols-2 gap-1 p-1 rounded-full bg-[#E2E7ED]">
           {[
             { label: "Before", value: 100 },
             { label: "After", value: 0 },
@@ -779,7 +783,7 @@ export default function LandingPage() {
               </svg>
             </div>
             <div className="max-sm:hidden absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 rounded-full bg-[#1D1F22] text-white font-sans text-xs font-medium shadow-md">
-              Drag to reveal
+              {t("home.drag")}
             </div>
           </div>
 
@@ -790,7 +794,7 @@ export default function LandingPage() {
             max="100"
             value={reveal ?? 50}
             onChange={(e) => setReveal(Number(e.target.value))}
-            aria-label="Drag to compare your lab report with the AETHRIZ view"
+            aria-label={t("home.drag_aria")}
             suppressHydrationWarning
             className="absolute inset-0 w-full h-full m-0 opacity-0 cursor-ew-resize touch-pan-y z-20"
           />
@@ -826,11 +830,10 @@ export default function LandingPage() {
               className="mt-5 mb-2.5 font-normal text-[22px] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Personalized
+              {t("home.c1")}
             </h2>
             <p className="m-0 text-[15px] text-[#545B61]">
-              Recommendations built around your health data, lifestyle, dietary
-              habits and individual needs.
+              {t("home.c1_d")}
             </p>
           </div>
 
@@ -861,11 +864,10 @@ export default function LandingPage() {
               className="mt-5 mb-2.5 font-normal text-[22px] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Multilingual
+              {t("home.c2")}
             </h2>
             <p className="m-0 text-[15px] text-[#545B61]">
-              AI-powered healthcare made accessible across Indian languages and
-              diverse communities.
+              {t("home.c2_d")}
             </p>
           </div>
 
@@ -891,11 +893,10 @@ export default function LandingPage() {
               className="mt-5 mb-2.5 font-normal text-[22px] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Predictive
+              {t("home.c3")}
             </h2>
             <p className="m-0 text-[15px] text-[#545B61]">
-              Deep-learning models read health patterns to flag potential risks and
-              offer proactive insights.
+              {t("home.pred_d")}
             </p>
           </div>
 
@@ -921,11 +922,10 @@ export default function LandingPage() {
               className="mt-5 mb-2.5 font-normal text-[22px] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Adaptive
+              {t("home.c4")}
             </h2>
             <p className="m-0 text-[15px] text-[#545B61]">
-              Guidance that evolves with your health and changing needs — never
-              one-size-fits-all.
+              {t("home.c4_d")}
             </p>
           </div>
         </div>
@@ -950,22 +950,26 @@ export default function LandingPage() {
             <div className="w-full lg:flex-1 lg:basis-[420px] min-w-0">
               <p className="m-0 mb-4 inline-flex items-center gap-2 text-sm text-[#A9AEB4]">
                 <span className="ae-pulse w-2 h-2 rounded-full bg-[#FF4A51]" />
-                Precise by design
+                {t("home.precise")}
               </p>
               <h2
                 className="m-0 font-light text-[clamp(34px,4vw,54px)] leading-tight tracking-tight"
                 style={{ fontFamily: "'Inter Tight', sans-serif" }}
               >
+                {locale === "en" ? (
+                  <>
                 <span className="font-medium text-white">Deep Learning</span>, built for
                 <br />
                 <span className="font-semibold bg-gradient-to-r from-[#FF6B71] to-[#FF4A51] bg-clip-text text-transparent">
                   real-world health data.
                 </span>
+                  </>
+                ) : (
+                  t("home.dl_title")
+                )}
               </h2>
               <p className="mt-6 max-w-[460px] text-base text-[#C3C7CC]">
-                Our models are designed for high-performance health-data analysis —
-                fast enough to feel instant, and built to understand people in their
-                own language.
+                {t("home.dl_text")}
               </p>
             </div>
 
@@ -1120,9 +1124,9 @@ export default function LandingPage() {
                 className="mt-5 font-light text-[60px] leading-none tracking-tight text-white"
                 style={{ fontFamily: "'Inter Tight', sans-serif" }}
               >
-                22<span className="text-[30px] text-[#FF6B6F]">+</span>
+                7
               </div>
-              <div className="mt-3 text-sm text-[#C3C7CC]">languages supported</div>
+              <div className="mt-3 text-sm text-[#C3C7CC]">{t("lang.launch_group")}</div>
             </div>
 
             <div className="ae-lift p-7 rounded-3xl bg-white/5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
@@ -1206,7 +1210,7 @@ export default function LandingPage() {
                     <path d="M8 3h8M7 14h10" />
                   </svg>
                 </span>
-                Biomarker analysis
+                {t("home.bio")}
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8161F]">
                 <span className="ae-pulse w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
@@ -1214,7 +1218,7 @@ export default function LandingPage() {
               </span>
             </div>
             <p className="mt-2 mb-3.5 text-sm text-[#545B61]">
-              Multi-parameter lab reports and vitals, read for patterns.
+              {t("home.bio_d")}
             </p>
             {/* Animated Audio / Equalizer Bars */}
             <div
@@ -1275,7 +1279,7 @@ export default function LandingPage() {
                     <path d="M9 9c0-2 1.5-2 1.5-4M13.5 9c0-2 1.5-2 1.5-4" />
                   </svg>
                 </span>
-                Diet &amp; lifestyle mesh
+                {t("home.mesh")}
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8161F]">
                 <span className="ae-pulse w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
@@ -1283,7 +1287,7 @@ export default function LandingPage() {
               </span>
             </div>
             <p className="mt-2 m-0 text-sm text-[#545B61]">
-              Dietary habits and metabolic windows, calibrated to your routine.
+              {t("home.mesh_d")}
             </p>
           </div>
 
@@ -1313,7 +1317,7 @@ export default function LandingPage() {
                     <path d="M14.5 3a3.5 3.5 0 0 1 3.4 4.3 3.5 3.5 0 0 1 1.1 6.2 3.5 3.5 0 0 1-4.5 7.5H12" />
                   </svg>
                 </span>
-                Predictive health insights
+                {t("home.pred")}
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8161F]">
                 <span className="ae-pulse w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
@@ -1321,7 +1325,7 @@ export default function LandingPage() {
               </span>
             </div>
             <p className="mt-2 m-0 text-sm text-[#545B61]">
-              Potential risks identified early, with proactive next steps.
+              {t("home.pred_d")}
             </p>
           </div>
         </div>
@@ -1329,19 +1333,23 @@ export default function LandingPage() {
         {/* Right Explanations Checklist */}
         <div className="w-full lg:flex-1 lg:basis-[440px] min-w-0">
           <p className="m-0 mb-4 text-sm text-[#545B61] font-semibold">
-            Why we are unique
+            {t("home.unique")}
           </p>
           <h2
             className="m-0 font-light text-[clamp(36px,4vw,54px)] leading-tight tracking-tight text-[#1D1F22]"
             style={{ fontFamily: "'Inter Tight', sans-serif" }}
           >
+            {locale === "en" ? (
+              <>
             Beyond <span className="font-semibold text-[#E3202B]">Standard</span>{" "}
             <span className="font-medium text-[#1D1F22]">Healthcare.</span>
+              </>
+            ) : (
+              t("home.beyond")
+            )}
           </h2>
           <p className="mt-6 text-[17px] leading-relaxed text-[#545B61]">
-            Traditional healthcare often tells you what is wrong after a problem
-            appears. AETHRIZ understands your health data continuously and turns
-            it into simple, personalized actions.
+            {t("home.unique_d")}
           </p>
 
           <ul className="mt-9 p-0 list-none flex flex-col gap-4.5 text-base">
@@ -1363,9 +1371,9 @@ export default function LandingPage() {
                 </svg>
               </span>
               <span className="pt-1.5 text-[#1D1F22]">
-                <span className="font-medium">Your diet, respected</span>{" "}
+                <span className="font-medium">{t("home.u1")}</span>{" "}
                 <span className="text-[#545B61]">
-                  — vegetarian, regional or anything in between.
+                  {t("home.u1_d")}
                 </span>
               </span>
             </li>
@@ -1388,9 +1396,9 @@ export default function LandingPage() {
                 </svg>
               </span>
               <span className="pt-1.5 text-[#1D1F22]">
-                <span className="font-medium">Your language</span>{" "}
+                <span className="font-medium">{t("home.u2")}</span>{" "}
                 <span className="text-[#545B61]">
-                  — insights explained the way you speak.
+                  {t("home.u2_d")}
                 </span>
               </span>
             </li>
@@ -1413,9 +1421,9 @@ export default function LandingPage() {
                 </svg>
               </span>
               <span className="pt-1.5 text-[#1D1F22]">
-                <span className="font-medium">City or village</span>{" "}
+                <span className="font-medium">{t("home.u3")}</span>{" "}
                 <span className="text-[#545B61]">
-                  — designed to adapt around every community.
+                  {t("home.u3_d")}
                 </span>
               </span>
             </li>
@@ -1438,9 +1446,9 @@ export default function LandingPage() {
                 </svg>
               </span>
               <span className="pt-1.5 text-[#1D1F22]">
-                <span className="font-medium">Always evolving</span>{" "}
+                <span className="font-medium">{t("home.u4")}</span>{" "}
                 <span className="text-[#545B61]">
-                  — recommendations change as you do.
+                  {t("home.u4_d")}
                 </span>
               </span>
             </li>
@@ -1456,13 +1464,18 @@ export default function LandingPage() {
               className="m-0 max-w-[560px] font-light text-[clamp(36px,4vw,54px)] leading-tight tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
+              {locale === "en" ? (
+                <>
               No <span className="font-semibold text-[#E3202B]">Jargon</span>.
               <br />
               Just <span className="font-semibold text-[#1D1F22]">Clarity</span> you can act on.
+                </>
+              ) : (
+                t("home.clear_t")
+              )}
             </h2>
             <p className="m-0 max-w-[400px] text-base text-[#545B61]">
-              AETHRIZ translates complex medical data into simple, understandable
-              insights — colour-coded so you know what matters at a glance.
+              {t("home.clear_d")}
             </p>
           </div>
 
@@ -1557,7 +1570,7 @@ export default function LandingPage() {
                   Elevated
                 </div>
                 <div className="text-sm text-[#545B61] mt-1">
-                  Values outside range, with clear next steps.
+                  {t("home.k1")}
                 </div>
               </div>
             </div>
@@ -1642,7 +1655,7 @@ export default function LandingPage() {
                   Borderline
                 </div>
                 <div className="text-sm text-[#545B61] mt-1">
-                  Early signals, caught before they grow.
+                  {t("home.k2")}
                 </div>
               </div>
             </div>
@@ -1765,7 +1778,7 @@ export default function LandingPage() {
                   Pattern
                 </div>
                 <div className="text-sm text-[#545B61] mt-1">
-                  Shifts across reports, linked to lifestyle.
+                  {t("home.k3")}
                 </div>
               </div>
             </div>
@@ -1851,7 +1864,7 @@ export default function LandingPage() {
                   Balanced
                 </div>
                 <div className="text-sm text-[#545B61] mt-1">
-                  What is working, so you can keep it up.
+                  {t("home.k4")}
                 </div>
               </div>
             </div>
@@ -1866,22 +1879,27 @@ export default function LandingPage() {
       >
         <div className="text-center">
           <p className="m-0 mb-4 text-sm text-[#545B61] font-semibold">
-            How AETHRIZ works
+            {t("home.how")}
           </p>
           <h2
             className="m-0 font-light text-[clamp(34px,4.2vw,54px)] leading-tight tracking-tight text-[#1D1F22]"
             style={{ fontFamily: "'Inter Tight', sans-serif" }}
           >
+            {locale === "en" ? (
+              <>
             From <span className="font-bold text-[#E3202B]">H</span>ealth data to{" "}
             <span className="font-bold text-[#E3202B]">H</span>ealth{" "}
             <span className="font-medium text-[#1D1F22]">
               <span className="font-bold text-[#E3202B]">A</span>ction
             </span>
             .
+              </>
+            ) : (
+              t("home.how_title")
+            )}
           </h2>
           <p className="mt-3 mx-auto max-w-[560px] text-[16px] text-[#545B61]">
-            A seamless progression that turns complex medical data into practical,
-            everyday guidance.
+            {t("home.how_lead")}
           </p>
         </div>
 
@@ -2137,13 +2155,19 @@ export default function LandingPage() {
         id="mission"
         className="ae-rv max-w-[1240px] mx-auto px-6 mt-20 sm:mt-28 scroll-mt-24"
       >
-        <p className="m-0 mb-4 text-sm text-[#545B61] font-semibold">Purpose</p>
+        <p className="m-0 mb-4 text-sm text-[#545B61] font-semibold">{t("home.purpose")}</p>
         <h2
           className="m-0 mb-12 font-light text-[clamp(36px,4.4vw,58px)] leading-tight tracking-tight text-[#1D1F22]"
           style={{ fontFamily: "'Inter Tight', sans-serif" }}
         >
-          <span className="font-medium text-[#1D1F22]">Mission</span> &amp;{" "}
+          {locale === "en" ? (
+              <>
+<span className="font-medium text-[#1D1F22]">{t("nav.mission")}</span> &amp;{" "}
           <span className="font-semibold text-[#E3202B]">Vision</span> for Bharat.
+              </>
+            ) : (
+              t("home.mv_title")
+            )}
         </h2>
 
         <div className="flex flex-wrap gap-4">
@@ -2184,19 +2208,17 @@ export default function LandingPage() {
                 <circle cx="12" cy="12" r="5" />
                 <circle cx="12" cy="12" r="1" />
               </svg>
-              OUR MISSION
+              {t("home.our_mission")}
             </span>
             <div className="relative">
               <h3
                 className="m-0 mb-4 font-normal text-4xl tracking-tight text-[#1D1F22]"
                 style={{ fontFamily: "'Inter Tight', sans-serif" }}
               >
-                A healthier Bharat.
+                {t("home.healthier")}
               </h3>
               <p className="m-0 text-[17px] text-[#32363A] leading-relaxed">
-                To make intelligent, personalized and understandable healthcare
-                accessible to every person in Bharat — using AI and deep learning to
-                turn health data into better everyday decisions.
+                {t("home.mission_text")}
               </p>
             </div>
           </div>
@@ -2238,19 +2260,17 @@ export default function LandingPage() {
                 <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
                 <circle cx="12" cy="12" r="3" />
               </svg>
-              OUR VISION
+              {t("home.our_vision")}
             </span>
             <div className="relative">
               <h3
                 className="m-0 mb-4 font-normal text-4xl tracking-tight text-[#1D1F22]"
                 style={{ fontFamily: "'Inter Tight', sans-serif" }}
               >
-                Powered by intelligence.
+                {t("home.powered")}
               </h3>
               <p className="m-0 text-[17px] text-[#32363A] leading-relaxed">
-                A future where everyone understands their health and acts before small
-                problems become big ones — where technology does not replace human
-                care, it makes better care more accessible, personal and proactive.
+                {t("home.vision_text")}
               </p>
             </div>
           </div>
@@ -2266,7 +2286,7 @@ export default function LandingPage() {
           className="m-0 mb-10 text-center font-light text-[clamp(36px,4.4vw,58px)] tracking-tight text-[#1D1F22]"
           style={{ fontFamily: "'Inter Tight', sans-serif" }}
         >
-          FAQ
+          {t("nav.faq")}
         </h2>
 
         <div className="flex flex-col gap-2.5">
@@ -2275,7 +2295,7 @@ export default function LandingPage() {
             className="bg-white rounded-[22px] px-6 sm:px-7 shadow-xs group"
           >
             <summary className="flex justify-between items-center gap-4 min-h-[76px] text-lg font-medium text-[#1D1F22]">
-              What is AETHRIZ?
+              {t("home.q1")}
               <span
                 className="faq-plus flex-none w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center transition-all duration-300"
                 aria-hidden="true"
@@ -2294,16 +2314,14 @@ export default function LandingPage() {
               </span>
             </summary>
             <p className="m-0 pb-6 pr-12 text-[#545B61] leading-relaxed">
-              An AI-powered health intelligence platform that analyzes health data
-              and provides personalized diet, lifestyle and health insights based on
-              your unique profile.
+              {t("home.a1")}
             </p>
           </details>
 
           {/* FAQ 2 */}
           <details className="bg-white rounded-[22px] px-6 sm:px-7 shadow-xs group">
             <summary className="flex justify-between items-center gap-4 min-h-[76px] text-lg font-medium text-[#1D1F22]">
-              What health data can AETHRIZ analyze?
+              {t("home.q2")}
               <span
                 className="faq-plus flex-none w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center transition-all duration-300"
                 aria-hidden="true"
@@ -2322,16 +2340,14 @@ export default function LandingPage() {
               </span>
             </summary>
             <p className="m-0 pb-6 pr-12 text-[#545B61] leading-relaxed">
-              Laboratory reports, health parameters, dietary habits, lifestyle
-              information and other available health data — combined into one
-              personalized health profile.
+              {t("home.a2")}
             </p>
           </details>
 
           {/* FAQ 3 */}
           <details className="bg-white rounded-[22px] px-6 sm:px-7 shadow-xs group">
             <summary className="flex justify-between items-center gap-4 min-h-[76px] text-lg font-medium text-[#1D1F22]">
-              How is AETHRIZ different from normal health apps?
+              {t("home.q3")}
               <span
                 className="faq-plus flex-none w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center transition-all duration-300"
                 aria-hidden="true"
@@ -2350,16 +2366,14 @@ export default function LandingPage() {
               </span>
             </summary>
             <p className="m-0 pb-6 pr-12 text-[#545B61] leading-relaxed">
-              Most apps give general advice. AETHRIZ connects your health data with
-              your lifestyle and diet to generate recommendations specifically for
-              you.
+              {t("home.a3")}
             </p>
           </details>
 
           {/* FAQ 4 */}
           <details className="bg-white rounded-[22px] px-6 sm:px-7 shadow-xs group">
             <summary className="flex justify-between items-center gap-4 min-h-[76px] text-lg font-medium text-[#1D1F22]">
-              Does AETHRIZ replace a doctor?
+              {t("home.q4")}
               <span
                 className="faq-plus flex-none w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center transition-all duration-300"
                 aria-hidden="true"
@@ -2378,16 +2392,14 @@ export default function LandingPage() {
               </span>
             </summary>
             <p className="m-0 pb-6 pr-12 text-[#545B61] leading-relaxed">
-              No. AETHRIZ supports health awareness and informed decisions. It does
-              not replace qualified medical professionals, diagnosis or emergency
-              care.
+              <SafetyText k="safety.no_replace" />
             </p>
           </details>
 
           {/* FAQ 5 */}
           <details className="bg-white rounded-[22px] px-6 sm:px-7 shadow-xs group">
             <summary className="flex justify-between items-center gap-4 min-h-[76px] text-lg font-medium text-[#1D1F22]">
-              Does it work for different diets, languages, ages and lifestyles?
+              {t("home.q5")}
               <span
                 className="faq-plus flex-none w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center transition-all duration-300"
                 aria-hidden="true"
@@ -2406,8 +2418,7 @@ export default function LandingPage() {
               </span>
             </summary>
             <p className="m-0 pb-6 pr-12 text-[#545B61] leading-relaxed">
-              Yes. Its intelligence layer adapts recommendations to your health data,
-              dietary preferences, lifestyle, language and context.
+              {t("home.a5")}
             </p>
           </details>
         </div>
@@ -2471,20 +2482,24 @@ export default function LandingPage() {
               />
             </div>
             <p className="mt-4 mb-2 text-xs text-[#545B61] font-semibold tracking-wide">
-              AETHRIZ® Early Access
+              {t("home.early")}
             </p>
             <h2
               className="m-0 font-light text-[clamp(34px,4vw,52px)] leading-[1.04] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Join the future of
+              {locale === "en" ? (
+              <>
+Join the future of
               <br />
               health intelligence.
+              </>
+            ) : (
+              t("home.join_title")
+            )}
             </h2>
             <p className="mt-3 text-[15px] text-[#545B61]">
-              Be among the first to experience AI-powered personalized health
-              guidance. Register for exclusive access — or send us a
-              message.
+              {t("home.join_lead")}
             </p>
           </div>
 
@@ -2554,7 +2569,7 @@ export default function LandingPage() {
                 className="relative text-2xl sm:text-3xl font-semibold tracking-tight text-[#1D1F22]"
                 style={{ fontFamily: "'Inter Tight', sans-serif" }}
               >
-                Message Sent Successfully
+                {t("common.message_sent")}
               </motion.h3>
 
               <motion.p
@@ -2563,7 +2578,7 @@ export default function LandingPage() {
                 transition={{ duration: 0.32, delay: 0.3 }}
                 className="relative mt-2.5 text-[#545B61] text-sm sm:text-[15px] leading-relaxed max-w-[420px] mx-auto"
               >
-                Thank you{formData.name ? `, ${formData.name}` : ""}. Your inquiry has been recorded and routed to our team.
+                {t("home.thanks", { name: formData.name })}
               </motion.p>
 
               <motion.div
@@ -2598,7 +2613,7 @@ export default function LandingPage() {
                   suppressHydrationWarning
                   className="px-6 py-2.5 rounded-full bg-[#1D1F22] hover:bg-[#E3202B] text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
                 >
-                  Send another message
+                  {t("common.send_another")}
                 </button>
               </motion.div>
             </motion.div>
@@ -2613,7 +2628,7 @@ export default function LandingPage() {
               className="relative mt-7 max-w-[660px] mx-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5"
             >
               <label className="flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
-                Full name
+                {t("common.full_name")}
                 <input
                   type="text"
                   name="name"
@@ -2628,7 +2643,7 @@ export default function LandingPage() {
               </label>
 
               <label className="flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
-                Email address
+                {t("common.email")}
                 <input
                   type="email"
                   name="email"
@@ -2643,7 +2658,7 @@ export default function LandingPage() {
               </label>
 
               <label className="flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
-                Phone number
+                {t("common.phone")}
                 <input
                   type="tel"
                   name="phone"
@@ -2657,7 +2672,7 @@ export default function LandingPage() {
               </label>
 
               <label className="flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
-                Preferred language
+                {t("common.preferred_language")}
                 <select
                   name="language"
                   value={formData.language}
@@ -2665,22 +2680,21 @@ export default function LandingPage() {
                   suppressHydrationWarning
                   className="h-[46px] px-3.5 rounded-2xl border border-[#DCE2E8] bg-white text-[#1D1F22] text-sm sm:text-base focus:outline-none focus:border-[#C8161F] transition-colors cursor-pointer"
                 >
-                  <option value="English">English</option>
-                  <option value="हिन्दी">हिन्दी (Hindi)</option>
-                  <option value="বাংলা">বাংলা (Bengali)</option>
-                  <option value="తెలుగు">తెలుగు (Telugu)</option>
-                  <option value="मराठी">मराठी (Marathi)</option>
-                  <option value="தமிழ்">தமிழ் (Tamil)</option>
-                  <option value="Other">Other / Regional</option>
+                  {WEBSITE_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.label} lang={l.code}>
+                      {getLanguageOptionLabel(l)}
+                    </option>
+                  ))}
+                  <option value="Other">{t("home.other_lang")}</option>
                 </select>
               </label>
 
               <label className="sm:col-span-2 flex flex-col gap-1.5 text-xs sm:text-sm text-[#32363A] font-medium">
-                Message (optional)
+                {t("home.message_opt")}
                 <textarea
                   name="message"
                   rows={2}
-                  placeholder="Tell us about your healthcare needs or clinical practice..."
+                  placeholder={t("home.message_ph")}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   suppressHydrationWarning
@@ -2697,8 +2711,9 @@ export default function LandingPage() {
                   suppressHydrationWarning
                   className="mt-0.5 w-4.5 h-4.5 accent-[#C8161F]"
                 />
-                Send me early-access updates from AETHRIZ by email or SMS. You can
-                unsubscribe at any time.
+                <span>
+                  <SafetyText k="safety.updates_consent" />
+                </span>
               </label>
 
               {formError && (
@@ -2714,7 +2729,7 @@ export default function LandingPage() {
                   suppressHydrationWarning
                   className="ae-btn ae-btn-dark inline-flex items-center gap-2.5 min-h-[54px] px-9 rounded-full bg-[#1D1F22] text-white text-base font-medium cursor-pointer shadow-[0_12px_30px_rgba(29,31,34,0.18)] disabled:opacity-60"
                 >
-                  {formSubmitting ? "Submitting..." : "Register"}
+                  {formSubmitting ? t("common.submitting") : t("home.register")}
                   <svg
                     aria-hidden="true"
                     width="16"
@@ -2755,7 +2770,7 @@ export default function LandingPage() {
             className="m-0 font-normal text-[clamp(44px,7vw,104px)] leading-none tracking-tight text-[#1D1F22]"
             style={{ fontFamily: "'Inter Tight', sans-serif" }}
           >
-            Understand what matters
+            {t("home.understand")}
           </h2>
 
           <div className="mt-11 flex justify-center">
@@ -2767,7 +2782,7 @@ export default function LandingPage() {
                 fontFamily: "'Inter Tight', sans-serif",
               }}
             >
-              Register for access
+              {t("home.register_access")}
             </Link>
           </div>
 
@@ -2867,12 +2882,14 @@ export default function LandingPage() {
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[13px] text-[#5F656C]">
             <span>© 2026 AETHRIZ AI Healthcare And Advanced Research Private Limited</span>
             <Link href="#top" className="tap inline-flex items-center justify-center hover:text-[#1D1F22] transition-colors">
-              Privacy
+              {t("home.privacy")}
             </Link>
             <Link href="#top" className="tap inline-flex items-center justify-center hover:text-[#1D1F22] transition-colors">
-              Terms
+              {t("home.terms")}
             </Link>
-            <span>Supports health awareness — does not replace qualified medical care.</span>
+            <span>
+              <SafetyText k="safety.footer" note={false} />
+            </span>
           </div>
         </div>
 

@@ -169,6 +169,14 @@ export async function GET(req: NextRequest) {
         ? (weightVal / Math.pow(heightVal / 100, 2)).toFixed(1)
         : other.bmi || null;
 
+    // The column defaults to "English" when nobody has chosen; the website itself saves language codes.
+    const rowLanguage = typeof patientRow?.preferred_language === "string" ? patientRow.preferred_language : "";
+    const chosenLanguage =
+      (rowLanguage !== "English" && rowLanguage) ||
+      (typeof other.language === "string" && other.language) ||
+      (typeof authMeta.preferred_language === "string" && authMeta.preferred_language) ||
+      "";
+
     const resolvedRole =
       userRes.data?.role === "doctor" || docRes?.data?.id || authMeta.role === "doctor"
         ? "doctor"
@@ -258,11 +266,8 @@ export async function GET(req: NextRequest) {
             : typeof other.sleepHours === "number"
             ? other.sleepHours
             : null,
-        language:
-          (typeof patientRow?.preferred_language === "string" && patientRow.preferred_language) ||
-          other.language ||
-          (typeof authMeta.preferred_language === "string" ? authMeta.preferred_language : "") ||
-          "English",
+        language: chosenLanguage || "English",
+        languageIsSet: Boolean(chosenLanguage),
         activity:
           (typeof patientRow?.activity === "string" && patientRow.activity) ||
           other.activity ||

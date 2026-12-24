@@ -8,9 +8,10 @@ export interface PatientHealthReport {
   systolicBp: number;
   diastolicBp: number;
   bpCategory: "Normal" | "Elevated" | "High (Stage 1)" | "High (Stage 2)" | "Low";
-  bloodSugar: number;
-  sugarType: "Fasting" | "Post-meal" | "Random";
-  sugarCategory: "Normal" | "Borderline" | "Elevated" | "Low";
+  /** Missing when the person has not entered a sugar reading. */
+  bloodSugar?: number;
+  sugarType?: "Fasting" | "Post-meal" | "Random";
+  sugarCategory?: "Normal" | "Borderline" | "Elevated" | "Low";
   activityLevel: "Sedentary" | "Light" | "Moderate" | "Active";
   sleepHours: number;
   dietPreference: "Vegetarian" | "Eggetarian" | "Non-vegetarian" | "Vegan" | "Jain";

@@ -16,7 +16,6 @@ interface Props {
 export default function BodyExplorer3DViewer({
   viewMode,
   systemLayer,
-  focusedIssue,
   zoomLevel,
   rotationOffset,
 }: Props) {
@@ -174,7 +173,7 @@ export default function BodyExplorer3DViewer({
 
       let colorHex = 0xa85b50; // muscular terracotta
       let roughness = 0.48;
-      let metalness = 0.12;
+      const metalness = 0.12;
 
       if (system === "cardiac") {
         colorHex = 0xdc2626;
@@ -238,7 +237,7 @@ export default function BodyExplorer3DViewer({
     bodyGroup.add(heartMesh);
 
     // Animation Loop
-    let clock = new T.Clock();
+    const clock = new T.Clock();
 
     const animate = () => {
       if (disposed) return;

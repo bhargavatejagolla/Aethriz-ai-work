@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import SafetyText from "@/components/i18n/SafetyText";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { saveLatestHealthReport, PatientHealthReport } from "@/lib/patientStore";
 import { getSession } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 type ActivityLevel = "Sedentary" | "Light" | "Moderate" | "Active";
 type DietPattern = "Vegetarian" | "Eggetarian" | "Non-vegetarian" | "Vegan" | "Jain";
@@ -14,23 +15,26 @@ type HealthGoal = "Blood sugar" | "Heart health" | "Weight" | "Energy" | "Sleep"
 type SugarContext = "Fasting" | "Post-meal" | "Random";
 
 export default function HealthCheckInPage() {
+  const { t, tv, locale } = useI18n();
   // Input states with defaults matching mockup
-  const [age, setAge] = useState<string>("34");
-  const [height, setHeight] = useState<string>("172");
-  const [weight, setWeight] = useState<string>("74");
-  const [systolicBp, setSystolicBp] = useState<string>("122");
-  const [diastolicBp, setDiastolicBp] = useState<string>("80");
-  const [bloodSugar, setBloodSugar] = useState<string>("104");
+  const [age, setAge] = useState<string>("");
+  const [height, setHeight] = useState<string>("");
+  const [weight, setWeight] = useState<string>("");
+  const [systolicBp, setSystolicBp] = useState<string>("");
+  const [diastolicBp, setDiastolicBp] = useState<string>("");
+  const hasTyped = useRef(false);
+  const [bloodSugar, setBloodSugar] = useState<string>("");
   const [sugarType, setSugarType] = useState<SugarContext>("Fasting");
   const [activity, setActivity] = useState<ActivityLevel>("Light");
   const [sleepHours, setSleepHours] = useState<number>(6.5);
   const [diet, setDiet] = useState<DietPattern>("Vegetarian");
   const [goal, setGoal] = useState<HealthGoal>("Blood sugar");
 
-  // Analysis status: "idle" | "analyzing" | "completed"
-  const [analysisState, setAnalysisState] = useState<"idle" | "analyzing" | "completed">("idle");
+  // Analysis status: "idle" | "completed"
+  const [analysisState, setAnalysisState] = useState<"idle" | "completed">("idle");
   const [generatedReport, setGeneratedReport] = useState<PatientHealthReport | null>(null);
   const [isSaved, setIsSaved] = useState(false);
+  const [error, setError] = useState("");
 
   // Pre-fill parameters from Supabase DB if logged in
   useEffect(() => {
@@ -46,6 +50,8 @@ export default function HealthCheckInPage() {
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.success || !json.health) return;
+        // Saved readings must never replace what someone has already started typing.
+        if (hasTyped.current) return;
         const h = json.health;
         if (h.age) setAge(String(h.age));
         if (h.height) setHeight(String(h.height));
@@ -72,11 +78,11 @@ export default function HealthCheckInPage() {
   const bmi =
     parsedHeightM > 0 && parsedWeightKg > 0
       ? (parsedWeightKg / (parsedHeightM * parsedHeightM)).toFixed(1)
-      : "25.0";
+      : "";
 
-  const sysNum = parseInt(systolicBp, 10) || 120;
-  const diaNum = parseInt(diastolicBp, 10) || 80;
-  const sugarNum = parseInt(bloodSugar, 10) || 100;
+  const sysNum = parseInt(systolicBp, 10);
+  const diaNum = parseInt(diastolicBp, 10);
+  const sugarNum = parseInt(bloodSugar, 10);
 
   const getBpCategory = (sys: number, dia: number): PatientHealthReport["bpCategory"] => {
     if (sys < 90 || dia < 60) return "Low";
@@ -86,7 +92,7 @@ export default function HealthCheckInPage() {
     return "Normal";
   };
 
-  const getSugarCategory = (val: number, ctx: SugarContext): PatientHealthReport["sugarCategory"] => {
+  const getSugarCategory = (val: number, ctx: SugarContext): NonNullable<PatientHealthReport["sugarCategory"]> => {
     if (val < 70) return "Low";
     if (ctx === "Fasting") {
       if (val >= 126) return "Elevated";
@@ -100,12 +106,12 @@ export default function HealthCheckInPage() {
 
   // Reset handler
   const handleReset = () => {
-    setAge("34");
-    setHeight("172");
-    setWeight("74");
-    setSystolicBp("122");
-    setDiastolicBp("80");
-    setBloodSugar("104");
+    setAge("");
+    setHeight("");
+    setWeight("");
+    setSystolicBp("");
+    setDiastolicBp("");
+    setBloodSugar("");
     setSugarType("Fasting");
     setActivity("Light");
     setSleepHours(6.5);
@@ -114,120 +120,88 @@ export default function HealthCheckInPage() {
     setAnalysisState("idle");
     setGeneratedReport(null);
     setIsSaved(false);
+    setError("");
   };
 
-  // Trigger analysis simulation and build structured report
+  // Applies the fixed rules below to the person's own readings. There is no AI and nothing is sent anywhere.
   const handleAnalyse = () => {
-    setAnalysisState("analyzing");
     setIsSaved(false);
-    setTimeout(() => {
-      const bpCat = getBpCategory(sysNum, diaNum);
-      const sugarCat = getSugarCategory(sugarNum, sugarType);
+    const readings = [parseInt(age, 10), parsedHeightM, parsedWeightKg, sysNum, diaNum, sugarNum];
+    if (!readings.every((value) => value > 0)) {
+      setGeneratedReport(null);
+      setAnalysisState("idle");
+      setError(t("checkin.e_required"));
+      return;
+    }
+    setError("");
+    const bpCat = getBpCategory(sysNum, diaNum);
+    const sugarCat = getSugarCategory(sugarNum, sugarType);
 
-      let score = 88;
-      if (bpCat === "Elevated") score -= 4;
-      if (bpCat === "High (Stage 1)") score -= 9;
-      if (bpCat === "High (Stage 2)" || bpCat === "Low") score -= 14;
-      if (sugarCat === "Borderline") score -= 5;
-      if (sugarCat === "Elevated" || sugarCat === "Low") score -= 12;
-      if (sleepHours < 7) score -= 4;
-      if (activity === "Sedentary") score -= 6;
-      if (activity === "Moderate" || activity === "Active") score += 4;
-      const vitalityScore = Math.max(45, Math.min(98, score));
+    let score = 88;
+    if (bpCat === "Elevated") score -= 4;
+    if (bpCat === "High (Stage 1)") score -= 9;
+    if (bpCat === "High (Stage 2)" || bpCat === "Low") score -= 14;
+    if (sugarCat === "Borderline") score -= 5;
+    if (sugarCat === "Elevated" || sugarCat === "Low") score -= 12;
+    if (sleepHours < 7) score -= 4;
+    if (activity === "Sedentary") score -= 6;
+    if (activity === "Moderate" || activity === "Active") score += 4;
+    const vitalityScore = Math.max(45, Math.min(98, score));
 
-      const recommendations: string[] = [
-        `Targeting ${goal}: ${
-          sugarCat === "Normal"
-            ? "Your blood sugar is within target range — keep a 10-minute walk after your heaviest meal."
-            : `Your ${sugarType.toLowerCase()} glucose (${sugarNum} mg/dL) is ${sugarCat.toLowerCase()}. Prefer low-GI whole grains and avoid late-night refined carbs.`
-        }`,
-        bpCat === "Normal"
-          ? `Blood pressure (${sysNum}/${diaNum} mmHg) is optimal. Maintain steady hydration and daily movement.`
-          : `Blood pressure (${sysNum}/${diaNum} mmHg) is ${bpCat.toLowerCase()}. Reduce added sodium and monitor morning readings for 7 days.`,
-        sleepHours < 7
-          ? `Sleep is ${sleepHours.toFixed(1)} h/night — adding 30–45 minutes of rest helps lower fasting cortisol.`
-          : `Sleep rhythm (${sleepHours.toFixed(1)} h/night) is well aligned with recovery targets.`,
-        diet === "Vegetarian" || diet === "Vegan" || diet === "Jain"
-          ? `As a ${diet} eater (${activity.toLowerCase()} activity), pair legumes, paneer/tofu, or seeds at each meal to support lean mass.`
-          : `With a ${diet.toLowerCase()} diet (${activity.toLowerCase()} activity), prioritize lean protein, fiber-rich greens, and omega-3 sources.`,
-      ];
+    const recommendations: string[] = [
+      `Targeting ${goal}: ${
+        sugarCat === "Normal"
+          ? "Your blood sugar is within target range — keep a 10-minute walk after your heaviest meal."
+          : `Your ${sugarType.toLowerCase()} glucose (${sugarNum} mg/dL) is ${sugarCat.toLowerCase()}. Prefer low-GI whole grains and avoid late-night refined carbs.`
+      }`,
+      bpCat === "Normal"
+        ? `Blood pressure (${sysNum}/${diaNum} mmHg) is optimal. Maintain steady hydration and daily movement.`
+        : `Blood pressure (${sysNum}/${diaNum} mmHg) is ${bpCat.toLowerCase()}. Reduce added sodium and monitor morning readings for 7 days.`,
+      sleepHours < 7
+        ? `Sleep is ${sleepHours.toFixed(1)} h/night — adding 30–45 minutes of rest helps lower fasting cortisol.`
+        : `Sleep rhythm (${sleepHours.toFixed(1)} h/night) is well aligned with recovery targets.`,
+      diet === "Vegetarian" || diet === "Vegan" || diet === "Jain"
+        ? `As a ${diet} eater (${activity.toLowerCase()} activity), pair legumes, paneer/tofu, or seeds at each meal to support lean mass.`
+        : `With a ${diet.toLowerCase()} diet (${activity.toLowerCase()} activity), prioritize lean protein, fiber-rich greens, and omega-3 sources.`,
+    ];
 
-      const report: PatientHealthReport = {
-        id: `rep-${Date.now()}`,
-        generatedAt: new Date().toLocaleString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        age: parseInt(age, 10) || 34,
-        heightCm: parseFloat(height) || 172,
-        weightKg: parsedWeightKg || 74,
-        bmi,
-        systolicBp: sysNum,
-        diastolicBp: diaNum,
-        bpCategory: bpCat,
-        bloodSugar: sugarNum,
-        sugarType,
-        sugarCategory: sugarCat,
-        activityLevel: activity,
-        sleepHours,
-        dietPreference: diet,
-        healthGoal: goal,
-        vitalityScore,
-        summary: `BP ${sysNum}/${diaNum} mmHg (${bpCat}) · ${sugarType} sugar ${sugarNum} mg/dL (${sugarCat}) · ${diet} · ${activity} activity`,
-        recommendations,
-      };
+    const report: PatientHealthReport = {
+      id: `rep-${Date.now()}`,
+      generatedAt: new Date().toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      age: parseInt(age, 10),
+      heightCm: parseFloat(height),
+      weightKg: parsedWeightKg,
+      bmi,
+      systolicBp: sysNum,
+      diastolicBp: diaNum,
+      bpCategory: bpCat,
+      bloodSugar: sugarNum,
+      sugarType,
+      sugarCategory: sugarCat,
+      activityLevel: activity,
+      sleepHours,
+      dietPreference: diet,
+      healthGoal: goal,
+      vitalityScore,
+      summary: `BP ${sysNum}/${diaNum} mmHg (${bpCat}) · ${sugarType} sugar ${sugarNum} mg/dL (${sugarCat}) · ${diet} · ${activity} activity`,
+      recommendations,
+    };
 
-      setGeneratedReport(report);
-      saveLatestHealthReport(report);
-      setAnalysisState("completed");
-
-      // Persist vitals & check-in parameters to Supabase website.health_details
-      const session = getSession();
-      if (session?.id) {
-        (async () => {
-          try {
-            const sb = getSupabaseClient();
-            const token = sb ? (await sb.auth.getSession()).data?.session?.access_token : undefined;
-            const syncRes = await fetch("/api/patient/data", {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-              },
-              body: JSON.stringify({
-                userId: session.id,
-                height: report.heightCm,
-                weight: report.weightKg,
-                bp: `${report.systolicBp}/${report.diastolicBp}`,
-                age: report.age,
-                bloodSugar: report.bloodSugar,
-                sugarType: report.sugarType,
-                activity: report.activityLevel,
-                sleepHours: report.sleepHours,
-                diet: report.dietPreference,
-                goals: [report.healthGoal],
-                vitalityScore: report.vitalityScore,
-                bmi: report.bmi,
-                bpCategory: report.bpCategory,
-                sugarCategory: report.sugarCategory,
-                summary: report.summary,
-                recommendations: report.recommendations,
-                generatedAt: report.generatedAt,
-              }),
-            });
-            if (syncRes.ok) setIsSaved(true);
-          } catch {
-            // Keep local report
-          }
-        })();
-      }
-    }, 800);
+    setGeneratedReport(report);
+    setAnalysisState("completed");
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F6F8] text-[#1D1F22] flex flex-col font-sans selection:bg-[#E11D48]/15 selection:text-[#E11D48] relative overflow-x-clip">
+    <div
+      onInputCapture={() => {
+        hasTyped.current = true;
+      }}
+      className="min-h-screen bg-[#F5F6F8] text-[#1D1F22] flex flex-col font-sans selection:bg-[#E11D48]/15 selection:text-[#E11D48] relative overflow-x-clip">
       
       {/* ============ STANDARD PATIENT NAVBAR ============ */}
       <PatientNavbar activeTab="analysis" />
@@ -241,10 +215,7 @@ export default function HealthCheckInPage() {
             <div className="flex items-center gap-2 mb-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 border border-black/[0.06] text-xs font-semibold text-[#1D1F22] shadow-xs">
                 <span className="w-2 h-2 rounded-full bg-[#E11D48]" />
-                LIFESTYLE MODULE
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#1D1F22] text-[11px] font-bold text-white font-mono">
-                v2.4 ready
+                {t("checkin.module")}
               </span>
             </div>
 
@@ -252,10 +223,10 @@ export default function HealthCheckInPage() {
               className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mb-1"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Health check-in.
+              {t("checkin.title")}
             </h1>
             <p className="text-xs sm:text-sm text-[#586577] max-w-xl leading-relaxed">
-              Tell us a little about your day. AETHRIZ turns it into an overview of your lifestyle, sleep and nutrition — no lab report needed.
+              {t("checkin.lead")}
             </p>
           </div>
 
@@ -268,10 +239,10 @@ export default function HealthCheckInPage() {
             </div>
             <div>
               <span className="text-xs font-bold text-[#1D1F22] block leading-none">
-                Private session
+                {t("checkin.private")}
               </span>
               <span className="text-[11px] text-[#586577] block mt-0.5 leading-none">
-                Encrypted · you choose what to save
+                {t("checkin.private_d")}
               </span>
             </div>
           </div>
@@ -286,10 +257,10 @@ export default function HealthCheckInPage() {
               {/* Header */}
               <div className="flex items-center justify-between pb-4 border-b border-black/[0.04] mb-5">
                 <h2 className="text-base sm:text-lg font-bold text-[#1D1F22]">
-                  Your health information
+                  {t("checkin.info")}
                 </h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-gray-100 text-[#586577] text-[11px] font-medium">
-                  All optional
+                  {t("checkin.required")}
                 </span>
               </div>
 
@@ -297,7 +268,7 @@ export default function HealthCheckInPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                 <div>
                   <label htmlFor="health-check-in-age" className="block text-[11px] font-medium text-[#586577] mb-1">
-                    Age
+                    {t("checkin.age")}
                   </label>
                   <input id="health-check-in-age"
                     type="number"
@@ -309,7 +280,7 @@ export default function HealthCheckInPage() {
 
                 <div>
                   <label htmlFor="health-check-in-height" className="block text-[11px] font-medium text-[#586577] mb-1">
-                    Height (cm)
+                    {t("common.height")}
                   </label>
                   <input id="health-check-in-height"
                     type="number"
@@ -321,7 +292,7 @@ export default function HealthCheckInPage() {
 
                 <div>
                   <label htmlFor="health-check-in-weight" className="block text-[11px] font-medium text-[#586577] mb-1">
-                    Weight (kg)
+                    {t("common.weight")}
                   </label>
                   <input id="health-check-in-weight"
                     type="number"
@@ -337,7 +308,7 @@ export default function HealthCheckInPage() {
                 <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-gray-200/80">
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-[11px] font-semibold text-[#1D1F22]">
-                      Blood pressure (mmHg)
+                      {t("checkin.bp")}
                     </label>
                     <span className="text-[11px] font-mono text-[#586577]">SYS / DIA</span>
                   </div>
@@ -346,7 +317,7 @@ export default function HealthCheckInPage() {
                       type="number"
                       min={60}
                       max={240}
-                      aria-label="Systolic blood pressure"
+                      aria-label={t("checkin.sys")}
                       value={systolicBp}
                       onChange={(e) => setSystolicBp(e.target.value)}
                       placeholder="120"
@@ -357,7 +328,7 @@ export default function HealthCheckInPage() {
                       type="number"
                       min={40}
                       max={150}
-                      aria-label="Diastolic blood pressure"
+                      aria-label={t("checkin.dia")}
                       value={diastolicBp}
                       onChange={(e) => setDiastolicBp(e.target.value)}
                       placeholder="80"
@@ -369,24 +340,24 @@ export default function HealthCheckInPage() {
                 <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-gray-200/80">
                   <div className="flex items-center justify-between mb-1.5">
                     <label htmlFor="health-check-in-sugar-level" className="text-[11px] font-semibold text-[#1D1F22]">
-                      Sugar level (mg/dL)
+                      {t("checkin.sugar")}
                     </label>
                     <select id="health-check-in-sugar-level"
-                      aria-label="Sugar measurement context"
+                      aria-label={t("checkin.sugar_ctx")}
                       value={sugarType}
                       onChange={(e) => setSugarType(e.target.value as SugarContext)}
                       className="text-[11px] font-semibold text-[#BE123C] bg-white border border-gray-200 rounded-lg px-2 py-0.5 outline-none cursor-pointer"
                     >
-                      <option value="Fasting">Fasting</option>
-                      <option value="Post-meal">Post-meal</option>
-                      <option value="Random">Random</option>
+                      <option value="Fasting">{t("opt.fasting")}</option>
+                      <option value="Post-meal">{t("opt.post_meal")}</option>
+                      <option value="Random">{t("opt.random")}</option>
                     </select>
                   </div>
                   <input
                     type="number"
                     min={40}
                     max={500}
-                    aria-label="Blood sugar level"
+                    aria-label={t("checkin.sugar_level")}
                     value={bloodSugar}
                     onChange={(e) => setBloodSugar(e.target.value)}
                     placeholder="100"
@@ -398,7 +369,7 @@ export default function HealthCheckInPage() {
               {/* Daily Activity Selector */}
               <div className="mb-5">
                 <label className="block text-xs font-semibold text-[#1D1F22] mb-2">
-                  Daily activity
+                  {t("checkin.activity")}
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(["Sedentary", "Light", "Moderate", "Active"] as ActivityLevel[]).map((level) => {
@@ -414,7 +385,7 @@ export default function HealthCheckInPage() {
                             : "bg-[#F8FAFC] border border-gray-200/80 text-[#586577] hover:text-[#1D1F22] hover:bg-gray-100"
                         }`}
                       >
-                        {level}
+                        {tv(level)}
                       </button>
                     );
                   })}
@@ -425,7 +396,7 @@ export default function HealthCheckInPage() {
               <div className="mb-5">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-semibold text-[#1D1F22]">
-                    Average nightly sleep
+                    {t("checkin.sleep")}
                   </span>
                   <span className="text-xs font-bold text-[#BE123C] font-mono">
                     {sleepHours.toFixed(1)} h
@@ -439,14 +410,14 @@ export default function HealthCheckInPage() {
                   step={0.5}
                   value={sleepHours}
                   onChange={(e) => setSleepHours(parseFloat(e.target.value))}
-                  aria-label="Sleep hours per night"
+                  aria-label={t("checkin.sleep_aria")}
                   className="w-full h-6 pointer-coarse:h-11 cursor-pointer accent-[#E11D48]"
                 />
 
                 <div className="flex items-center justify-between text-[11px] text-[#586577] mt-1.5 font-medium">
                   <span>4 h</span>
                   <span className="text-[11px] text-emerald-700 font-semibold">
-                    Recommended 7–9 h
+                    <SafetyText k="safety.sleep_range" note={false} />
                   </span>
                   <span>10 h</span>
                 </div>
@@ -455,7 +426,7 @@ export default function HealthCheckInPage() {
               {/* Diet Pattern Selector */}
               <div className="mb-5">
                 <label className="block text-xs font-semibold text-[#1D1F22] mb-2">
-                  Diet pattern
+                  {t("checkin.diet")}
                 </label>
                 <div className="flex items-center gap-2 flex-wrap">
                   {(["Vegetarian", "Eggetarian", "Non-vegetarian", "Vegan", "Jain"] as DietPattern[]).map((d) => {
@@ -471,7 +442,7 @@ export default function HealthCheckInPage() {
                             : "bg-[#F8FAFC] border border-gray-200/80 text-[#586577] hover:text-[#1D1F22] hover:bg-gray-100"
                         }`}
                       >
-                        {d}
+                        {tv(d)}
                       </button>
                     );
                   })}
@@ -481,7 +452,7 @@ export default function HealthCheckInPage() {
               {/* Primary Health Goal */}
               <div className="mb-6">
                 <label className="block text-xs font-semibold text-[#1D1F22] mb-2">
-                  Primary health goal
+                  {t("checkin.goal")}
                 </label>
                 <div className="flex items-center gap-2 flex-wrap">
                   {(["Blood sugar", "Heart health", "Weight", "Energy", "Sleep"] as HealthGoal[]).map((g) => {
@@ -497,7 +468,7 @@ export default function HealthCheckInPage() {
                             : "bg-[#F8FAFC] border border-gray-200/80 text-[#586577] hover:text-[#1D1F22] hover:bg-gray-100"
                         }`}
                       >
-                        {g}
+                        {tv(g)}
                       </button>
                     );
                   })}
@@ -505,24 +476,19 @@ export default function HealthCheckInPage() {
               </div>
 
               {/* Primary Actions: Analyse Button + Reset */}
-              <div className="flex items-center gap-4 mb-4">
+              {error && (
+                <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+                  {error}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-4 mb-4">
                 <button
                   type="button"
                   onClick={handleAnalyse}
-                  disabled={analysisState === "analyzing"}
                   className="flex-1 py-3 px-6 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-bold tracking-wide shadow-[0_8px_20px_rgba(225,29,72,0.3)] hover:shadow-[0_12px_28px_rgba(225,29,72,0.4)] transition-all cursor-pointer flex items-center justify-center gap-2 group disabled:opacity-70"
                 >
-                  {analysisState === "analyzing" ? (
-                    <>
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Synthesising lifestyle bio-data...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Analyse my health</span>
-                      <span className="transition-transform group-hover:translate-x-1">→</span>
-                    </>
-                  )}
+                  <span>{t("checkin.analyse")}</span>
+                  <span className="transition-transform group-hover:translate-x-1">→</span>
                 </button>
 
                 <button
@@ -530,7 +496,7 @@ export default function HealthCheckInPage() {
                   onClick={handleReset}
                   className="px-4 py-3 rounded-full text-xs font-medium text-[#586577] hover:text-[#1D1F22] transition-colors cursor-pointer"
                 >
-                  Reset inputs
+                  {t("checkin.reset")}
                 </button>
               </div>
             </div>
@@ -539,11 +505,10 @@ export default function HealthCheckInPage() {
             <div className="p-3.5 rounded-2xl bg-[#FFF1F2]/60 border border-[#FFE4E6] flex items-start gap-2.5 mt-2">
               <span className="text-[#BE123C] text-sm mt-0.5">ⓘ</span>
               <p className="text-xs text-[#586577] leading-relaxed">
-                Accurate sleep and activity details make your overview more precise. For a deeper look,{" "}
+                {t("checkin.rule_badge")}{" "}
                 <Link href="/health-analysis" className="text-[#BE123C] font-semibold underline">
-                  upload a lab report
+                  {t("an.title")}
                 </Link>
-                .
               </p>
             </div>
           </div>
@@ -554,7 +519,7 @@ export default function HealthCheckInPage() {
               {/* Header */}
               <div className="flex items-center justify-between pb-4 border-b border-black/[0.04] mb-6">
                 <h2 className="text-base sm:text-lg font-bold text-[#1D1F22]">
-                  Your health overview
+                  {t("checkin.overview")}
                 </h2>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
@@ -563,7 +528,7 @@ export default function HealthCheckInPage() {
                       : "bg-gray-100 text-[#586577]"
                   }`}
                 >
-                  {analysisState === "completed" ? "Generated" : "Pending"}
+                  {analysisState === "completed" ? t("checkin.ready") : t("checkin.pending")}
                 </span>
               </div>
 
@@ -598,38 +563,38 @@ export default function HealthCheckInPage() {
                     className="text-xl sm:text-2xl font-semibold text-[#1D1F22] mb-2 tracking-tight"
                     style={{ fontFamily: "'Inter Tight', sans-serif" }}
                   >
-                    Your personalised overview starts here.
+                    {t("checkin.starts")}
                   </h3>
                   <p className="text-xs sm:text-sm text-[#586577] max-w-sm mx-auto leading-relaxed mb-8">
-                    Fill in what you know and press Analyse. You&apos;ll see vitality, rest rhythm and points to discuss with a clinician.
+                    {t("checkin.starts_d")}
                   </p>
 
                   {/* 3 Summary Preview Boxes */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.04] text-left">
                       <span className="text-[11px] font-bold text-[#BE123C] block">
-                        Vitality
+                        {t("checkin.vitality")}
                       </span>
                       <span className="text-xs text-[#586577] mt-0.5 block">
-                        Awaiting input
+                        {t("checkin.awaiting")}
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.04] text-left">
                       <span className="text-[11px] font-bold text-[#BE123C] block">
-                        Rest rhythm
+                        {t("checkin.rest")}
                       </span>
                       <span className="text-xs text-[#586577] mt-0.5 block">
-                        Sleep & recovery
+                        {t("checkin.rest_d")}
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.04] text-left">
                       <span className="text-[11px] font-bold text-[#BE123C] block">
-                        Clinician prompts
+                        {t("checkin.prompts")}
                       </span>
                       <span className="text-xs text-[#586577] mt-0.5 block">
-                        Discussion points
+                        {t("checkin.prompts_d")}
                       </span>
                     </div>
                   </div>
@@ -644,17 +609,17 @@ export default function HealthCheckInPage() {
                   <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-50/80 via-white to-amber-50/60 border border-rose-200/80 flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-[#BE123C] uppercase tracking-wider block">
-                        Lifestyle Vitality Index
+                        {t("checkin.index")}
                       </span>
                       <h4 className="text-2xl font-bold text-[#1D1F22] mt-0.5">
                         {generatedReport.vitalityScore} <span className="text-sm font-normal text-[#586577]">/ 100</span>
                       </h4>
                       <p className="text-xs text-[#475569] mt-0.5">
-                        BMI: <strong className="text-[#1D1F22]">{generatedReport.bmi}</strong> · {generatedReport.activityLevel} activity · {generatedReport.generatedAt}
+                        BMI: <strong className="text-[#1D1F22]">{generatedReport.bmi}</strong> · {t("checkin.act", { level: tv(generatedReport.activityLevel) })} · {generatedReport.generatedAt}
                       </p>
                     </div>
                     <div className="w-14 h-14 rounded-full bg-white shadow-xs border border-rose-100 flex items-center justify-center text-[#BE123C] font-bold text-lg font-mono">
-                      {generatedReport.vitalityScore}%
+                      {generatedReport.vitalityScore}
                     </div>
                   </div>
 
@@ -662,49 +627,49 @@ export default function HealthCheckInPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.04]">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#586577] block">
-                        Blood Pressure
+                        {t("checkin.bp_short")}
                       </span>
                       <span className="text-sm font-bold text-[#1D1F22] block mt-1">
                         {generatedReport.systolicBp}/{generatedReport.diastolicBp}
                       </span>
-                      <span className={`text-[11px] font-medium block mt-0.5 ${generatedReport.bpCategory === "Normal" ? "text-emerald-700" : "text-amber-600"}`}>
+                      <span lang="en" className={`text-[11px] font-medium block mt-0.5 ${generatedReport.bpCategory === "Normal" ? "text-emerald-700" : "text-amber-600"}`}>
                         {generatedReport.bpCategory}
                       </span>
                     </div>
 
                     <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.04]">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#586577] block">
-                        {generatedReport.sugarType} Sugar
+                        {t("checkin.sugar_type", { type: tv(generatedReport.sugarType ?? "") })}
                       </span>
                       <span className="text-sm font-bold text-[#1D1F22] block mt-1">
                         {generatedReport.bloodSugar} mg/dL
                       </span>
-                      <span className={`text-[11px] font-medium block mt-0.5 ${generatedReport.sugarCategory === "Normal" ? "text-emerald-700" : "text-amber-600"}`}>
+                      <span lang="en" className={`text-[11px] font-medium block mt-0.5 ${generatedReport.sugarCategory === "Normal" ? "text-emerald-700" : "text-amber-600"}`}>
                         {generatedReport.sugarCategory}
                       </span>
                     </div>
 
                     <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.04]">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#586577] block">
-                        Diet Preference
+                        {t("checkin.diet_pref")}
                       </span>
                       <span className="text-sm font-bold text-[#1D1F22] block mt-1">
-                        {generatedReport.dietPreference}
+                        {tv(generatedReport.dietPreference)}
                       </span>
                       <span className="text-[11px] font-medium text-emerald-700 block mt-0.5">
-                        {generatedReport.sleepHours} h sleep
+                        {t("checkin.sleep_h", { h: generatedReport.sleepHours })}
                       </span>
                     </div>
 
                     <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.04]">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#586577] block">
-                        Primary Target
+                        {t("checkin.target")}
                       </span>
                       <span className="text-sm font-bold text-[#BE123C] block mt-1">
-                        {generatedReport.healthGoal}
+                        {tv(generatedReport.healthGoal)}
                       </span>
                       <span className="text-[11px] font-medium text-[#586577] block mt-0.5">
-                        {generatedReport.activityLevel} activity
+                        {t("checkin.act", { level: tv(generatedReport.activityLevel) })}
                       </span>
                     </div>
                   </div>
@@ -712,9 +677,11 @@ export default function HealthCheckInPage() {
                   {/* Clinician Talking Points */}
                   <div className="p-4 rounded-2xl bg-white border border-gray-200">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#1D1F22] mb-2 flex items-center gap-1.5">
-                      <span className="text-[#E11D48]">✦</span> Generated analysis &amp; clinician points
+                      <span className="text-[#E11D48]">✦</span> {t("checkin.points")}
                     </span>
-                    <ul className="space-y-1.5 text-xs text-[#475569]">
+                    <p className="mb-2 text-xs font-semibold text-amber-900">{t("checkin.rule_badge")}</p>
+                    {locale !== "en" && <p className="mb-2 text-xs text-[#475569]">{t("lang.safety_english")}</p>}
+                    <ul lang="en" className="space-y-1.5 text-xs text-[#475569]">
                       {generatedReport.recommendations.map((rec, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span className="text-[#E11D48] font-bold">•</span>
@@ -728,14 +695,13 @@ export default function HealthCheckInPage() {
                   <div className="flex items-center gap-3 pt-2">
                     <button
                       onClick={async () => {
-                        saveLatestHealthReport(generatedReport);
-                        setIsSaved(true);
+                        setError("");
                         try {
                           const session = getSession();
                           if (session?.id) {
                             const sb = getSupabaseClient();
                             const token = sb ? (await sb.auth.getSession()).data?.session?.access_token : undefined;
-                            await fetch("/api/patient/data", {
+                            const res = await fetch("/api/patient/data", {
                               method: "PATCH",
                               headers: {
                                 "Content-Type": "application/json",
@@ -762,9 +728,12 @@ export default function HealthCheckInPage() {
                                 generatedAt: generatedReport.generatedAt,
                               }),
                             });
+                            if (!res.ok) throw new Error("save failed");
                           }
+                          saveLatestHealthReport(generatedReport);
+                          setIsSaved(true);
                         } catch {
-                          // Safe fallback when backend API or session is unavailable
+                          setError(t("checkin.e_save"));
                         }
                       }}
                       className="flex-1 py-2.5 px-4 rounded-xl bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
@@ -772,25 +741,26 @@ export default function HealthCheckInPage() {
                       {isSaved ? (
                         <>
                           <span className="text-emerald-400">✓</span>
-                          <span>Saved to profile &amp; booking summary</span>
+                          <span>{t("checkin.saved")}</span>
                         </>
                       ) : (
-                        <span>Save to my profile</span>
+                        <span>{t("checkin.save")}</span>
                       )}
                     </button>
 
                     <Link
                       href="/booking"
+                      onClick={() => saveLatestHealthReport(generatedReport)}
                       className="tap inline-flex items-center justify-center py-2.5 px-4 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 text-[#1D1F22] text-xs font-semibold shadow-xs transition-all cursor-pointer text-center"
                     >
-                      Share in booking →
+                      {t("checkin.share")}
                     </Link>
 
                     <Link
                       href="/body-explorer"
                       className="tap inline-flex items-center justify-center py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100/70 border border-rose-200 text-[#BE123C] text-xs font-semibold shadow-xs transition-all cursor-pointer text-center"
                     >
-                      View in 3D Explorer →
+                      {t("checkin.view3d")}
                     </Link>
                   </div>
                 </div>
@@ -810,17 +780,20 @@ export default function HealthCheckInPage() {
             </div>
             <div>
               <span className="text-xs font-bold text-[#1D1F22] block">
-                Medical safety notice
+                {t("checkin.safety_t")}
               </span>
               <p className="text-[11px] text-[#586577] mt-0.5">
-                This tool gives general wellness information. It does not replace a qualified doctor, diagnosis or a treatment plan.
+                <SafetyText k="safety.tool_notice" note={false} />
+                <span className="mt-1 block">
+                  <SafetyText k="safety.emergency" />
+                </span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 text-xs text-emerald-700 font-medium self-end sm:self-center">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Your inputs are not stored unless you save them</span>
+            <SafetyText k="safety.storage" note={false} />
           </div>
         </footer>
 

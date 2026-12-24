@@ -32,8 +32,8 @@
 | :--- | :--- | :--- | :---: |
 | **Step 1** | **Website Structure & Landing Page** | `/` (`src/app/page.tsx`), `/contact`, `/doctors`, `/join-team`, `/articles`, `/stories`, `/booking`, `/dashboard` | Done |
 | **Step 2A** | **AI Health & Lifestyle Analysis** | `/health-check-in`, `/health-analysis`, `/dashboard`, `/api/ai-chat` | Done |
-| **Step 2B** | **AI Food & Product Scanning** | `/food-scanner` (`supabase/functions/food-scan`, `product-scan`) | Done |
-| **Step 2C** | **26-Language Multilingual Engine** | `LanguageTranslator.tsx`, `/api/translate`, `src/lib/languages-shared.ts` | Done |
+| **Step 2B** | **AI Food & Product Scanning** | `supabase/functions/food-scan`, `product-scan` | Server functions only, no web page |
+| **Step 2C** | **Multilingual Website (7 languages)** | `src/lib/i18n`, `src/lib/languages-shared.ts`, [status](docs/LANGUAGE_SUPPORT.md) | Draft translations, awaiting human review |
 | **Step 2D** | **One-Time Free AI Trial & Credits** | `/subscription`, `CreditBadge.tsx`, `UpgradeModal.tsx`, `check-user-credits` | Done |
 | **Step 3** | **Doctor Profiles & Directory** | `/doctors`, `/doctors/[id]`, `/doctor/profile`, `/api/doctor/status` | Done |
 | **Step 4** | **Join the Team & Clinician Verification** | `/join-team`, `/doctor/join`, `/register/doctor`, `/api/join-team`, `/api/doctors/upload-document`, `/admin` | Done |
@@ -57,7 +57,7 @@ flowchart LR
     Body3D --> MaleAtlas["Male Atlas (2,234 Meshes · 15 Chunks)"]
     Body3D --> FemaleAtlas["Female Atlas (3,004 Meshes · 22 Chunks)"]
     AI --> Edge["Supabase Edge Functions (Gemini)"]
-    AI --> LocalAI["/api/ai-chat & /api/translate"]
+    AI --> LocalAI["/api/ai-chat & /api/health-analysis"]
     Auth --> SupaDB["Supabase Auth + PostgreSQL (website schema + RLS)"]
     Clinical --> SupaDB
 ```
@@ -78,9 +78,9 @@ flowchart LR
 - **Profile & Gender Persistence**: Captures `gender_identity`, `anatomy_profile`, `age_group`, `dob` (calendar date picker), and `preferred_language` in Supabase Auth `user_metadata`, `website.user_anatomy_profiles` (RLS-protected), and `/api/anatomy-profile`.
 - **Clinician Verification & Article Review**: Doctors register via `/register/doctor` with medical document uploads (`/api/doctors/upload-document`) and submit articles (`/doctor/articles`); admins inspect documents and approve/reject clinicians and articles in `/admin`.
 
-### 3. Multilingual Engine (26 Languages)
-- Supports **26 languages** (`English`, `हिन्दी`, `বাংলা`, `తెలుగు`, `मराठी`, `தமிழ்`, `ગુજરાતી`, `ಕನ್ನಡ`, `മലയാളം`, `اردو`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`, `অসমীয়া`, `मैथिली`, `संस्कृतम्`, `कोंकणी`, `नेपाली`, `سنڌي`, `डोगरी`, `মৈতৈলোন্`, `बड़ो`, `ᱥᱟᱱᱛᱟᱲᱤ`, `کٲشُر`, `Español`, `Français`, `العربية`).
-- Pre-login/public pages remain in English; authenticated pages translate automatically using the user's saved profile language via `/api/translate` (in-memory + `localStorage` caching with MyMemory fallback).
+### 3. Multilingual Website (7 languages, draft)
+- The website is available in English, Hindi, Bengali, Marathi, Telugu, Tamil and Gujarati. The translations are AI-drafted and **not yet reviewed by people**; medical, consent and emergency wording stays in English until it is.
+- A language can be chosen before sign-in and is kept in the browser, then in the patient profile. Other listed languages can be saved but do not translate the website. See [docs/LANGUAGE_SUPPORT.md](docs/LANGUAGE_SUPPORT.md) for what is implemented, demo, incomplete and planned.
 
 ---
 
@@ -99,7 +99,7 @@ aethriz-website/
 │   │   ├── anatomy/           # AnatomyScene, Hero3DAtlas, DashboardBodyMap3D, registry
 │   │   ├── ai/                # CreditBadge, UpgradeModal, HealthLifestylePanel
 │   │   ├── auth/              # MobileOtpSection, DoctorPendingConfirmation
-│   │   ├── common/            # LanguageTranslator
+│   │   ├── i18n/              # LanguagePicker, LanguageNotice, SafetyText
 │   │   ├── landing/           # BioNeuralCanvas, ContactSection, simulators
 │   │   └── navigation/        # PatientNavbar, DoctorNavbar, FloatingNavbar, Footer
 │   ├── context/               # AuthContext

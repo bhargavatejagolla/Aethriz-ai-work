@@ -26,6 +26,8 @@ export async function createServerSideClient() {
 
   const cookieStore = await cookies();
 
+  // The database has no generated types yet, so rows are untyped here.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return createServerClient<any, typeof WEBSITE_DB_SCHEMA>(
     supabaseUrl,
     supabaseAnonKey,

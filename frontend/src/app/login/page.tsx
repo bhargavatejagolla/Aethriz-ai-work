@@ -8,11 +8,14 @@ import { motion } from "framer-motion";
 import { ShieldCheck, HeartPulse, Sparkles, Lock } from "lucide-react";
 import { saveSession, fetchCurrentSession, parseAethrizEmailIdentity, getAuthHeaders } from "@/lib/auth";
 import { useBrandHomeHref } from "@/lib/useBrandHomeHref";
-import { setStoredLanguage } from "@/lib/language";
+import { applyAccountLanguage, currentChoice } from "@/lib/languageAccount";
+import LanguagePicker from "@/components/i18n/LanguagePicker";
 import { getSupabaseClient, invokeEdgeFunction } from "@/lib/supabase/client";
 import { sendPhoneOtp, verifyPhoneOtp } from "@backend/lib/supabase";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export default function LoginPage() {
+  const { t, te } = useI18n();
   const router = useRouter();
   const brandHref = useBrandHomeHref("/");
   const [tab, setTab] = useState<"email" | "otp">("email");
@@ -25,6 +28,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
   const [otpNotice, setOtpNotice] = useState("");
+  const [showResetHelp, setShowResetHelp] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successRole, setSuccessRole] = useState<string | null>(null);
 
@@ -33,7 +37,7 @@ export default function LoginPage() {
     setOtpNotice("");
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 10) {
-      setErrorMsg("Please enter a valid 10-digit mobile number.");
+      setErrorMsg(t("login.e_mobile"));
       return;
     }
     setOtpSending(true);
@@ -45,19 +49,19 @@ export default function LoginPage() {
       });
       const checkData = await checkRes.json().catch(() => ({}));
       if (checkRes.ok && !checkData?.exists) {
-        setErrorMsg("We couldn't find an account with this mobile number. Please create an account to continue.");
+        setErrorMsg(t("login.e_no_mobile"));
         setOtpSending(false);
         return;
       }
 
       const res = await sendPhoneOtp(digits);
       if (!res.success) {
-        setErrorMsg(res.error || "Unable to send verification code. Please try again.");
+        setErrorMsg(te(res.error, "login.e_send"));
       } else {
-        setOtpNotice(res.message || `Verification code sent to ${res.formattedPhone}`);
+        setOtpNotice(t("login.sent_to", { phone: res.formattedPhone ?? digits }));
       }
     } catch {
-      setErrorMsg("Unable to send verification code right now. Please try again.");
+      setErrorMsg(t("login.e_send"));
     } finally {
       setOtpSending(false);
     }
@@ -67,7 +71,7 @@ export default function LoginPage() {
     setErrorMsg("");
     const supabase = getSupabaseClient();
     if (!supabase) {
-      setErrorMsg("Unable to connect to authentication service. Please try again.");
+      setErrorMsg(t("login.e_service"));
       return;
     }
     try {
@@ -81,10 +85,10 @@ export default function LoginPage() {
         },
       });
       if (error) {
-        setErrorMsg(error.message || "Google sign-in could not be started.");
+        setErrorMsg(te(error.message, "login.e_google"));
       }
     } catch {
-      setErrorMsg("Unable to start Google sign-in right now. Please try again.");
+      setErrorMsg(t("login.e_google"));
     }
   };
 
@@ -97,7 +101,7 @@ export default function LoginPage() {
       const supabase = getSupabaseClient();
       if (tab === "email") {
         if (!email || !password) {
-          setErrorMsg("Please enter both email and password.");
+          setErrorMsg(t("login.e_both"));
           setIsLoading(false);
           return;
         }
@@ -108,6 +112,7 @@ export default function LoginPage() {
         // 1. Try real Supabase Auth first
         if (supabase) {
           try {
+            const languageChoice = currentChoice();
             const { data, error } = await supabase.auth.signInWithPassword({
               email: cleanEmail,
               password,
@@ -150,10 +155,9 @@ export default function LoginPage() {
                   language: (meta.preferred_language as string) || "en",
                 });
               }
-              const resolvedLang =
-                user?.language || (data.user.user_metadata?.preferred_language as string);
-              if (resolvedLang) {
-                setStoredLanguage(resolvedLang);
+              // fetchCurrentSession has already applied the profile's language when it could load the profile.
+              if (!user && role === "patient") {
+                applyAccountLanguage(data.user.id, data.user.user_metadata?.preferred_language as string | undefined, languageChoice);
               }
 
               if (role === "admin") {
@@ -180,14 +184,14 @@ export default function LoginPage() {
               const errCode = (error as { code?: string }).code || "";
               if (errCode === "user_banned" || errMsg.includes("banned")) {
                 setErrorMsg(
-                  "This account is currently banned/suspended in Supabase Auth. Please unban the user in Supabase Dashboard or contact an administrator."
+                  t("login.e_banned")
                 );
                 setIsLoading(false);
                 return;
               }
               if (errCode === "email_not_confirmed" || errMsg.includes("email not confirmed")) {
                 setErrorMsg(
-                  "Your email address is not confirmed yet. Please verify your email before signing in."
+                  t("login.e_unconfirmed")
                 );
                 setIsLoading(false);
                 return;
@@ -215,12 +219,14 @@ export default function LoginPage() {
             router.replace("/admin");
             setTimeout(() => {
               if (typeof window !== "undefined" && window.location.pathname === "/login") {
+                // Fallback for when the router navigation above did not leave this page.
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                 window.location.assign("/admin");
               }
             }, 300);
             return;
           }
-          setErrorMsg(adminJson.error || "Incorrect password. Please try again.");
+          setErrorMsg(te(adminJson.error, "login.e_password"));
           setIsLoading(false);
           return;
         }
@@ -235,7 +241,7 @@ export default function LoginPage() {
           const checkData = await checkRes.json().catch(() => ({}));
           if (checkRes.ok && !checkData?.exists) {
             setErrorMsg(
-              "We couldn't find an account with this email address. Please create an account to continue."
+              t("login.e_no_email")
             );
             setIsLoading(false);
             return;
@@ -244,13 +250,13 @@ export default function LoginPage() {
           // Fall through to generic invalid credentials message
         }
 
-        setErrorMsg("Incorrect password. Please check your credentials and try again.");
+        setErrorMsg(t("login.e_password"));
         setIsLoading(false);
         return;
       } else {
         const digits = phone.replace(/\D/g, "");
         if (digits.length < 10) {
-          setErrorMsg("Please enter a valid 10-digit mobile number.");
+          setErrorMsg(t("login.e_mobile"));
           setIsLoading(false);
           return;
         }
@@ -263,21 +269,21 @@ export default function LoginPage() {
         const checkData = await checkRes.json().catch(() => ({}));
         if (checkRes.ok && !checkData?.exists) {
           setErrorMsg(
-            "We couldn't find an account with this mobile number. Please create an account to continue."
+            t("login.e_no_mobile")
           );
           setIsLoading(false);
           return;
         }
 
         if (otp.trim().length !== 6) {
-          setErrorMsg("Please enter the 6-digit verification code sent to your phone.");
+          setErrorMsg(t("login.e_otp"));
           setIsLoading(false);
           return;
         }
 
         const res = await verifyPhoneOtp(digits, otp.trim());
         if (!res.success || !res.user) {
-          setErrorMsg(res.error || "Invalid or expired OTP. Please try again.");
+          setErrorMsg(te(res.error, "login.e_otp_bad"));
           setIsLoading(false);
           return;
         }
@@ -314,6 +320,7 @@ export default function LoginPage() {
             language: Array.isArray(d.languages) ? d.languages.join(", ") : undefined,
           });
         } else {
+          const languageChoice = currentChoice();
           const patientLookup = await fetch(
             `/api/patient/data?userId=${encodeURIComponent(res.user.id)}`,
             { headers: otpAuthHeaders, cache: "no-store" }
@@ -330,6 +337,9 @@ export default function LoginPage() {
           if (patientLookup?.success && patientLookup?.profile) {
             const p = patientLookup.profile;
             const h = patientLookup.health;
+            if (resolvedRole === "patient") {
+              applyAccountLanguage(res.user.id, h?.languageIsSet ? h.language : null, languageChoice);
+            }
             saveSession({
               id: res.user.id,
               name: p.name || (meta.full_name as string) || (meta.name as string) || "AETHRIZ User",
@@ -378,7 +388,7 @@ export default function LoginPage() {
         return;
       }
     } catch {
-      setErrorMsg("Network error while signing in. Please try again.");
+      setErrorMsg(t("login.e_network"));
       setIsLoading(false);
     }
   };
@@ -397,7 +407,7 @@ export default function LoginPage() {
       {/* ============ TOP FLOATING NAVBAR ============ */}
       <header className="relative z-40 px-3 sm:px-6 pt-2 flex-shrink-0">
         <nav
-          aria-label="Main"
+          aria-label={t("nav.main")}
           className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3.5 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
@@ -426,16 +436,17 @@ export default function LoginPage() {
           </Link>
 
           {/* Right Action: Create an account */}
-          <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
-            <span className="hidden sm:inline text-xs text-[#586577] font-medium">New here?</span>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3 sm:flex-shrink-0">
+            <LanguagePicker compact />
+            <span className="hidden sm:inline text-xs text-[#586577] font-medium">{t("login.new_here")}</span>
             <Link
               href="/register"
-              className="tap inline-flex items-center gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.2)] hover:opacity-95 transition-all cursor-pointer whitespace-nowrap"
+              className="tap inline-flex items-center gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.2)] hover:opacity-95 transition-all cursor-pointer text-center leading-tight sm:whitespace-nowrap"
               style={{
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
             >
-              <span>Create an account</span>
+              <span>{t("login.create")}</span>
             </Link>
           </div>
         </nav>
@@ -454,42 +465,42 @@ export default function LoginPage() {
           >
             <div>
               {/* Title & Badge Inline */}
-              <div className="flex items-center justify-between gap-2 mb-0.5">
+              <div className="flex flex-wrap gap-x-3 items-center justify-between gap-2 mb-0.5">
                 <h1
                   className="text-2xl font-bold tracking-tight text-[#1D1F22] leading-tight"
                   style={{ fontFamily: "'Inter Tight', sans-serif" }}
                 >
-                  Welcome Back
+                  {t("login.welcome")}
                 </h1>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF1F2] border border-[#FFE4E6] text-[11px] font-semibold text-[#BE123C]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] ae-pulse" />
-                  <span>Secure</span>
+                  <span>{t("login.secure")}</span>
                 </div>
               </div>
               <p className="text-xs text-[#586577] mb-3.5">
-                Sign in with your email or mobile number.
+                {t("login.lead")}
               </p>
 
               {/* Animated Tabs: Email vs Mobile OTP */}
               <div className="p-1 rounded-xl bg-[#F1F5F9] flex items-center mb-3.5 relative">
-                {(["email", "otp"] as const).map((t) => (
+                {(["email", "otp"] as const).map((option) => (
                   <button
-                    key={t}
+                    key={option}
                     type="button"
-                    onClick={() => setTab(t)}
+                    onClick={() => setTab(option)}
                     suppressHydrationWarning
                     className={`relative z-10 flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                      tab === t ? "text-[#1D1F22]" : "text-[#586577] hover:text-[#1D1F22]"
+                      option === tab ? "text-[#1D1F22]" : "text-[#586577] hover:text-[#1D1F22]"
                     }`}
                   >
-                    {tab === t && (
+                    {option === tab && (
                       <motion.span
                         layoutId="login-tab-pill"
                         transition={{ type: "spring", stiffness: 380, damping: 30 }}
                         className="absolute inset-0 bg-white rounded-lg shadow-xs -z-10"
                       />
                     )}
-                    {t === "email" ? "Email" : "Mobile OTP"}
+                    {option === "email" ? t("login.tab_email") : t("login.tab_otp")}
                   </button>
                 ))}
               </div>
@@ -500,7 +511,7 @@ export default function LoginPage() {
                   <>
                     <div>
                       <label htmlFor="login-email-address" className="block text-xs font-medium text-[#475569] mb-1.5">
-                        Email address
+                        {t("common.email")}
                       </label>
                       <input id="login-email-address"
                         type="email"
@@ -515,18 +526,21 @@ export default function LoginPage() {
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label htmlFor="login-password" className="block text-xs font-medium text-[#475569]">Password</label>
-                        <Link
-                          href="#forgot"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            alert("Password reset instructions sent to your email!");
-                          }}
+                        <label htmlFor="login-password" className="block text-xs font-medium text-[#475569]">{t("common.password")}</label>
+                        <button
+                          type="button"
+                          aria-expanded={showResetHelp}
+                          onClick={() => setShowResetHelp((shown) => !shown)}
                           className="tap inline-flex items-center text-xs font-medium text-[#C8161F] hover:underline"
                         >
-                          Forgot password?
-                        </Link>
+                          {t("login.forgot")}
+                        </button>
                       </div>
+                      {showResetHelp && (
+                        <p role="status" className="mb-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                          {t("login.reset_unavailable")}
+                        </p>
+                      )}
                       <div className="relative">
                         <input
                           id="login-password"
@@ -542,7 +556,7 @@ export default function LoginPage() {
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-label={showPassword ? t("login.hide_pw") : t("login.show_pw")}
                           suppressHydrationWarning
                           className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#586577] hover:text-[#475569] transition-colors cursor-pointer"
                         >
@@ -565,7 +579,7 @@ export default function LoginPage() {
                   <>
                     <div>
                       <label className="block text-xs font-medium text-[#475569] mb-1.5">
-                        Mobile number
+                        {t("common.mobile")}
                       </label>
                       <div className="flex rounded-2xl bg-[#F8FAFC] border border-slate-200/90 overflow-hidden focus-within:ring-2 focus-within:ring-[#E3202B]/20 focus-within:border-[#E3202B]">
                         <span className="px-3.5 py-3 text-xs font-medium text-[#586577] bg-slate-100/70 border-r border-slate-200 flex items-center gap-1.5">
@@ -590,14 +604,14 @@ export default function LoginPage() {
 
                     <div>
                       <label htmlFor="login-verification-code" className="block text-xs font-medium text-[#475569] mb-1.5">
-                        Verification code (OTP)
+                        {t("login.otp_label")}
                       </label>
                       <div className="flex gap-2">
                         <input id="login-verification-code"
                           type="text"
                           value={otp}
                           onChange={(e) => setOtp(e.target.value)}
-                          placeholder="6-digit OTP"
+                          placeholder={t("login.otp_ph")}
                           maxLength={6}
                           className="flex-1 px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                         />
@@ -607,7 +621,7 @@ export default function LoginPage() {
                           disabled={otpSending}
                           className="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-xs font-medium text-[#1D1F22] transition-colors cursor-pointer"
                         >
-                          {otpSending ? "Sending..." : "Send OTP"}
+                          {otpSending ? t("common.sending") : t("login.send_otp")}
                         </button>
                       </div>
                       {otpNotice && (
@@ -630,7 +644,7 @@ export default function LoginPage() {
                     className="w-4 h-4 rounded text-[#E3202B] focus:ring-[#E3202B] border-slate-300 cursor-pointer"
                   />
                   <label htmlFor="remember" className="tap flex items-center text-xs text-[#586577] cursor-pointer">
-                    Keep me signed in on this device
+                    {t("login.keep")}
                   </label>
                 </div>
 
@@ -645,7 +659,7 @@ export default function LoginPage() {
                 {successRole && (
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-medium flex items-center gap-2 animate-in fade-in">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                    <span>Signing in as {successRole.toUpperCase()}... Redirecting now.</span>
+                    <span>{t("login.signing_as", { email: tab === "email" ? email : phone })}</span>
                   </div>
                 )}
 
@@ -663,7 +677,7 @@ export default function LoginPage() {
                     <div className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
                   ) : (
                     <>
-                      <span>Sign in</span>
+                      <span>{t("nav.sign_in")}</span>
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M5 12h14M12 5l7 7-7 7" />
                       </svg>
@@ -678,7 +692,7 @@ export default function LoginPage() {
                   <div className="w-full border-t border-slate-200" />
                 </div>
                 <span className="relative px-3 bg-white text-[11px] text-[#586577]">
-                  or continue with
+                  {t("login.or")}
                 </span>
               </div>
 
@@ -696,7 +710,7 @@ export default function LoginPage() {
                     <path fill="#FBBC05" d="M5.34 14.27c-.24-.72-.38-1.49-.38-2.27s.14-1.55.38-2.27V6.6H1.28C.46 8.24 0 10.07 0 12s.46 3.76 1.28 5.4l4.06-3.13z" />
                     <path fill="#EA4335" d="M12 4.77c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.28 6.6l4.06 3.13c.93-2.83 3.56-4.96 6.66-4.96z" />
                   </svg>
-                  <span>Continue with Google</span>
+                  <span>{t("login.google")}</span>
                 </button>
               </div>
             </div>
@@ -721,7 +735,7 @@ export default function LoginPage() {
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white/80 shadow-xs text-[11px] font-semibold text-[#C8161F]">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>24+ Languages</span>
+                <span>{t("home.lang_count")}</span>
               </div>
             </div>
 
@@ -827,7 +841,7 @@ export default function LoginPage() {
             <div className="relative z-10 bg-white/90 backdrop-blur-md rounded-2xl p-3.5 border border-white/80 shadow-[0_10px_25px_rgba(0,0,0,0.04)] flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs sm:text-sm font-medium text-[#1D1F22] leading-snug">
-                  “Clear health insights in my own language.”
+                  “{t("login.quote")}”
                 </p>
                 <p className="text-[11px] text-[#586577] mt-1">
                   Priyadarshini Mishra · Cuttack

@@ -1,81 +1,59 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import {
-  SUPPORTED_LANGUAGES,
-  type SupportedLanguage,
-  type Language,
-  isSupportedLanguage,
-  getLanguageLabel,
-  normalizeLanguage,
-} from "./languages-shared";
+import { useSyncExternalStore } from "react";
+import { isSupportedLanguage, isWebsiteLanguage, normalizeLanguage, type Language } from "./languages-shared";
 
-export {
-  SUPPORTED_LANGUAGES,
-  type SupportedLanguage,
-  type Language,
-  isSupportedLanguage,
-  getLanguageLabel,
-  normalizeLanguage,
-};
+export * from "./languages-shared";
 
-const STORAGE_KEY = "aethriz_preferred_language";
+export const LANGUAGE_STORAGE_KEY = "aethriz_preferred_language";
 const EVENT_NAME = "aethriz_language_changed";
 
+/** The language this browser was told to use, or null when nobody has chosen one here. */
+export function getSavedLanguage(): Language | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return isSupportedLanguage(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function getBrowserLanguage(): Language | null {
+  for (const tag of navigator.languages ?? []) {
+    const code = tag.toLowerCase().split("-")[0];
+    if (isWebsiteLanguage(code)) return code;
+  }
+  return null;
+}
+
+/** Saved choice, then a supported browser language, then English. An account preference is saved here on sign-in. */
 export function getStoredLanguage(): Language {
   if (typeof window === "undefined") return "en";
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return isSupportedLanguage(saved) ? saved! : "en";
-  } catch {
-    return "en";
-  }
+  return getSavedLanguage() ?? getBrowserLanguage() ?? "en";
 }
 
 export function setStoredLanguage(lang: Language): void {
   if (typeof window === "undefined") return;
-  const safe = normalizeLanguage(lang);
   try {
-    localStorage.setItem(STORAGE_KEY, safe);
-    window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: safe }));
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, normalizeLanguage(lang));
   } catch (err) {
     console.warn("Could not save language to localStorage:", err);
   }
+  window.dispatchEvent(new Event(EVENT_NAME));
 }
 
-export function useLanguage(): [Language, (lang: Language) => void] {
-  const [lang, setLang] = useState<Language>("en");
-
-  useEffect(() => {
-    setLang(getStoredLanguage());
-
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && isSupportedLanguage(e.newValue)) {
-        setLang(e.newValue!);
-      }
-    };
-
-    const handleCustomChange = (e: Event) => {
-      const custom = e as CustomEvent<Language>;
-      if (custom.detail && isSupportedLanguage(custom.detail)) {
-        setLang(custom.detail);
-      }
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    window.addEventListener(EVENT_NAME, handleCustomChange);
-
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener(EVENT_NAME, handleCustomChange);
-    };
-  }, []);
-
-  const changeLanguage = (newLang: Language) => {
-    const safe = normalizeLanguage(newLang);
-    setLang(safe);
-    setStoredLanguage(safe);
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(EVENT_NAME, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(EVENT_NAME, onChange);
   };
+}
 
-  return [lang, changeLanguage];
+/** The preferred language, which may be one the website is not translated into. For wording use `useI18n`. */
+export function useLanguage(): [Language, (lang: Language) => void] {
+  const lang = useSyncExternalStore(subscribe, getStoredLanguage, () => "en");
+  return [lang, setStoredLanguage];
 }

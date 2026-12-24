@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import type { ClientCreditStatus } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface CreditBadgeProps {
   credits: ClientCreditStatus | null;
@@ -15,12 +16,13 @@ export default function CreditBadge({
   compact = false,
   isSignedIn = false,
 }: CreditBadgeProps) {
+  const { t, formatDate } = useI18n();
   if (!credits) {
     if (isSignedIn) {
       return (
         <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">
           <span className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span>Free: 3 / 3</span>
+          <span>{t("ai.free")}: 3 / 3</span>
         </span>
       );
     }
@@ -30,7 +32,7 @@ export default function CreditBadge({
         className="tap inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition-all"
       >
         <span className="w-2 h-2 rounded-full bg-slate-400" />
-        <span>Sign in for AI Credits</span>
+        <span>{t("ai.signin")}</span>
       </Link>
     );
   }
@@ -62,7 +64,7 @@ export default function CreditBadge({
           }`}
         />
         <span>
-          {credits.accountType === "paid" ? "Pro" : "Free"}: {credits.availableCredits} / {maxCredits}
+          {credits.accountType === "paid" ? t("ai.pro") : t("ai.free")}: {credits.availableCredits} / {maxCredits}
         </span>
       </Link>
     );
@@ -74,11 +76,11 @@ export default function CreditBadge({
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             {credits.accountType === "paid"
-              ? `${credits.subscription?.planName || "Paid"} Plan`
-              : "Free Trial Account"}
+              ? t("ai.plan", { name: credits.subscription?.planName || t("ai.pro") })
+              : t("ai.trial_acc")}
           </span>
           <div className="text-xl font-semibold text-[#1D1F22] mt-0.5">
-            Available Credits:{" "}
+            {t("ai.credits")}{" "}
             <span className={isLow ? "text-[#DC2626]" : "text-[#1D1F22]"}>
               {credits.availableCredits}
             </span>{" "}
@@ -89,7 +91,7 @@ export default function CreditBadge({
           href="/subscription"
           className="tap inline-flex items-center justify-center px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-[#1D1F22] hover:bg-[#32363A] transition-colors"
         >
-          {credits.accountType === "paid" ? "Manage Plan" : "Upgrade"}
+          {credits.accountType === "paid" ? t("ai.manage") : t("ai.upgrade")}
         </Link>
       </div>
 
@@ -103,14 +105,15 @@ export default function CreditBadge({
       </div>
 
       <div className="flex items-center justify-between text-[11px] text-slate-500">
-        <span>Total used: {credits.usedCredits} credits</span>
+        <span>{t("ai.used", { n: credits.usedCredits })}</span>
         {credits.subscription?.nextRenewalDate ? (
           <span>
-            Next renewal:{" "}
-            {new Date(credits.subscription.nextRenewalDate).toLocaleDateString()}
+            {t("ai.renewal", {
+              date: formatDate(credits.subscription.nextRenewalDate, { dateStyle: "medium" }),
+            })}
           </span>
         ) : (
-          <span>1 credit per AI request</span>
+          <span>{t("ai.per_request")}</span>
         )}
       </div>
     </div>

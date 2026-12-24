@@ -172,7 +172,6 @@ export default function BioNeuralCanvas() {
         return;
       }
 
-      const dt = Math.max(0.001, Math.min((now - lastTime) / 1000, 0.05));
       lastTime = now;
 
       // -----------------------------------------------------------------------

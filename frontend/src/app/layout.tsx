@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Inter_Tight, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import LanguageTranslator from "@/components/common/LanguageTranslator";
+import LanguageNotice from "@/components/i18n/LanguageNotice";
+import { I18nProvider } from "@/lib/i18n/I18nProvider";
+import { LANGUAGE_INIT_SCRIPT } from "@/lib/i18n/initScript";
 import { AuthProvider } from "@/context/AuthContext";
 import AuthRouteGuard from "@/components/auth/AuthRouteGuard";
 import KeepEarlyInput from "@/components/common/KeepEarlyInput";
@@ -37,15 +39,20 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${interTight.variable} ${jetBrainsMono.variable} h-full scroll-smooth`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LANGUAGE_INIT_SCRIPT }} />
+      </head>
       <body
         suppressHydrationWarning
         className="min-h-full flex flex-col font-sans bg-[#F1F5F9] text-[#1D1F22] antialiased selection:bg-[#E3202B] selection:text-white relative"
       >
         {/* Signature Ethereal Ambient Red Navbar Glow Aura across ALL pages */}
         <div className="ae-top-nav-glow" aria-hidden="true" />
-        <LanguageTranslator />
         <AuthProvider>
-          <AuthRouteGuard>{children}</AuthRouteGuard>
+          <I18nProvider>
+            <AuthRouteGuard>{children}</AuthRouteGuard>
+            <LanguageNotice />
+          </I18nProvider>
         </AuthProvider>
         <KeepEarlyInput />
       </body>

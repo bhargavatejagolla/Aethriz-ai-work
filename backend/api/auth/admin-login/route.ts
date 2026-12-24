@@ -6,6 +6,7 @@ import {
   isValidAdminCredentials,
   verifyAdminRequest,
 } from "@backend/lib/adminAuth";
+import { errorMessage } from "@backend/lib/errorMessage";
 
 export async function GET(req: NextRequest) {
   const payload = verifyAdminRequest(req);
@@ -75,9 +76,9 @@ export async function POST(req: NextRequest) {
     });
 
     return res;
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
-      { success: false, error: err?.message || "Failed to process admin login." },
+      { success: false, error: errorMessage(err, "Failed to process admin login.") },
       { status: 500 }
     );
   }

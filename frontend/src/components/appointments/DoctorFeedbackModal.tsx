@@ -5,6 +5,8 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, Star, X } from "lucide-react";
 import { getAuthHeaders } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import SafetyText from "@/components/i18n/SafetyText";
 
 export interface DoctorFeedbackFormProps {
   appointmentId: string;
@@ -35,6 +37,7 @@ export function DoctorFeedbackForm({
   onSubmitted,
   onCancel,
 }: DoctorFeedbackFormProps) {
+  const { t, tv, te } = useI18n();
   const [rating, setRating] = useState<number>(initialRating);
   const [hovered, setHovered] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<string>(initialFeedback);
@@ -49,7 +52,7 @@ export function DoctorFeedbackForm({
     e.preventDefault();
     setError("");
     if (rating < 1 || rating > 5) {
-      setError("Please select a star rating.");
+      setError(t("fb.e_rating"));
       return;
     }
 
@@ -69,7 +72,7 @@ export function DoctorFeedbackForm({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
-        setError(json.error || "Unable to submit feedback right now.");
+        setError(te(json.error, "fb.e_save"));
         setSubmitting(false);
         return;
       }
@@ -77,7 +80,7 @@ export function DoctorFeedbackForm({
       setSubmitted(true);
       onSubmitted?.({ rating, feedback: feedback.trim(), sharePublicly });
     } catch {
-      setError("Network error while saving feedback.");
+      setError(t("common.e_network"));
     } finally {
       setSubmitting(false);
     }
@@ -97,10 +100,10 @@ export function DoctorFeedbackForm({
         </div>
         <div>
           <h3 className={`text-base font-bold ${dark ? "text-white" : "text-[#1D1F22]"}`}>
-            Thank you for your feedback!
+            {t("fb.thanks")}
           </h3>
           <p className={`text-xs mt-1 ${dark ? "text-slate-300" : "text-[#64748B]"}`}>
-            Your {rating}/5 rating for {doctorName} has been saved.
+            {t("fb.saved", { n: rating, doctor: doctorName })}
           </p>
         </div>
         {onCancel && (
@@ -109,7 +112,7 @@ export function DoctorFeedbackForm({
             onClick={onCancel}
             className="mt-2 px-5 py-2 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-xs font-semibold transition-colors cursor-pointer"
           >
-            Done
+            {t("fb.done")}
           </button>
         )}
       </div>
@@ -120,13 +123,13 @@ export function DoctorFeedbackForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="text-center space-y-1">
         <p className={`text-xs font-semibold uppercase tracking-wider ${dark ? "text-emerald-300" : "text-[#E3202B]"}`}>
-          Consultation Completed
+          {t("book.done")}
         </p>
         <h3 className={`text-lg font-bold ${dark ? "text-white" : "text-[#1D1F22]"}`}>
-          How was your visit with {doctorName}?
+          {t("fb.how", { doctor: doctorName })}
         </h3>
         <p className={`text-xs ${dark ? "text-slate-400" : "text-[#64748B]"}`}>
-          Your feedback helps improve care quality across AETHRIZ.
+          {t("fb.help")}
         </p>
       </div>
 
@@ -142,7 +145,7 @@ export function DoctorFeedbackForm({
                 onMouseEnter={() => setHovered(star)}
                 onMouseLeave={() => setHovered(null)}
                 onClick={() => setRating(star)}
-                aria-label={`Rate ${star} out of 5`}
+                aria-label={t("fb.rate", { n: star })}
                 className="p-1 transition-transform hover:scale-110 cursor-pointer"
               >
                 <Star
@@ -159,7 +162,7 @@ export function DoctorFeedbackForm({
           })}
         </div>
         <span className={`text-xs font-semibold ${dark ? "text-amber-300" : "text-amber-600"}`}>
-          {RATING_LABELS[activeRating]} ({activeRating}/5)
+          {tv(RATING_LABELS[activeRating])} ({activeRating}/5)
         </span>
       </div>
 
@@ -170,14 +173,13 @@ export function DoctorFeedbackForm({
             dark ? "text-slate-300" : "text-[#475569]"
           }`}
         >
-          Share your experience <span className="font-normal opacity-70">(Optional)</span>
+          {t("fb.share")}{" "}<span className="font-normal opacity-70">({t("common.optional")})</span>
         </label>
         <textarea
           rows={3}
           maxLength={1000}
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
-          placeholder={`Write a quick note about clarity, listening, or guidance from ${doctorName}...`}
           className={`w-full rounded-2xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#E3202B]/30 border resize-y ${
             dark
               ? "bg-white/5 border-white/15 text-white placeholder:text-slate-500"
@@ -198,7 +200,7 @@ export function DoctorFeedbackForm({
           onChange={(e) => setSharePublicly(e.target.checked)}
           className="mt-0.5 accent-[#E3202B]"
         />
-        <span>Allow my first name &amp; review to be displayed on the doctor&apos;s profile.</span>
+        <span><SafetyText k="safety.feedback_consent" /></span>
       </label>
 
       {error && (
@@ -224,7 +226,7 @@ export function DoctorFeedbackForm({
                 : "bg-slate-100 hover:bg-slate-200 text-[#1D1F22]"
             }`}
           >
-            Skip
+            {t("fb.skip")}
           </button>
         )}
         <button
@@ -232,7 +234,7 @@ export function DoctorFeedbackForm({
           disabled={submitting}
           className="px-5 py-2 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold shadow-md transition-colors cursor-pointer"
         >
-          {submitting ? "Submitting..." : "Submit Feedback"}
+          {submitting ? t("common.submitting") : t("fb.submit")}
         </button>
       </div>
     </form>
@@ -258,6 +260,7 @@ export default function DoctorFeedbackModal({
   onClose,
   onSubmitted,
 }: DoctorFeedbackModalProps) {
+  const { t } = useI18n();
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -266,7 +269,7 @@ export default function DoctorFeedbackModal({
       className="dialog-overlay z-50 bg-slate-950/70 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Consultation feedback"
+      aria-label={t("fb.aria")}
     >
       <DialogBehavior onClose={onClose} />
       <motion.div
@@ -277,7 +280,7 @@ export default function DoctorFeedbackModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close feedback modal"
+          aria-label={t("common.close")}
           className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
         >
           <X className="w-4 h-4" />

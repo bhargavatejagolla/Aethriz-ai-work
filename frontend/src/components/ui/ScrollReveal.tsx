@@ -1,6 +1,14 @@
 ﻿"use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+function subscribeReducedMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 
 interface ScrollRevealProps {
   children: React.ReactNode;
@@ -23,14 +31,17 @@ export default function ScrollReveal({
   yOffset = 24,
 }: ScrollRevealProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
+  const [hasEntered, setHasEntered] = useState(false);
+  // Respect the user's motion preferences: show the content straight away.
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia(REDUCED_MOTION).matches,
+    () => false
+  );
+  const isVisible = hasEntered || reducedMotion;
 
   useEffect(() => {
-    // Respect user's motion preferences
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setIsVisible(true);
-      return;
-    }
+    if (reducedMotion) return;
 
     const currentRef = ref.current;
     if (!currentRef) return;
@@ -38,7 +49,7 @@ export default function ScrollReveal({
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setIsVisible(true);
+          setHasEntered(true);
           observer.unobserve(entry.target);
         }
       },
@@ -54,7 +65,7 @@ export default function ScrollReveal({
     return () => {
       observer.disconnect();
     };
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <div

@@ -4,6 +4,19 @@ export interface SupportedLanguage {
   nativeLabel: string;
 }
 
+/** Languages the website itself is available in: each one has a message catalog in lib/i18n/messages. */
+export const WEBSITE_LANGUAGE_CODES = ["en", "hi", "bn", "mr", "te", "ta", "gu"] as const;
+export type WebsiteLanguage = (typeof WEBSITE_LANGUAGE_CODES)[number];
+
+/**
+ * How far a language has got. Move a code to "reviewed" only after a fluent reader has approved its catalog.
+ * - "source": the original wording.
+ * - "draft": has a complete catalog, but no fluent reader has approved it yet.
+ * - "listed": can be stored as a preference; the website is shown in English.
+ */
+export type LanguageStatus = "source" | "reviewed" | "draft" | "listed";
+const REVIEWED_LANGUAGES: readonly string[] = [];
+
 export const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
   { code: "en", label: "English", nativeLabel: "English" },
   { code: "hi", label: "Hindi", nativeLabel: "हिन्दी" },
@@ -35,7 +48,22 @@ export const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
 
 export type Language = string;
 
-export function isSupportedLanguage(code: string | null | undefined): boolean {
+export function isWebsiteLanguage(code: string | null | undefined): code is WebsiteLanguage {
+  return WEBSITE_LANGUAGE_CODES.some((c) => c === code);
+}
+
+export function getLanguageStatus(code: string): LanguageStatus {
+  if (code === "en") return "source";
+  if (!isWebsiteLanguage(code)) return "listed";
+  return REVIEWED_LANGUAGES.includes(code) ? "reviewed" : "draft";
+}
+
+/** "Hindi — हिन्दी"; English has no second name to show. */
+export function getLanguageOptionLabel(lang: SupportedLanguage): string {
+  return lang.label === lang.nativeLabel ? lang.label : `${lang.label} — ${lang.nativeLabel}`;
+}
+
+export function isSupportedLanguage(code: string | null | undefined): code is string {
   if (!code) return false;
   return SUPPORTED_LANGUAGES.some((l) => l.code === code);
 }

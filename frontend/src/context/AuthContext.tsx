@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { AuthContextType, UserProfile, UserRole } from "@/types/auth";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -28,7 +28,7 @@ export function detectRoleFromCredentials(email: string): UserRole {
       const stored = localStorage.getItem("aethriz_registered_users");
       if (stored) {
         const users = JSON.parse(stored);
-        const match = users.find((u: any) => (u.email || "").toLowerCase() === clean);
+        const match = users.find((u: { email?: string }) => (u.email || "").toLowerCase() === clean);
         if (match && match.role) return match.role as UserRole;
       }
     }
@@ -70,7 +70,55 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
+  // One shared client per page, so this value never changes between renders.
   const supabase = createClient();
+
+  const fetchSupabaseProfile = useCallback(async (userId: string, email: string) => {
+    if (!supabase) return;
+    try {
+      const [{ data: docProfile }, { data: userProfile }, { data: dbUser }] = await Promise.all([
+        supabase
+          .from("doctor_profiles")
+          .select("id, name, specialization, registration_no")
+          .or(`user_id.eq.${userId},id.eq.${userId}`)
+          .maybeSingle(),
+        supabase
+          .from("user_profiles")
+          .select("id, user_id, name")
+          .eq("user_id", userId)
+          .maybeSingle(),
+        supabase
+          .from("users")
+          .select("role")
+          .eq("id", userId)
+          .maybeSingle(),
+      ]);
+
+      const resolvedRole: UserRole =
+        docProfile || dbUser?.role === "doctor"
+          ? "doctor"
+          : dbUser?.role === "admin"
+          ? "admin"
+          : "patient";
+
+      const resolvedName =
+        docProfile?.name ||
+        userProfile?.name ||
+        email.split("@")[0] ||
+        "User";
+
+      setUser({
+        id: userId,
+        email,
+        fullName: resolvedName,
+        role: resolvedRole,
+        department: docProfile?.specialization || undefined,
+        licenseNo: docProfile?.registration_no || undefined,
+      });
+    } catch (err) {
+      console.warn("Could not fetch Supabase profile", err);
+    }
+  }, [supabase]);
 
   useEffect(() => {
     const syncLocalSession = async () => {
@@ -156,54 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       window.removeEventListener("aethriz-session-change", handleSessionEvent);
     };
-  }, []);
-
-  const fetchSupabaseProfile = async (userId: string, email: string) => {
-    if (!supabase) return;
-    try {
-      const [{ data: docProfile }, { data: userProfile }, { data: dbUser }] = await Promise.all([
-        supabase
-          .from("doctor_profiles")
-          .select("id, name, specialization, registration_no")
-          .or(`user_id.eq.${userId},id.eq.${userId}`)
-          .maybeSingle(),
-        supabase
-          .from("user_profiles")
-          .select("id, user_id, name")
-          .eq("user_id", userId)
-          .maybeSingle(),
-        supabase
-          .from("users")
-          .select("role")
-          .eq("id", userId)
-          .maybeSingle(),
-      ]);
-
-      const resolvedRole: UserRole =
-        docProfile || dbUser?.role === "doctor"
-          ? "doctor"
-          : dbUser?.role === "admin"
-          ? "admin"
-          : "patient";
-
-      const resolvedName =
-        docProfile?.name ||
-        userProfile?.name ||
-        email.split("@")[0] ||
-        "User";
-
-      setUser({
-        id: userId,
-        email,
-        fullName: resolvedName,
-        role: resolvedRole,
-        department: docProfile?.specialization || undefined,
-        licenseNo: docProfile?.registration_no || undefined,
-      });
-    } catch (err) {
-      console.warn("Could not fetch Supabase profile", err);
-    }
-  };
+  }, [supabase, fetchSupabaseProfile]);
 
   const loginWithSupabase = async (email: string, pass: string): Promise<{ success: boolean; error?: string }> => {
     if (!supabase) {
@@ -223,7 +224,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: false, error: "Authentication failed" };
   };
 
-  const login = (_role: UserRole, _email?: string) => {
+  const login = () => {
     console.warn("[AuthContext] Mock role-based login is disabled. Use loginWithSupabase instead.");
   };
 
@@ -232,7 +233,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (typeof window !== "undefined") {
         const stored = localStorage.getItem("aethriz_registered_users");
         const list = stored ? JSON.parse(stored) : [];
-        const filtered = list.filter((u: any) => u.email.toLowerCase() !== profile.email.toLowerCase());
+        const filtered = list.filter((u: UserProfile) => u.email.toLowerCase() !== profile.email.toLowerCase());
         filtered.push(profile);
         localStorage.setItem("aethriz_registered_users", JSON.stringify(filtered));
         localStorage.setItem("aethriz_auth_user", JSON.stringify(profile));

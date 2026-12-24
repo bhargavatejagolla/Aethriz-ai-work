@@ -1,5 +1,7 @@
 "use client";
 
+import LanguagePicker from "@/components/i18n/LanguagePicker";
+import SafetyText from "@/components/i18n/SafetyText";
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -14,9 +16,16 @@ import {
   verifyPhoneOtp,
 } from "@backend/lib/supabase";
 import MobileOtpSection from "@/components/auth/MobileOtpSection";
-import { normalizeLanguage } from "@/lib/languages-shared";
+import { getLanguageLabel, isWebsiteLanguage, SUPPORTED_LANGUAGES } from "@/lib/languages-shared";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+
+const LANGUAGE_GROUPS = [
+  { title: "lang.launch_group", languages: SUPPORTED_LANGUAGES.filter((l) => isWebsiteLanguage(l.code)) },
+  { title: "lang.other_group", languages: SUPPORTED_LANGUAGES.filter((l) => !isWebsiteLanguage(l.code)) },
+] as const;
 
 export default function RegisterPage() {
+  const { t, tv, te, preference, choose } = useI18n();
   const router = useRouter();
   const brandHref = useBrandHomeHref("/");
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
@@ -38,7 +47,6 @@ export default function RegisterPage() {
   const [weightKg, setWeightKg] = useState("");
 
   // Step 3: Language & Compliance
-  const [language, setLanguage] = useState("English");
   const [agreedTerms, setAgreedTerms] = useState(true);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -85,11 +93,11 @@ export default function RegisterPage() {
 
     if (currentStep === 1) {
       if (!fullName.trim() || !email.trim() || password.length < 6) {
-        setErrorMsg("Please enter your full name, a valid email address, and a password (6+ characters).");
+        setErrorMsg(t("reg.e_account"));
         return;
       }
       if (mobile.replace(/\D/g, "").length < 10) {
-        setErrorMsg("Please enter a valid 10-digit mobile number for OTP verification.");
+        setErrorMsg(t("reg.e_mobile"));
         return;
       }
       setIsLoading(true);
@@ -105,8 +113,7 @@ export default function RegisterPage() {
         const checkData = await res.json().catch(() => ({}));
         if (checkData?.exists) {
           setErrorMsg(
-            checkData.message ||
-              "An account with this email already exists in our database. Please sign in instead."
+            te(checkData.message, "reg.e_exists")
           );
           setIsLoading(false);
           return;
@@ -121,7 +128,7 @@ export default function RegisterPage() {
       setCurrentStep(3);
     } else if (currentStep === 3) {
       if (!agreedTerms) {
-        setErrorMsg("Please agree to the privacy policy & terms to proceed.");
+        setErrorMsg(t("reg.e_terms"));
         return;
       }
 
@@ -142,18 +149,18 @@ export default function RegisterPage() {
         });
 
         if (!otpRes.success) {
-          setErrorMsg(otpRes.error || "Unable to send verification code to your mobile number.");
+          setErrorMsg(te(otpRes.error, "reg.e_sms"));
           setIsLoading(false);
           return;
         }
 
         setOtpStatusMessage(
-          otpRes.message || `Verification code sent to ${otpRes.formattedPhone}`
+          te(otpRes.message, "reg.new_code")
         );
         setOtp("");
         setCurrentStep(4);
       } catch {
-        setErrorMsg("Network error while sending OTP. Please try again.");
+        setErrorMsg(t("common.e_network"));
       } finally {
         setIsLoading(false);
       }
@@ -163,7 +170,7 @@ export default function RegisterPage() {
   const handleVerifyAndComplete = async () => {
     setErrorMsg("");
     if (otp.trim().length !== 6) {
-      setErrorMsg("Please enter the 6-digit verification code.");
+      setErrorMsg(t("reg.e_code"));
       return;
     }
 
@@ -177,12 +184,12 @@ export default function RegisterPage() {
         phone: e164Phone,
       });
       if (!verifyRes.success || !verifyRes.user) {
-        setErrorMsg(verifyRes.error || "Invalid or expired verification code.");
+        setErrorMsg(te(verifyRes.error, "reg.e_code_bad"));
         setIsLoading(false);
         return;
       }
 
-      const langCode = normalizeLanguage(language);
+      const langCode = preference;
       const mappedAnatomyProfile =
         gender === "Female" ? "female" : gender === "Male" ? "male" : undefined;
       const mappedAgeGroup: "child" | "young" | "adult" | "senior" =
@@ -214,7 +221,7 @@ export default function RegisterPage() {
       });
 
       if (!saveRes.success) {
-        setErrorMsg(saveRes.error || "Failed to save your registration profile to the database. Please try again.");
+        setErrorMsg(te(saveRes.error, "reg.e_save"));
         setIsLoading(false);
         return;
       }
@@ -241,7 +248,7 @@ export default function RegisterPage() {
       saveSession(userProfile);
       router.push("/dashboard");
     } catch {
-      setErrorMsg("Network error while verifying OTP. Please try again.");
+      setErrorMsg(t("common.e_network"));
       setIsLoading(false);
     }
   };
@@ -260,7 +267,7 @@ export default function RegisterPage() {
       {/* ============ TOP FLOATING NAVBAR ============ */}
       <header className="sticky top-4 z-40 px-4 sm:px-6">
         <nav
-          aria-label="Main"
+          aria-label={t("nav.main")}
           className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-4 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
@@ -289,8 +296,9 @@ export default function RegisterPage() {
           </Link>
 
           {/* Right Action: Sign in */}
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline text-xs text-[#586577] font-medium">Have an account?</span>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <LanguagePicker compact />
+            <span className="hidden sm:inline text-xs text-[#586577] font-medium">{t("reg.have")}</span>
             <Link
               href="/login"
               className="tap inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.22)] hover:opacity-95 transition-all cursor-pointer"
@@ -298,7 +306,7 @@ export default function RegisterPage() {
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
             >
-              <span>Sign in</span>
+              <span>{t("nav.sign_in")}</span>
             </Link>
           </div>
         </nav>
@@ -334,9 +342,9 @@ export default function RegisterPage() {
                   </span>
                   <div>
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 1 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
-                      Account
+                      {t("reg.account")}
                     </h3>
-                    <p className="text-[11.5px] text-[#586577]">Name, contact and password</p>
+                    <p className="text-[11.5px] text-[#586577]">{t("reg.account_d")}</p>
                   </div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 1 ? "text-[#E3202B]" : "text-[#586577]"}>
@@ -366,9 +374,9 @@ export default function RegisterPage() {
                   </span>
                   <div>
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 2 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
-                      Health profile
+                      {t("reg.health")}
                     </h3>
-                    <p className="text-[11.5px] text-[#586577]">Diet, goals and age</p>
+                    <p className="text-[11.5px] text-[#586577]">{t("reg.health_d")}</p>
                   </div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 2 ? "text-[#E3202B]" : "text-[#586577]"}>
@@ -398,9 +406,9 @@ export default function RegisterPage() {
                   </span>
                   <div>
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 3 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
-                      Language
+                      {t("lang.label")}
                     </h3>
-                    <p className="text-[11.5px] text-[#586577]">How we talk to you</p>
+                    <p className="text-[11.5px] text-[#586577]">{t("reg.language_d")}</p>
                   </div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 3 ? "text-[#E3202B]" : "text-[#586577]"}>
@@ -432,9 +440,9 @@ export default function RegisterPage() {
                   </span>
                   <div>
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 4 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
-                      Verify mobile
+                      {t("reg.verify")}
                     </h3>
-                    <p className="text-[11.5px] text-[#586577]">6-digit SMS OTP check</p>
+                    <p className="text-[11.5px] text-[#586577]">{t("reg.verify_d")}</p>
                   </div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 4 ? "text-[#E3202B]" : "text-[#586577]"}>
@@ -462,7 +470,7 @@ export default function RegisterPage() {
               {/* Header */}
               <div className="relative z-10 flex items-center justify-between mb-5">
                 <span className="text-[11px] font-mono tracking-[0.2em] uppercase text-[#FF7A7E] font-bold flex items-center gap-1.5">
-                  Live profile preview
+                  {t("reg.preview")}
                 </span>
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E3202B] ae-pulse-glow" />
               </div>
@@ -470,21 +478,21 @@ export default function RegisterPage() {
               {/* Live Values */}
               <div className="relative z-10 space-y-3.5 text-xs">
                 <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
-                  <span className="text-white/60">Diet</span>
+                  <span className="text-white/60">{t("reg.diet")}</span>
                   <span className="font-semibold text-white bg-white/10 px-2.5 py-1 rounded-lg">
-                    {diet}
+                    {tv(diet)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
-                  <span className="text-white/60">Goals</span>
+                  <span className="text-white/60">{t("reg.goals")}</span>
                   <span className="font-semibold text-white max-w-[170px] truncate text-right">
-                    {goals.join(", ")}
+                    {goals.map(tv).join(", ")}
                   </span>
                 </div>
                 <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
-                  <span className="text-white/60">Language</span>
+                  <span className="text-white/60">{t("lang.label")}</span>
                   <span className="font-semibold text-[#FF8A90] font-sans bg-white/10 px-2.5 py-1 rounded-lg">
-                    {language}
+                    {getLanguageLabel(preference)}
                   </span>
                 </div>
               </div>
@@ -498,8 +506,8 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-white/60">
-                  <span>Profile {calculateProgress()}% complete</span>
-                  <span className="font-mono text-white/80">Step {currentStep} of 4</span>
+                  <span>{t("reg.progress", { pct: calculateProgress() })}</span>
+                  <span className="font-mono text-white/80">{t("reg.step", { n: currentStep, total: 4 })}</span>
                 </div>
               </div>
             </div>
@@ -510,8 +518,8 @@ export default function RegisterPage() {
             {/* Compact Mobile Step Progress */}
             <div className="lg:hidden mb-4 pb-3 border-b border-slate-100">
               <div className="flex items-center justify-between text-[11px] font-mono text-[#586577] mb-1.5">
-                <span className="font-bold text-[#E3202B]">STEP {currentStep} OF 4</span>
-                <span>{calculateProgress()}% complete</span>
+                <span className="font-bold text-[#E3202B]">{t("reg.step", { n: currentStep, total: 4 })}</span>
+                <span>{calculateProgress()}%</span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                 <div
@@ -526,29 +534,29 @@ export default function RegisterPage() {
                 <div className="space-y-6">
                   <div>
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
-                      Step 1 of 4
+                      {t("reg.step", { n: 1, total: 4 })}
                     </span>
                     <h2
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
-                      Create your account.
+                      {t("reg.create")}
                     </h2>
                     <p className="text-sm text-[#586577]">
-                      Early access is free. It takes under two minutes.
+                      {t("reg.create_d")}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="register-full-name" className="block text-xs font-medium text-[#475569] mb-1.5">
-                        Full name
+                        {t("common.full_name")}
                       </label>
                       <input id="register-full-name"
                         type="text"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Enter your full name"
+                        placeholder={t("reg.name_ph")}
                         required
                         suppressHydrationWarning
                         className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
@@ -556,7 +564,7 @@ export default function RegisterPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[#475569] mb-1.5">
-                        Mobile number
+                        {t("common.mobile")}
                       </label>
                       <div className="flex rounded-2xl bg-[#F8FAFC] border border-slate-200/90 overflow-hidden focus-within:ring-2 focus-within:ring-[#E3202B]/20 focus-within:border-[#E3202B]">
                         <span className="px-3.5 py-3 text-xs font-medium text-[#586577] bg-slate-100/70 border-r border-slate-200 flex items-center gap-1">
@@ -577,7 +585,7 @@ export default function RegisterPage() {
 
                   <div>
                     <label htmlFor="register-email-address" className="block text-xs font-medium text-[#475569] mb-1.5">
-                      Email address
+                      {t("common.email")}
                     </label>
                     <input id="register-email-address"
                       type="email"
@@ -592,14 +600,14 @@ export default function RegisterPage() {
 
                   <div>
                     <label htmlFor="register-password" className="block text-xs font-medium text-[#475569] mb-1.5">
-                      Password
+                      {t("common.password")}
                     </label>
                     <div className="relative">
                       <input id="register-password"
                         type={showPassword ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Enter a secure password"
+                        placeholder={t("reg.pw_ph")}
                         required
                         suppressHydrationWarning
                         className="w-full px-4 py-3 pr-12 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
@@ -609,7 +617,7 @@ export default function RegisterPage() {
                         onClick={() => setShowPassword(!showPassword)}
                         suppressHydrationWarning
                         className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors p-1 cursor-pointer"
-                        aria-label="Toggle password visibility"
+                        aria-label={t("reg.pw_toggle")}
                       >
                         {showPassword ? (
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -634,9 +642,9 @@ export default function RegisterPage() {
                         <div className={`rounded-full transition-all duration-300 ${strength >= 4 ? "bg-emerald-500" : "bg-slate-200"}`} />
                       </div>
                       <p className="text-[11px] text-[#586577] mt-1.5 flex items-center justify-between">
-                        <span>Use 8+ characters with a number and a symbol.</span>
+                        <span>{t("reg.pw_hint")}</span>
                         <span className="font-medium text-[#1D1F22]">
-                          {strength >= 4 ? "Strong password" : strength >= 2 ? "Moderate" : strength === 1 ? "Basic" : ""}
+                          {strength >= 4 ? t("reg.pw_strong") : strength >= 2 ? t("reg.pw_moderate") : strength === 1 ? t("reg.pw_basic") : ""}
                         </span>
                       </p>
                     </div>
@@ -649,23 +657,23 @@ export default function RegisterPage() {
                 <div className="space-y-6 ae-fade-in">
                   <div>
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
-                      Step 2 of 3
+                      {t("reg.step", { n: 2, total: 4 })}
                     </span>
                     <h2
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
-                      Personalize your health.
+                      {t("reg.personalize")}
                     </h2>
                     <p className="text-sm text-[#586577]">
-                      Dietary habits and focus goals guide AETHRIZ’s biostatistical engine.
+                      {t("reg.personalize_d")}
                     </p>
                   </div>
 
                   {/* Diet Selector Pills */}
                   <div>
                     <label className="block text-xs font-semibold text-[#475569] mb-2 uppercase tracking-wider">
-                      Diet Pattern
+                      {t("reg.diet_pattern")}
                     </label>
                     <div className="flex flex-wrap gap-2.5">
                       {[
@@ -686,7 +694,7 @@ export default function RegisterPage() {
                               : "bg-white text-[#475569] border border-slate-200/90 hover:bg-slate-50"
                           }`}
                         >
-                          {d.label}
+                          {tv(d.label)}
                         </button>
                       ))}
                     </div>
@@ -695,7 +703,7 @@ export default function RegisterPage() {
                   {/* Primary Health Goal Pills */}
                   <div>
                     <label className="block text-xs font-semibold text-[#475569] mb-2 uppercase tracking-wider">
-                      Primary Health Goals (Click to Toggle)
+                      {t("reg.goals_pick")}
                     </label>
                     <div className="flex flex-wrap gap-2.5">
                       {[
@@ -704,7 +712,7 @@ export default function RegisterPage() {
                         { id: "Weight management", label: "Weight" },
                         { id: "Energy & sleep", label: "Energy" },
                         { id: "Sleep", label: "Sleep" },
-                        { id: "Gut & digestion", label: "Gut health" },
+                        { id: "Gut & digestion", label: "Gut & digestion" },
                         { id: "Longevity", label: "Longevity" },
                       ].map((g) => {
                         const isSelected = goals.includes(g.id);
@@ -720,7 +728,7 @@ export default function RegisterPage() {
                             }`}
                           >
                             {isSelected && <span className="mr-1.5 text-[#E3202B]">●</span>}
-                            {g.label}
+                            {tv(g.label)}
                           </button>
                         );
                       })}
@@ -730,7 +738,7 @@ export default function RegisterPage() {
                   {/* Daily Activity Level */}
                   <div>
                     <label className="block text-xs font-semibold text-[#475569] mb-2 uppercase tracking-wider">
-                      Daily Activity
+                      {t("reg.activity")}
                     </label>
                     <div className="flex flex-wrap gap-2.5">
                       {["Sedentary", "Light", "Moderate", "Active"].map((act) => (
@@ -744,7 +752,7 @@ export default function RegisterPage() {
                               : "bg-white text-[#475569] border border-slate-200/90 hover:bg-slate-50"
                           }`}
                         >
-                          {act}
+                          {tv(act)}
                         </button>
                       ))}
                     </div>
@@ -754,7 +762,7 @@ export default function RegisterPage() {
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <label className="text-xs font-semibold text-[#475569] uppercase tracking-wider">
-                        Average Nightly Sleep
+                        {t("reg.sleep")}
                       </label>
                       <span className="text-sm font-bold text-[#C8161F] font-mono">{sleepHours} h</span>
                     </div>
@@ -769,7 +777,7 @@ export default function RegisterPage() {
                     />
                     <div className="flex justify-between text-[11px] text-[#586577] mt-1">
                       <span>4 h</span>
-                      <span>Recommended 7–9 h</span>
+                      <span>{t("safety.sleep_range")}</span>
                       <span>10 h</span>
                     </div>
                   </div>
@@ -778,23 +786,23 @@ export default function RegisterPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                     <div>
                       <label htmlFor="register-age-cohort" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
-                        Age Cohort
+                        {t("reg.age")}
                       </label>
                       <select id="register-age-cohort"
                         value={ageGroup}
                         onChange={(e) => setAgeGroup(e.target.value)}
                         className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] cursor-pointer"
                       >
-                        <option value="18-27 years">18-27 years (Young adult)</option>
-                        <option value="28-40 years">28-40 years (Active adult)</option>
-                        <option value="41-55 years">41-55 years (Midlife focus)</option>
-                        <option value="56+ years">56+ years (Senior vitality)</option>
+                        <option value="18-27 years">{t("reg.age1")}</option>
+                        <option value="28-40 years">{t("reg.age2")}</option>
+                        <option value="41-55 years">{t("reg.age3")}</option>
+                        <option value="56+ years">{t("reg.age4")}</option>
                       </select>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
-                        Phenotype / Gender
+                        {t("reg.gender")}
                       </label>
                       <div className="flex rounded-2xl bg-[#F8FAFC] border border-slate-200/90 p-1">
                         {(["Male", "Female", "Other"] as const).map((gn) => (
@@ -808,7 +816,7 @@ export default function RegisterPage() {
                                 : "text-[#586577] hover:text-[#1D1F22]"
                             }`}
                           >
-                            {gn}
+                            {tv(gn)}
                           </button>
                         ))}
                       </div>
@@ -819,7 +827,7 @@ export default function RegisterPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="register-height" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
-                        Height (cm)
+                        {t("common.height")}
                       </label>
                       <input id="register-height"
                         type="number"
@@ -834,7 +842,7 @@ export default function RegisterPage() {
                     </div>
                     <div>
                       <label htmlFor="register-weight" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
-                        Weight (kg)
+                        {t("common.weight")}
                       </label>
                       <input id="register-weight"
                         type="number"
@@ -856,54 +864,49 @@ export default function RegisterPage() {
                 <div className="space-y-6 ae-fade-in">
                   <div>
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
-                      Step 3 of 3
+                      {t("reg.step", { n: 3, total: 4 })}
                     </span>
                     <h2
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
-                      Choose your language.
+                      {t("reg.choose")}
                     </h2>
                     <p className="text-sm text-[#586577]">
-                      AETHRIZ communicates telemetry and clinical actions in your native tongue.
+                      {t("reg.choose_d")}
                     </p>
                   </div>
 
                   {/* Languages Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[280px] overflow-y-auto pr-1">
-                    {[
-                      { code: "hi", name: "Hindi", script: "हिन्दी" },
-                      { code: "en", name: "English", script: "English" },
-                      { code: "or", name: "Odia", script: "ଓଡ଼ିଆ" },
-                      { code: "te", name: "Telugu", script: "తెలుగు" },
-                      { code: "bn", name: "Bengali", script: "বাংলা" },
-                      { code: "ta", name: "Tamil", script: "தமிழ்" },
-                      { code: "mr", name: "Marathi", script: "मराठी" },
-                      { code: "gu", name: "Gujarati", script: "ગુજરાતી" },
-                      { code: "kn", name: "Kannada", script: "ಕನ್ನಡ" },
-                      { code: "ml", name: "Malayalam", script: "മലയാളം" },
-                      { code: "pa", name: "Punjabi", script: "ਪੰਜਾਬੀ" },
-                      { code: "ur", name: "Urdu", script: "اردو" },
-                    ].map((lang) => {
-                      const isSelected = language === lang.script;
-                      return (
-                        <button
-                          key={lang.code}
-                          type="button"
-                          onClick={() => setLanguage(lang.script)}
-                          className={`p-3 rounded-2xl border text-left flex flex-col transition-all duration-150 cursor-pointer ${
-                            isSelected
-                              ? "bg-[#1D1F22] text-white border-[#1D1F22] shadow-xs scale-[1.02]"
-                              : "bg-[#F8FAFC] text-[#1D1F22] border-slate-200/90 hover:bg-slate-50"
-                          }`}
-                        >
-                          <span className="text-xs font-semibold">{lang.name}</span>
-                          <span className={`text-sm mt-0.5 ${isSelected ? "text-[#FF8A90]" : "text-[#586577]"}`}>
-                            {lang.script}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div className="space-y-4 max-h-[340px] overflow-y-auto p-1">
+                    {LANGUAGE_GROUPS.map((group) => (
+                      <fieldset key={group.title}>
+                        <legend className="mb-2 text-xs font-semibold text-[#475569]">{t(group.title)}</legend>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                          {group.languages.map((lang) => {
+                            const isSelected = preference === lang.code;
+                            return (
+                              <button
+                                key={lang.code}
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={() => void choose(lang.code)}
+                                className={`p-3 rounded-2xl border text-left flex flex-col transition-all duration-150 cursor-pointer ${
+                                  isSelected
+                                    ? "bg-[#1D1F22] text-white border-[#1D1F22] shadow-xs scale-[1.02]"
+                                    : "bg-[#F8FAFC] text-[#1D1F22] border-slate-200/90 hover:bg-slate-50"
+                                }`}
+                              >
+                                <span className="text-xs font-semibold">{lang.label}</span>
+                                <span lang={lang.code} className={`text-sm mt-0.5 ${isSelected ? "text-[#FF8A90]" : "text-[#586577]"}`}>
+                                  {lang.nativeLabel}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    ))}
                   </div>
 
                   {/* Terms Checkbox */}
@@ -916,9 +919,7 @@ export default function RegisterPage() {
                       className="mt-0.5 w-4 h-4 rounded text-[#E3202B] focus:ring-[#E3202B] border-slate-300 cursor-pointer"
                     />
                     <label htmlFor="terms" className="text-xs text-[#586577] leading-relaxed cursor-pointer">
-                      I agree to the{" "}
-                      <span className="font-semibold text-[#1D1F22]">AETHRIZ Bio-Algorithmic Privacy Charter</span> and
-                      acknowledge that AI recommendations support health awareness and do not substitute hospital emergency care.
+                      <SafetyText k="safety.terms_consent" />
                     </label>
                   </div>
                 </div>
@@ -934,7 +935,6 @@ export default function RegisterPage() {
                   onBack={handleBack}
                   onEditMobile={() => setCurrentStep(1)}
                   isLoading={isLoading}
-                  submitLabel="Verify & Complete Registration"
                   stepNumber={4}
                   totalSteps={4}
                   statusMessage={otpStatusMessage}
@@ -945,9 +945,9 @@ export default function RegisterPage() {
                       role: "patient",
                     });
                     if (res.success) {
-                      setOtpStatusMessage(res.message || "New verification code sent.");
+                      setOtpStatusMessage(te(res.message, "reg.new_code"));
                     } else {
-                      setErrorMsg(res.error || "Unable to resend OTP.");
+                      setErrorMsg(te(res.error, "reg.e_resend"));
                     }
                   }}
                 />
@@ -962,7 +962,7 @@ export default function RegisterPage() {
 
               {/* Action Buttons: Back & Continue (Steps 1-3; Step 4 uses MobileOtpSection buttons) */}
               {currentStep < 4 && (
-                <div className="mt-8 pt-4 border-t border-slate-100 flex items-center justify-between">
+                <div className="mt-8 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={handleBack}
@@ -973,7 +973,7 @@ export default function RegisterPage() {
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M19 12H5M12 19l-7-7 7-7" />
                     </svg>
-                    <span>Back</span>
+                    <span>{t("common.back")}</span>
                   </button>
 
                   <button
@@ -989,14 +989,14 @@ export default function RegisterPage() {
                       <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
                     ) : currentStep === 3 ? (
                       <>
-                        <span>Send Verification OTP</span>
+                        <span>{t("reg.send_otp")}</span>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M5 12h14M12 5l7 7-7 7" />
                         </svg>
                       </>
                     ) : (
                       <>
-                        <span>Continue</span>
+                        <span>{t("common.continue")}</span>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M5 12h14M12 5l7 7-7 7" />
                         </svg>

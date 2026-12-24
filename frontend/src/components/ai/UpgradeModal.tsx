@@ -5,6 +5,7 @@ import React from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Smartphone, Stethoscope, Sparkles, X } from "lucide-react";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface UpgradeModalProps {
   open: boolean;
@@ -16,6 +17,7 @@ export default function UpgradeModal({
   open,
   onClose,
 }: UpgradeModalProps) {
+  const { t } = useI18n();
   const appDownloadUrl =
     process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL || "https://aethriz.com/download";
 
@@ -51,7 +53,7 @@ export default function UpgradeModal({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close modal"
+                aria-label={t("common.close")}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[#586577] hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -60,7 +62,7 @@ export default function UpgradeModal({
 
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-[#C8161F] border border-red-200/70 mb-3">
               <Sparkles className="w-3 h-3" />
-              3 FREE AI ANALYSES COMPLETED
+              {t("ai.up_badge")}
             </span>
 
             <h3
@@ -68,11 +70,11 @@ export default function UpgradeModal({
               className="text-2xl font-semibold text-[#1D1F22] tracking-tight mb-2.5"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Continue on the Aethriz Mobile App
+              {t("ai.up_title")}
             </h3>
 
               <p className="text-sm text-[#545B61] leading-relaxed mb-6">
-              You have completed your 3 free AI analyses on the website. Install the Aethriz mobile app for unlimited AI health checks, food scanning, and 24+ language support.
+              {t("ai.up_text")}
             </p>
 
             <div className="space-y-2.5">
@@ -84,7 +86,7 @@ export default function UpgradeModal({
                 style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
               >
                 <Smartphone className="w-4 h-4" />
-                <span>Install Aethriz App</span>
+                <span>{t("ai.install")}</span>
               </a>
 
               <Link
@@ -93,7 +95,7 @@ export default function UpgradeModal({
                 className="tap w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-semibold text-[#1D1F22] bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-all"
               >
                 <Stethoscope className="w-4 h-4 text-[#E3202B]" />
-                <span>Book a Doctor Consultation</span>
+                <span>{t("common.book_doctor")}</span>
               </Link>
             </div>
           </motion.div>

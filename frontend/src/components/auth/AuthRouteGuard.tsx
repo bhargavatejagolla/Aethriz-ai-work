@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { clearSession, fetchCurrentSession, getSession, type UserRole } from "@/lib/auth";
 import AethrizLoader from "@/components/common/AethrizLoader";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const SESSION_CACHE_TTL_MS = 120_000;
 const SESSION_STORAGE_KEY = "aethriz_verified_guard_v1";
@@ -104,11 +105,15 @@ function getRoleHome(role: UserRole): string {
 }
 
 export default function AuthRouteGuard({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
   const pathname = usePathname() || "/";
   const router = useRouter();
   const requiredRoles = getRequiredRoles(pathname);
-  // Deterministic initial state for SSR/CSR hydration parity; cache is read in useEffect
-  const [authorized, setAuthorized] = useState<boolean>(requiredRoles === null);
+  // The role set this session was verified for. It starts empty on the server and in the browser
+  // (so hydration matches); the cache is read in the effect. A page that needs a different role set
+  // is never shown on the strength of an earlier check.
+  const [verifiedRoles, setVerifiedRoles] = useState<UserRole[] | null>(null);
+  const authorized = requiredRoles === null || verifiedRoles === requiredRoles;
 
   useEffect(() => {
     let cancelled = false;
@@ -120,7 +125,6 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
       } catch {
         // ignore
       }
-      setAuthorized(true);
       return;
     }
 
@@ -138,14 +142,13 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
       rolesForPath.includes(fresh.role) &&
       getSession()?.role === fresh.role;
 
-    if (isFresh) {
-      setAuthorized(true);
-    } else {
-      setAuthorized(false);
-    }
-
     const verify = async (forceRefresh = false) => {
-      if (!forceRefresh && isFresh) return;
+      if (!forceRefresh) {
+        await Promise.resolve();
+        if (cancelled) return;
+        setVerifiedRoles(isFresh ? rolesForPath : null);
+        if (isFresh) return;
+      }
       try {
         // 1. Check httpOnly admin cookie first when visiting admin routes
         if (rolesForPath.includes("admin")) {
@@ -158,7 +161,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
               const data = await res.json();
               if (data?.authenticated && data?.user?.role === "admin") {
                 writeCachedGuard("admin");
-                if (!cancelled) setAuthorized(true);
+                if (!cancelled) setVerifiedRoles(rolesForPath);
                 return;
               }
             }
@@ -176,7 +179,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
         if (!serverUser) {
           writeCachedGuard(null);
           clearSession();
-          setAuthorized(false);
+          setVerifiedRoles(null);
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
           return;
         }
@@ -184,16 +187,16 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
         writeCachedGuard(serverUser.role);
 
         if (!rolesForPath.includes(serverUser.role)) {
-          setAuthorized(false);
+          setVerifiedRoles(null);
           router.replace(getRoleHome(serverUser.role));
           return;
         }
 
-        setAuthorized(true);
+        setVerifiedRoles(rolesForPath);
       } catch {
         if (!cancelled) {
           writeCachedGuard(null);
-          setAuthorized(false);
+          setVerifiedRoles(null);
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
         }
       }
@@ -221,8 +224,8 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
     };
   }, [pathname, router]);
 
-  if (requiredRoles && !authorized) {
-    return <AethrizLoader label="Verifying your session..." />;
+  if (!authorized) {
+    return <AethrizLoader label={t("common.verifying")} />;
   }
 
   return <>{children}</>;

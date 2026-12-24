@@ -8,6 +8,7 @@ import {
   savePersonalSuggestionToServer,
   subscribePersonalSuggestion,
 } from "@/lib/personalSuggestion";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface PersonalSuggestionBoxProps {
   compact?: boolean;
@@ -18,6 +19,7 @@ export default function PersonalSuggestionBox({
   compact = false,
   onValueChange,
 }: PersonalSuggestionBoxProps) {
+  const { t } = useI18n();
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -73,10 +75,10 @@ export default function PersonalSuggestionBox({
           </div>
           <div>
             <h2 className="text-sm sm:text-base font-bold text-[#1D1F22]">
-              Symptoms
+              {t("an.symptoms")}
             </h2>
             <p className="text-xs text-[#545B61]">
-              Describe any health issues, discomfort, or regular not-feeling-well signs so AETHRIZ AI includes them in your analysis.
+              {t("an.note_d")}
             </p>
           </div>
         </div>
@@ -90,10 +92,10 @@ export default function PersonalSuggestionBox({
           {savedNotice ? (
             <>
               <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Saved</span>
+              <span>{t("an.note_saved")}</span>
             </>
           ) : (
-            <span>{saving ? "Saving..." : "Save Note"}</span>
+            <span>{saving ? t("common.saving") : t("an.note_save")}</span>
           )}
         </button>
       </div>
@@ -106,7 +108,7 @@ export default function PersonalSuggestionBox({
           setValue(next);
           onValueChange?.(next);
         }}
-        placeholder="Describe health issues or how you've been feeling (e.g. fatigue, headache after meals, poor sleep, body pain)..."
+        placeholder={t("an.symptoms_ph")}
         className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 focus:bg-white px-4 py-3 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-200 resize-y"
       />
     </section>

@@ -3,7 +3,6 @@
 import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { useLanguage } from "@/lib/language";
 import { getAuthHeaders, getSession } from "@/lib/auth";
@@ -57,135 +56,6 @@ interface ContributingDoctor {
   initials: string;
   articleCount: number;
 }
-
-interface MemberStory {
-  id: string;
-  author: string;
-  memberTenure: string;
-  avatar: string;
-  title: string;
-  quote: string;
-  date: string;
-  likes: number;
-  comments: number;
-}
-
-const ARTICLES: Article[] = [
-  {
-    id: "art-1",
-    category: "Nutrition",
-    subCategory: "Metabolic health",
-    readTime: "8 min",
-    date: "28 Oct 2026",
-    title: "Vegetarian protein, made practical",
-    excerpt: "Dal, paneer, curd and sprouts — how to reach your daily protein without supplements.",
-    author: "Dr. Meera Iyer",
-    authorRole: "Clinical Nutrition Specialist",
-    authorAvatar: "MI",
-    accentBg: "from-amber-100 to-rose-100 text-amber-900",
-    symbol: "◐",
-    body: [
-      "Protein deficiency is widespread across Indian vegetarian diets, often averaging less than 45 grams per day compared to the recommended 60–75 grams.",
-      "The easiest hack is diversification: pairing legumes with whole grains (e.g., khichdi with curd or dal with sprouted moong salad) completes the essential amino acid chain.",
-      "Aim for 20 grams of protein per meal: 1 cup cooked dal (8g), 100g low-fat paneer (14g), and 1 bowl of set curd (6g) effortlessly meets your target without powders.",
-    ],
-  },
-  {
-    id: "art-2",
-    category: "General health",
-    subCategory: "Vitamins",
-    readTime: "5 min",
-    date: "22 Oct 2026",
-    title: "Vitamin D in India: why most of us are low",
-    excerpt: "Plenty of sun, yet widespread deficiency. What helps, and when a test makes sense.",
-    author: "Dr. Ananya Rao",
-    authorRole: "Endocrinologist",
-    authorAvatar: "AR",
-    accentBg: "from-blue-100 to-indigo-100 text-indigo-900",
-    symbol: "D",
-    body: [
-      "Despite India being sun-drenched, over 70% of urban Indians test below 20 ng/mL on 25-hydroxy vitamin D panels.",
-      "Melanin in Indian skin reduces cutaneous synthesis of vitamin D3 by up to 80%, requiring roughly 25 to 40 minutes of direct midday sun exposure (between 11 AM and 1 PM) without sunscreen.",
-      "If you experience chronic morning fatigue, dull lower-back aches, or hair shedding, check your levels. A short oral cholecalciferol course under clinical supervision normalizes levels within 8 weeks.",
-    ],
-  },
-  {
-    id: "art-3",
-    category: "General health",
-    subCategory: "Blood tests",
-    readTime: "7 min",
-    date: "18 Oct 2026",
-    title: "Reading your CBC report at home",
-    excerpt: "Haemoglobin, WBC, platelets — what each line means and when to ask your doctor.",
-    author: "Dr. Arjun Sethi",
-    authorRole: "General Physician",
-    authorAvatar: "AS",
-    accentBg: "from-sky-100 to-cyan-100 text-cyan-900",
-    symbol: "⊕",
-    body: [
-      "A Complete Blood Count (CBC) is the foundational mirror of your immune system, oxygen delivery capacity, and cellular turnover.",
-      "Haemoglobin below 12 g/dL in women or 13.5 g/dL in men indicates microcytic anaemia. Check MCV and serum ferritin before taking generic iron tonics.",
-      "White Blood Cells (WBC) between 4,000–11,000 cells/mcL are normal. Mild elevations often point to acute bacterial infections, whereas persistent drops warrant clinical hematology triage.",
-    ],
-  },
-  {
-    id: "art-4",
-    category: "Mental wellbeing",
-    subCategory: "Sleep",
-    readTime: "8 min",
-    date: "14 Oct 2026",
-    title: "Sleep, stress and late-night snacking",
-    excerpt: "How cortisol and late dinners feed each other — and a simple wind-down routine.",
-    author: "Dr. Farah Siddiqui",
-    authorRole: "Neuro-Psychiatrist",
-    authorAvatar: "FS",
-    accentBg: "from-purple-100 to-violet-100 text-purple-900",
-    symbol: "Z",
-    body: [
-      "Elevated evening cortisol blunts ghrelin satiety cues, triggering cravings for carbohydrates and ultra-processed comfort foods past 10 PM.",
-      "Late calorie intake delays core body temperature drop, fragmenting REM and deep restorative sleep cycles.",
-      "Try a 45-minute digital curfew, chamomile or warm cinnamon water, and dim warm amber lighting to cue endogenous melatonin secretion naturally.",
-    ],
-  },
-  {
-    id: "art-5",
-    category: "Fitness",
-    subCategory: "Joint health",
-    readTime: "6 min",
-    date: "11 Oct 2026",
-    title: "Strength training after 40, without the knee pain",
-    excerpt: "Three moves that protect joints and build the muscle that helps blood sugar.",
-    author: "Dr. Vikram Menon",
-    authorRole: "Cardiologist & Sports Medicine",
-    authorAvatar: "VM",
-    accentBg: "from-emerald-100 to-teal-100 text-emerald-900",
-    symbol: "⟌",
-    body: [
-      "Skeletal muscle is our largest metabolic glucose sink. As sarcopenia begins past age 40, insulin resistance climbs unless resistance work is sustained.",
-      "Replace deep jumping squats with Romanian deadlifts, wall sits, and seated leg presses to protect the patellar tendon while loading the quadriceps and glutes.",
-      "Two 25-minute sessions per week yield a measurable 0.3% drop in HbA1c over 12 weeks, independent of dietary changes.",
-    ],
-  },
-  {
-    id: "art-6",
-    category: "Nutrition",
-    subCategory: "Diabetes",
-    readTime: "4 min",
-    date: "08 Oct 2026",
-    title: "Rice, roti or millets? A calm look at carbs",
-    excerpt: "Portions, pairing and timing matter more than cutting out your favourite grain.",
-    author: "Dr. Kavya Reddy",
-    authorRole: "Metabolic Nutritionist",
-    authorAvatar: "KR",
-    accentBg: "from-rose-100 to-orange-100 text-rose-900",
-    symbol: "C",
-    body: [
-      "Demonizing white rice or wheat roti is rarely necessary or sustainable for lifelong glucose management in Indian households.",
-      "The order of eating alters the glycemic curve drastically: eating cucumber, bhindi, or dal first creates a viscous fiber barrier that slows carbohydrate absorption by up to 35%.",
-      "Foxtail millet (kangni) and finger millet (ragi) have slower starch breakdown, making them excellent rotis or idlis when paired with roasted chana and green chutney.",
-    ],
-  },
-];
 
 export default function HealthStoriesPage() {
   const [language] = useLanguage();
@@ -285,7 +155,9 @@ export default function HealthStoriesPage() {
         createdAtMs: Date.parse(s.createdAt) || 0,
       }));
 
-    setPublishedLocalArticles(localApproved);
+    void Promise.resolve().then(() => {
+      if (active) setPublishedLocalArticles(localApproved);
+    });
 
     fetch("/api/articles", { cache: "no-store" })
       .then((r) => r.json())
@@ -933,6 +805,7 @@ export default function HealthStoriesPage() {
                       {/* Right Editorial Thumbnail */}
                       <div className="w-full sm:w-[136px] h-40 sm:h-[96px] rounded-2xl bg-gradient-to-br from-rose-50 to-slate-100 border border-slate-200/70 overflow-hidden relative flex items-center justify-center">
                         {article.coverImage ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- member photos can be data URLs or any remote host
                           <img
                             src={article.coverImage}
                             alt={article.title}
@@ -1209,6 +1082,7 @@ export default function HealthStoriesPage() {
 
             {activeArticle.coverImage && (
               <div className="w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                {/* eslint-disable-next-line @next/next/no-img-element -- member photos can be data URLs or any remote host */}
                 <img
                   src={activeArticle.coverImage}
                   alt={activeArticle.title}
@@ -1308,6 +1182,7 @@ export default function HealthStoriesPage() {
                   className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-[#E3202B] hover:file:bg-rose-100 cursor-pointer"
                 />
                 {newStoryPhoto && (
+                  // eslint-disable-next-line @next/next/no-img-element -- member photos can be data URLs or any remote host
                   <img
                     src={newStoryPhoto}
                     alt="Submission preview"

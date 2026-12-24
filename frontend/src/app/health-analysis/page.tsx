@@ -8,8 +8,10 @@ import { Stethoscope, ArrowRight } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import HealthLifestylePanel from "@/components/ai/HealthLifestylePanel";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export default function HealthAnalysisPage() {
+  const { t } = useI18n();
   const router = useRouter();
 
   useEffect(() => {
@@ -40,16 +42,16 @@ export default function HealthAnalysisPage() {
         >
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C8161F] mb-1">
-              AI HEALTH & LIFESTYLE
+              {t("an.badge")}
             </p>
             <h1
               className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Your Health Analysis
+              {t("an.title")}
             </h1>
             <p className="text-sm text-[#545B61] mt-1">
-              Enter simple daily habits to see visual charts and personalized recommendations.
+              {t("an.lead")}
             </p>
           </div>
         </motion.div>
@@ -68,8 +70,8 @@ export default function HealthAnalysisPage() {
                 <Stethoscope className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-[#1D1F22]">Talk to a Specialist</h2>
-                <p className="text-xs text-[#545B61]">Book a video or clinic visit with an Aethriz doctor.</p>
+                <h2 className="text-sm font-bold text-[#1D1F22]">{t("an.specialist")}</h2>
+                <p className="text-xs text-[#545B61]">{t("an.specialist_d")}</p>
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-slate-400 group-hover:translate-x-1 group-hover:text-[#E3202B] transition-all" />

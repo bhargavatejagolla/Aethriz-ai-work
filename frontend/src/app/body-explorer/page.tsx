@@ -817,7 +817,7 @@ export default function BodyExplorerPage() {
         careRecommendation: healthReport.recommendations[1] || enriched.careRecommendation,
       };
     }
-    if (enriched.key === "metabolic") {
+    if (enriched.key === "metabolic" && healthReport.bloodSugar) {
       const sugarStatus: BiomarkerItem["status"] =
         healthReport.sugarCategory === "Normal"
           ? "optimal"

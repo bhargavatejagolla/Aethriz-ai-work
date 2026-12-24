@@ -1,13 +1,20 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { saveSession, type UserProfile } from "@/lib/auth";
 import AethrizLoader from "@/components/common/AethrizLoader";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export default function AuthCallbackPage() {
+  const { t, te } = useI18n();
+  // The sign-in below must run once, not again when the language finishes loading.
+  const messages = useRef({ t, te });
+  useEffect(() => {
+    messages.current = { t, te };
+  }, [t, te]);
   const router = useRouter();
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -19,13 +26,13 @@ export default function AuthCallbackPage() {
         const params = new URLSearchParams(window.location.search);
         const oauthErr = params.get("error_description") || params.get("error");
         if (oauthErr) {
-          if (active) setErrorMsg(oauthErr);
+          if (active) setErrorMsg(messages.current.te(oauthErr, "login.g_error"));
           return;
         }
 
         const supabase = getSupabaseClient();
         if (!supabase) {
-          if (active) setErrorMsg("Authentication service is not configured.");
+          if (active) setErrorMsg(messages.current.t("login.g_config"));
           return;
         }
 
@@ -33,7 +40,7 @@ export default function AuthCallbackPage() {
         if (code) {
           const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
           if (exchangeErr) {
-            if (active) setErrorMsg(exchangeErr.message || "Unable to complete Google sign-in.");
+            if (active) setErrorMsg(messages.current.te(exchangeErr.message, "login.g_error"));
             return;
           }
         }
@@ -41,7 +48,7 @@ export default function AuthCallbackPage() {
         const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
         if (sessionErr || !sessionData?.session) {
           if (active) {
-            setErrorMsg("Unable to establish a signed-in session. Please try signing in again.");
+            setErrorMsg(messages.current.t("login.g_error"));
           }
           return;
         }
@@ -85,7 +92,7 @@ export default function AuthCallbackPage() {
         router.replace(targetPath);
       } catch {
         if (active) {
-          setErrorMsg("Unexpected error while finishing Google sign-in.");
+          setErrorMsg(messages.current.t("login.g_error"));
         }
       }
     }
@@ -101,7 +108,7 @@ export default function AuthCallbackPage() {
       <div className="max-w-md w-full bg-white rounded-[28px] border border-slate-200 p-8 shadow-sm text-center space-y-4">
         {errorMsg ? (
           <>
-            <h1 className="text-lg font-bold text-[#1D1F22]">Google Sign-In Failed</h1>
+            <h1 className="text-lg font-bold text-[#1D1F22]">{t("login.g_failed")}</h1>
             <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 p-3 rounded-xl">
               {errorMsg}
             </p>
@@ -109,11 +116,11 @@ export default function AuthCallbackPage() {
               href="/login"
               className="tap inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#1D1F22] text-white text-xs font-semibold hover:bg-slate-800"
             >
-              Back to Sign In
+              {t("login.back_sign_in")}
             </Link>
           </>
         ) : (
-          <AethrizLoader fullScreen={false} label="Completing Google Sign-In..." />
+          <AethrizLoader fullScreen={false} label={t("login.g_completing")} />
         )}
       </div>
     </div>

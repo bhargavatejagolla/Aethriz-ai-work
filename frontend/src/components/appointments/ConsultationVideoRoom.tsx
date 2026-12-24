@@ -1,7 +1,7 @@
 "use client";
 
 import DialogBehavior from "@/components/common/DialogBehavior";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import {
@@ -122,10 +122,13 @@ export default function ConsultationVideoRoom({
   const onCloseRef = useRef(onClose);
   const localNameRef = useRef(localName);
   const remoteNameRef = useRef(remoteName);
-  onCallUpdatedRef.current = onCallUpdated;
-  onCloseRef.current = onClose;
-  localNameRef.current = localName;
-  remoteNameRef.current = remoteName;
+  // Runs before the call effects below, so they always read the latest values.
+  useLayoutEffect(() => {
+    onCallUpdatedRef.current = onCallUpdated;
+    onCloseRef.current = onClose;
+    localNameRef.current = localName;
+    remoteNameRef.current = remoteName;
+  });
 
   const attachLocalStream = useCallback(() => {
     const el = localVideoRef.current;

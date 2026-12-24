@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { loadAtlasModel, type SystemGeometry } from "./atlas-loader";
+import { loadAtlasModel } from "./atlas-loader";
 
 export type NexusView = "front" | "side" | "back";
 
@@ -15,14 +15,10 @@ interface Props {
 
 export default function NexusBodyScanner3D({
   currentView,
-  activeHotspot,
-  onSelectHotspot,
 }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<T.PerspectiveCamera | null>(null);
-  const onSelectRef = useRef(onSelectHotspot);
-  onSelectRef.current = onSelectHotspot;
 
   const [hasAtlasLoaded, setHasAtlasLoaded] = useState(false);
 
@@ -196,7 +192,7 @@ export default function NexusBodyScanner3D({
       if (disposed) return;
       let colorHex = 0xa85b50; // muscular terracotta
       let roughness = 0.45;
-      let metalness = 0.15;
+      const metalness = 0.15;
       let opacity = 0.95;
 
       if (system === "cardiac") {

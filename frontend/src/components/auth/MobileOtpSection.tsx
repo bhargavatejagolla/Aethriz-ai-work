@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { formatToE164, sendPhoneOtp } from "@backend/lib/supabase";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface MobileOtpSectionProps {
   mobile: string;
@@ -26,12 +27,13 @@ export default function MobileOtpSection({
   onBack,
   onEditMobile,
   isLoading,
-  submitLabel = "Verify & Complete Registration",
+  submitLabel,
   stepNumber = 4,
   totalSteps = 4,
   onResendOtp,
   statusMessage,
 }: MobileOtpSectionProps) {
+  const { t, te } = useI18n();
   const [countdown, setCountdown] = useState(30);
   const [resendNotice, setResendNotice] = useState("");
   const [isResending, setIsResending] = useState(false);
@@ -55,9 +57,9 @@ export default function MobileOtpSection({
     } else {
       const res = await sendPhoneOtp(mobile);
       if (res.success) {
-        setResendNotice(res.message || "A new OTP code has been dispatched.");
+        setResendNotice(te(res.message, "reg.new_code"));
       } else {
-        setResendNotice(res.error || "Failed to dispatch OTP. Please retry.");
+        setResendNotice(te(res.error, "reg.e_resend"));
       }
     }
 
@@ -71,16 +73,16 @@ export default function MobileOtpSection({
       {/* Step Header */}
       <div>
         <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
-          Step {stepNumber} of {totalSteps} · SMS Verification
+          {t("reg.step", { n: stepNumber, total: totalSteps })} · {t("otp.sms")}
         </span>
         <h2
           className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
           style={{ fontFamily: "'Inter Tight', sans-serif" }}
         >
-          Verify your mobile number.
+          {t("otp.verify_title")}
         </h2>
         <p className="text-sm text-[#586577]">
-          Enter the 6-digit verification code sent to your phone number.
+          {t("otp.lead")}
         </p>
       </div>
 
@@ -102,9 +104,9 @@ export default function MobileOtpSection({
             </svg>
           </div>
           <div>
-            <span className="text-[11px] text-[#586577] block">Recipient Phone Number:</span>
+            <span className="text-[11px] text-[#586577] block">{t("otp.recipient")}</span>
             <span className="font-mono font-semibold text-sm text-[#1D1F22]">
-              {formattedE164 || "Phone not provided"}
+              {formattedE164 || t("otp.no_phone")}
             </span>
           </div>
         </div>
@@ -118,14 +120,14 @@ export default function MobileOtpSection({
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
           </svg>
-          <span>Edit number</span>
+          <span>{t("otp.edit")}</span>
         </button>
       </div>
 
       {/* OTP Input Field */}
       <div>
         <label htmlFor="auth-mobileotpsection-enter-6-digit-sms-code" className="block text-xs font-medium text-[#475569] mb-2 uppercase tracking-wider">
-          Enter 6-Digit SMS Code
+          {t("otp.enter")}
         </label>
         <div className="relative">
           <input id="auth-mobileotpsection-enter-6-digit-sms-code"
@@ -159,7 +161,7 @@ export default function MobileOtpSection({
 
       {/* Resend Notice or Timer */}
       <div className="flex items-center justify-between text-xs text-[#586577]">
-        <span>Didn&apos;t receive the code?</span>
+        <span>{t("otp.not_received")}</span>
         {canResend ? (
           <button
             type="button"
@@ -167,11 +169,11 @@ export default function MobileOtpSection({
             disabled={isResending}
             className="font-semibold text-[#E3202B] hover:underline cursor-pointer disabled:opacity-50"
           >
-            {isResending ? "Dispatching SMS..." : "Resend OTP via SMS"}
+            {isResending ? t("common.sending") : t("otp.resend")}
           </button>
         ) : (
           <span className="font-mono text-[#586577]">
-            Resend in {countdown}s
+            {t("otp.resend_in", { s: countdown })}
           </span>
         )}
       </div>
@@ -196,7 +198,7 @@ export default function MobileOtpSection({
           >
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          <span>Back</span>
+          <span>{t("common.back")}</span>
         </button>
 
         <button
@@ -212,7 +214,7 @@ export default function MobileOtpSection({
             <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
           ) : (
             <>
-              <span>{submitLabel}</span>
+              <span>{submitLabel ?? t("reg.verify_btn")}</span>
               <svg
                 width="14"
                 height="14"

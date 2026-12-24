@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -19,7 +19,7 @@ import {
   Save,
   Check,
 } from "lucide-react";
-import { useLanguage } from "@/lib/language";
+import { getLanguageLabel } from "@/lib/language";
 import UpgradeModal from "./UpgradeModal";
 import CreditBadge from "./CreditBadge";
 import AiAssistantDrawer from "./AiAssistantDrawer";
@@ -31,6 +31,10 @@ import {
   setStoredPersonalSuggestion,
   subscribePersonalSuggestion,
 } from "@/lib/personalSuggestion";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { aiErrorKey } from "@/lib/i18n/aiErrors";
+import ReadAloud from "@/components/i18n/ReadAloud";
+import SafetyText from "@/components/i18n/SafetyText";
 
 const FREE_ANALYSIS_LIMIT = 3;
 
@@ -77,37 +81,32 @@ interface HealthAnalysisResult {
     videoFee: number;
     profileImage: string | null;
   } | null;
-  disclaimer: string;
+  /** Missing on reports saved before the language was recorded. */
+  language?: string;
 }
 
 export default function HealthLifestylePanel() {
-  const [language] = useLanguage();
-  const [age, setAge] = useState(32);
-  const [heightCm, setHeightCm] = useState(168);
-  const [weightKg, setWeightKg] = useState(66);
+  const { t, tv, te, preference, simple } = useI18n();
+  const hasTyped = useRef(false);
+  // 0 means "not entered yet": readings are never pre-filled with made-up values.
+  const [age, setAge] = useState(0);
+  const [heightCm, setHeightCm] = useState(0);
+  const [weightKg, setWeightKg] = useState(0);
   const [activityLevel, setActivityLevel] = useState<
     "sedentary" | "light" | "moderate" | "active" | "athlete"
   >("moderate");
-  const [dietaryPreferences, setDietaryPreferences] = useState("Vegetarian");
-  const [foodPreferences, setFoodPreferences] = useState(
-    "South Indian & North Indian home-cooked meals"
-  );
-  const [dailyWaterLiters, setDailyWaterLiters] = useState(2.2);
-  const [sleepHours, setSleepHours] = useState(6.8);
+  const [dietaryPreferences, setDietaryPreferences] = useState("");
+  const [foodPreferences, setFoodPreferences] = useState("");
+  const [dailyWaterLiters, setDailyWaterLiters] = useState(0);
+  const [sleepHours, setSleepHours] = useState(0);
   const [exerciseFrequencyPerWeek, setExerciseFrequencyPerWeek] = useState(3);
-  const [systolicBp, setSystolicBp] = useState(120);
-  const [diastolicBp, setDiastolicBp] = useState(80);
-  const [heartRate, setHeartRate] = useState(72);
+  const [systolicBp, setSystolicBp] = useState(0);
+  const [diastolicBp, setDiastolicBp] = useState(0);
+  const [heartRate, setHeartRate] = useState(0);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
-  const [lifestyleHabits, setLifestyleHabits] = useState(
-    "Desk work 8 hrs/day, light evening walk"
-  );
+  const [lifestyleHabits, setLifestyleHabits] = useState("");
   const [moreHealthDetails, setMoreHealthDetails] = useState("");
-  const [healthGoals, setHealthGoals] = useState<string[]>([
-    "Blood sugar balance",
-    "Better sleep",
-    "Cardiovascular fitness",
-  ]);
+  const [healthGoals, setHealthGoals] = useState<string[]>([]);
   const [consentGiven, setConsentGiven] = useState(false);
 
   const [credits, setCredits] = useState<ClientCreditStatus | null>(null);
@@ -154,39 +153,42 @@ export default function HealthLifestylePanel() {
           setFreeAnalysesUsed(used);
           writeLocalFreeAnalysisCount(used);
 
-          if (h.age) setAge(Number(h.age));
-          if (h.height) setHeightCm(Number(h.height));
-          if (h.weight) setWeightKg(Number(h.weight));
-          if (h.sleepHours) setSleepHours(Number(h.sleepHours));
-          if (h.heartRate) setHeartRate(Number(h.heartRate));
-          if (h.dailyWaterLiters) setDailyWaterLiters(Number(h.dailyWaterLiters));
-          if (typeof h.exerciseFrequencyPerWeek === "number") {
-            setExerciseFrequencyPerWeek(Number(h.exerciseFrequencyPerWeek));
-          }
-          if (h.diet) setDietaryPreferences(String(h.diet));
-          if (h.foodPreferences) setFoodPreferences(String(h.foodPreferences));
-          if (h.lifestyleHabits) setLifestyleHabits(String(h.lifestyleHabits));
-          if (
-            h.activity === "sedentary" ||
-            h.activity === "light" ||
-            h.activity === "moderate" ||
-            h.activity === "active" ||
-            h.activity === "athlete"
-          ) {
-            setActivityLevel(h.activity);
-          }
-          if (Array.isArray(h.goals) && h.goals.length > 0) {
-            setHealthGoals(h.goals as string[]);
-          }
-          if (typeof h.bp === "string" && h.bp.includes("/")) {
-            const [s, d] = h.bp.split("/").map((n: string) => Number(n.trim()));
-            if (Number.isFinite(s) && s > 0) setSystolicBp(s);
-            if (Number.isFinite(d) && d > 0) setDiastolicBp(d);
+          // Saved readings must never replace what someone has already started typing.
+          if (!hasTyped.current) {
+            if (h.age) setAge(Number(h.age));
+            if (h.height) setHeightCm(Number(h.height));
+            if (h.weight) setWeightKg(Number(h.weight));
+            if (h.sleepHours) setSleepHours(Number(h.sleepHours));
+            if (h.heartRate) setHeartRate(Number(h.heartRate));
+            if (h.dailyWaterLiters) setDailyWaterLiters(Number(h.dailyWaterLiters));
+            if (typeof h.exerciseFrequencyPerWeek === "number") {
+              setExerciseFrequencyPerWeek(Number(h.exerciseFrequencyPerWeek));
+            }
+            if (h.diet) setDietaryPreferences(String(h.diet));
+            if (h.foodPreferences) setFoodPreferences(String(h.foodPreferences));
+            if (h.lifestyleHabits) setLifestyleHabits(String(h.lifestyleHabits));
+            if (
+              h.activity === "sedentary" ||
+              h.activity === "light" ||
+              h.activity === "moderate" ||
+              h.activity === "active" ||
+              h.activity === "athlete"
+            ) {
+              setActivityLevel(h.activity);
+            }
+            if (Array.isArray(h.goals) && h.goals.length > 0) {
+              setHealthGoals(h.goals as string[]);
+            }
+            if (typeof h.bp === "string" && h.bp.includes("/")) {
+              const [s, d] = h.bp.split("/").map((n: string) => Number(n.trim()));
+              if (Number.isFinite(s) && s > 0) setSystolicBp(s);
+              if (Number.isFinite(d) && d > 0) setDiastolicBp(d);
+            }
           }
 
           const dbSymptoms =
             typeof h.personalSuggestion === "string" ? h.personalSuggestion : "";
-          setMoreHealthDetails(dbSymptoms);
+          if (!hasTyped.current) setMoreHealthDetails(dbSymptoms);
           setStoredPersonalSuggestion(dbSymptoms, authUserId);
 
           if (h.lastAnalysisResult && typeof h.lastAnalysisResult === "object") {
@@ -223,11 +225,7 @@ export default function HealthLifestylePanel() {
 
   const toggleGoal = (goal: string) => {
     setHealthGoals((prev) =>
-      prev.includes(goal)
-        ? prev.length > 1
-          ? prev.filter((g) => g !== goal)
-          : prev
-        : [...prev, goal]
+      prev.includes(goal) ? prev.filter((g) => g !== goal) : [...prev, goal]
     );
   };
 
@@ -241,9 +239,10 @@ export default function HealthLifestylePanel() {
 
   const bpCategory = classifyBp(Number(systolicBp), Number(diastolicBp));
   const needsDoctorCheck =
-    bpCategory !== "Normal" ||
+    (systolicBp > 0 && diastolicBp > 0 && bpCategory !== "Normal") ||
     (result ? result.bmi < 18.5 || result.bmi >= 25 || result.pillarScores.sleep < 70 : false);
 
+  const reportLanguage = result?.language ?? "en";
   const isPaidPlan = credits?.accountType === "paid";
   const isFreeLimitReached = !isPaidPlan && freeAnalysesUsed >= FREE_ANALYSIS_LIMIT;
   const freeAnalysesRemaining = Math.max(0, FREE_ANALYSIS_LIMIT - freeAnalysesUsed);
@@ -263,9 +262,24 @@ export default function HealthLifestylePanel() {
         }
       : null);
 
+  const hasMissingReadings = [
+    age,
+    heightCm,
+    weightKg,
+    dailyWaterLiters,
+    sleepHours,
+    systolicBp,
+    diastolicBp,
+    heartRate,
+  ].some((reading) => !(reading > 0));
+
   const handleSaveParameters = async () => {
     setErrorMsg("");
     setSaveNotice("");
+    if (hasMissingReadings) {
+      setErrorMsg(t("an.e_fields"));
+      return;
+    }
     setSavingParams(true);
     try {
       const sb = getSupabaseClient();
@@ -273,7 +287,7 @@ export default function HealthLifestylePanel() {
       const token = authSession?.access_token;
       const userId = authSession?.user?.id;
       if (!token || !userId) {
-        setErrorMsg("Please sign in to save your health parameters.");
+        setErrorMsg(t("an.e_signin_save"));
         return;
       }
 
@@ -289,15 +303,15 @@ export default function HealthLifestylePanel() {
         },
         body: JSON.stringify({
           userId,
-          age: Number(age),
+          age: age || undefined,
           height: Number(heightCm),
           weight: Number(weightKg),
           bmi: String(computedBmi),
           bp: `${Number(systolicBp)}/${Number(diastolicBp)}`,
           bpCategory: classifyBp(Number(systolicBp), Number(diastolicBp)),
-          heartRate: Number(heartRate),
+          heartRate: heartRate || undefined,
           dailyWaterLiters: Number(dailyWaterLiters),
-          sleepHours: Number(sleepHours),
+          sleepHours: sleepHours || undefined,
           exerciseFrequencyPerWeek: Number(exerciseFrequencyPerWeek),
           activity: activityLevel,
           diet: dietaryPreferences,
@@ -309,15 +323,15 @@ export default function HealthLifestylePanel() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
-        setErrorMsg(json?.error || "Failed to save parameters to database.");
+        setErrorMsg(te(json?.error, "an.e_save"));
         return;
       }
 
       setStoredPersonalSuggestion(trimmedSymptoms, userId);
-      setSaveNotice("Health record saved to your profile.");
+      setSaveNotice(t("an.saved"));
       window.setTimeout(() => setSaveNotice(""), 3200);
     } catch {
-      setErrorMsg("Network error while saving parameters.");
+      setErrorMsg(t("an.e_net"));
     } finally {
       setSavingParams(false);
     }
@@ -333,23 +347,14 @@ export default function HealthLifestylePanel() {
       return;
     }
 
-    if (
-      !age ||
-      !heightCm ||
-      !weightKg ||
-      !dailyWaterLiters ||
-      !sleepHours ||
-      !systolicBp ||
-      !diastolicBp ||
-      !heartRate
-    ) {
-      setErrorMsg("Please fill in all required health parameters marked with *.");
+    if (hasMissingReadings) {
+      setErrorMsg(t("an.e_fields"));
       return;
     }
 
     if (!consentGiven) {
       setErrorMsg(
-        "Please provide consent to process your wellness & lifestyle parameters."
+        t("an.e_consent")
       );
       return;
     }
@@ -362,7 +367,7 @@ export default function HealthLifestylePanel() {
       const userId = authSession?.user?.id;
 
       if (!token || !userId) {
-        setErrorMsg("Please sign in to run AI Health Analysis.");
+        setErrorMsg(t("an.e_signin_run"));
         return;
       }
 
@@ -376,16 +381,17 @@ export default function HealthLifestylePanel() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          language,
+          language: preference,
+          simple,
           symptoms: suggestionText,
-          age: Number(age),
+          age: age || undefined,
           heightCm: Number(heightCm),
           weightKg: Number(weightKg),
           systolicBp: Number(systolicBp),
           diastolicBp: Number(diastolicBp),
-          heartRate: Number(heartRate),
+          heartRate: heartRate || undefined,
           dailyWaterLiters: Number(dailyWaterLiters),
-          sleepHours: Number(sleepHours),
+          sleepHours: sleepHours || undefined,
           exerciseFrequencyPerWeek: Number(exerciseFrequencyPerWeek),
           activityLevel,
           dietaryPreferences,
@@ -397,7 +403,7 @@ export default function HealthLifestylePanel() {
       const directJson = await directRes.json().catch(() => null);
       if (!directRes.ok || !directJson?.success || !directJson?.data) {
         setErrorMsg(
-          directJson?.error || "Gemini AI failed to generate an analysis. Please try again."
+          directJson?.error ? te(directJson.error, "ai.e_unavailable") : t(aiErrorKey(directJson?.code))
         );
         return;
       }
@@ -418,15 +424,15 @@ export default function HealthLifestylePanel() {
         },
         body: JSON.stringify({
           userId,
-          age: Number(age),
+          age: age || undefined,
           height: Number(heightCm),
           weight: Number(weightKg),
           bmi: String(finalResult.bmi),
           bp: `${Number(systolicBp)}/${Number(diastolicBp)}`,
           bpCategory: classifyBp(Number(systolicBp), Number(diastolicBp)),
-          heartRate: Number(heartRate),
+          heartRate: heartRate || undefined,
           dailyWaterLiters: Number(dailyWaterLiters),
-          sleepHours: Number(sleepHours),
+          sleepHours: sleepHours || undefined,
           exerciseFrequencyPerWeek: Number(exerciseFrequencyPerWeek),
           diet: dietaryPreferences,
           foodPreferences,
@@ -444,9 +450,9 @@ export default function HealthLifestylePanel() {
       });
       if (!saveRes.ok) {
         const saveErr = await saveRes.json().catch(() => ({}));
-        setErrorMsg(saveErr?.error || "Report generated, but failed to save to database.");
+        setErrorMsg(te(saveErr?.error, "an.e_notsaved"));
       } else {
-        setSaveNotice("Parameters and AI report saved to your database profile.");
+        setSaveNotice(t("an.both_saved"));
         window.setTimeout(() => setSaveNotice(""), 3500);
       }
 
@@ -460,9 +466,6 @@ export default function HealthLifestylePanel() {
         systolicBp: Number(systolicBp),
         diastolicBp: Number(diastolicBp),
         bpCategory: classifyBp(Number(systolicBp), Number(diastolicBp)),
-        bloodSugar: 100,
-        sugarType: "Fasting",
-        sugarCategory: "Normal",
         activityLevel:
           activityLevel === "sedentary"
             ? "Sedentary"
@@ -475,7 +478,7 @@ export default function HealthLifestylePanel() {
         dietPreference: (["Vegetarian", "Eggetarian", "Non-vegetarian", "Vegan", "Jain"].includes(dietaryPreferences)
           ? dietaryPreferences
           : "Vegetarian") as "Vegetarian" | "Eggetarian" | "Non-vegetarian" | "Vegan" | "Jain",
-        healthGoal: healthGoals[0] || "Blood sugar balance",
+        healthGoal: healthGoals[0] || "",
         vitalityScore: finalResult.wellnessScore,
         summary: finalResult.lifestyleAnalysis,
         recommendations: finalResult.wellnessInsights,
@@ -489,17 +492,20 @@ export default function HealthLifestylePanel() {
         setCredits(crRes.data.credits);
       }
     } catch {
-      setErrorMsg("Unable to complete analysis right now.");
+      setErrorMsg(t("ai.e_unavailable"));
     } finally {
       setLoading(false);
     }
   };
 
   const handleDeleteData = async () => {
+    setErrorMsg("");
     const res = await invokeEdgeFunction("health-analysis", { method: "DELETE" });
     if (res.ok) {
       setResult(null);
       setConsentGiven(false);
+    } else {
+      setErrorMsg(t("an.e_delete"));
     }
   };
 
@@ -523,16 +529,16 @@ export default function HealthLifestylePanel() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-[#C8161F] border border-red-200/70">
-            GEMINI AI WELLNESS ENGINE · 1 CREDIT
+            {t("an.engine")}
           </span>
           <h2
             className="text-2xl font-semibold text-[#1D1F22] mt-2"
             style={{ fontFamily: "'Inter Tight', sans-serif" }}
           >
-            Personalized Health & Lifestyle Analysis
+            {t("an.panel")}
           </h2>
           <p className="text-xs text-[#586577] mt-1">
-            Non-diagnostic educational lifestyle insights tailored to your diet, sleep, hydration, and activity in your selected language.
+            {t("an.panel_d")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -544,7 +550,7 @@ export default function HealthLifestylePanel() {
                   : "bg-slate-50 border-slate-200 text-[#1D1F22]"
               }`}
             >
-              Free AI Runs: {freeAnalysesRemaining} / {FREE_ANALYSIS_LIMIT} left
+              {t("an.runs", { n: freeAnalysesRemaining, total: FREE_ANALYSIS_LIMIT })}
             </span>
           )}
           <CreditBadge credits={effectiveCredits} isSignedIn={isSignedIn} compact />
@@ -554,115 +560,122 @@ export default function HealthLifestylePanel() {
               onClick={handleDeleteData}
               className="px-3 py-1.5 rounded-full text-[11px] font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 border border-slate-200 transition-colors cursor-pointer"
             >
-              Delete Saved Data
+              {t("an.delete")}
             </button>
           )}
         </div>
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+        <div role="alert" className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
           {errorMsg}
         </div>
       )}
 
       {saveNotice && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold flex items-center gap-2">
+        <div role="status" className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold flex items-center gap-2">
           <Check className="w-4 h-4 flex-shrink-0" />
           <span>{saveNotice}</span>
         </div>
       )}
 
-      <form onSubmit={handleAnalyze} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <form
+        noValidate
+        onSubmit={handleAnalyze}
+        onInputCapture={() => {
+          hasTyped.current = true;
+        }}
+        className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label htmlFor="ai-healthlifestylepanel-age" className="block text-xs font-semibold text-slate-600 mb-1">Age (years) *</label>
+          <label htmlFor="ai-healthlifestylepanel-age" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.age")}</label>
           <input id="ai-healthlifestylepanel-age"
             type="number"
             required
             min={10}
             max={120}
-            value={age}
+            value={age || ""}
             onChange={(e) => setAge(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
         <div>
-          <label htmlFor="ai-healthlifestylepanel-height" className="block text-xs font-semibold text-slate-600 mb-1">Height (cm) *</label>
+          <label htmlFor="ai-healthlifestylepanel-height" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.height")}</label>
           <input id="ai-healthlifestylepanel-height"
             type="number"
             required
             min={80}
             max={250}
-            value={heightCm}
+            value={heightCm || ""}
             onChange={(e) => setHeightCm(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
         <div>
-          <label htmlFor="ai-healthlifestylepanel-weight" className="block text-xs font-semibold text-slate-600 mb-1">Weight (kg) *</label>
+          <label htmlFor="ai-healthlifestylepanel-weight" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.weight")}</label>
           <input id="ai-healthlifestylepanel-weight"
             type="number"
             required
             min={20}
             max={300}
-            value={weightKg}
+            value={weightKg || ""}
             onChange={(e) => setWeightKg(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
 
         <div>
-          <label htmlFor="ai-healthlifestylepanel-activity-level" className="block text-xs font-semibold text-slate-600 mb-1">Activity Level *</label>
+          <label htmlFor="ai-healthlifestylepanel-activity-level" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.activity")}</label>
           <select id="ai-healthlifestylepanel-activity-level"
             value={activityLevel}
             onChange={(e) => setActivityLevel(e.target.value as typeof activityLevel)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#DC2626]"
           >
-            <option value="sedentary">Sedentary</option>
-            <option value="light">Lightly Active</option>
-            <option value="moderate">Moderately Active</option>
-            <option value="active">Very Active</option>
-            <option value="athlete">Athlete</option>
+            <option value="sedentary">{t("opt.sedentary")}</option>
+            <option value="light">{t("an.act_light")}</option>
+            <option value="moderate">{t("an.act_mod")}</option>
+            <option value="active">{t("an.act_very")}</option>
+            <option value="athlete">{t("an.act_ath")}</option>
           </select>
         </div>
         <div>
-          <label htmlFor="ai-healthlifestylepanel-dietary-preference" className="block text-xs font-semibold text-slate-600 mb-1">Dietary Preference</label>
+          <label htmlFor="ai-healthlifestylepanel-dietary-preference" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.diet")}</label>
           <input id="ai-healthlifestylepanel-dietary-preference"
             type="text"
             value={dietaryPreferences}
+            placeholder={t("prof.diet_ph")}
             onChange={(e) => setDietaryPreferences(e.target.value)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
         <div>
-          <label htmlFor="ai-healthlifestylepanel-daily-water" className="block text-xs font-semibold text-slate-600 mb-1">Daily Water (Liters) *</label>
+          <label htmlFor="ai-healthlifestylepanel-daily-water" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.water")}</label>
           <input id="ai-healthlifestylepanel-daily-water"
             type="number"
             required
             step="0.1"
             min={0.2}
             max={12}
-            value={dailyWaterLiters}
+            value={dailyWaterLiters || ""}
             onChange={(e) => setDailyWaterLiters(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
 
         <div>
-          <label htmlFor="ai-healthlifestylepanel-sleep-duration" className="block text-xs font-semibold text-slate-600 mb-1">Sleep Duration (hours) *</label>
+          <label htmlFor="ai-healthlifestylepanel-sleep-duration" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.sleep")}</label>
           <input id="ai-healthlifestylepanel-sleep-duration"
             type="number"
             required
             step="0.5"
             min={2}
             max={16}
-            value={sleepHours}
+            value={sleepHours || ""}
             onChange={(e) => setSleepHours(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
         <div>
-          <label htmlFor="ai-healthlifestylepanel-exercise-days-week" className="block text-xs font-semibold text-slate-600 mb-1">Exercise Days / Week</label>
+          <label htmlFor="ai-healthlifestylepanel-exercise-days-week" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.exercise")}</label>
           <input id="ai-healthlifestylepanel-exercise-days-week"
             type="number"
             min={0}
@@ -673,7 +686,7 @@ export default function HealthLifestylePanel() {
           />
         </div>
         <div>
-          <label htmlFor="ai-healthlifestylepanel-food-preferences" className="block text-xs font-semibold text-slate-600 mb-1">Food Preferences</label>
+          <label htmlFor="ai-healthlifestylepanel-food-preferences" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.food")}</label>
           <input id="ai-healthlifestylepanel-food-preferences"
             type="text"
             value={foodPreferences}
@@ -683,44 +696,44 @@ export default function HealthLifestylePanel() {
         </div>
 
         <div>
-          <label htmlFor="ai-healthlifestylepanel-systolic-bp" className="block text-xs font-semibold text-slate-600 mb-1">Systolic BP (mmHg) *</label>
+          <label htmlFor="ai-healthlifestylepanel-systolic-bp" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.sys")}</label>
           <input id="ai-healthlifestylepanel-systolic-bp"
             type="number"
             required
             min={70}
             max={240}
-            value={systolicBp}
+            value={systolicBp || ""}
             onChange={(e) => setSystolicBp(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
         <div>
-          <label htmlFor="ai-healthlifestylepanel-diastolic-bp" className="block text-xs font-semibold text-slate-600 mb-1">Diastolic BP (mmHg) *</label>
+          <label htmlFor="ai-healthlifestylepanel-diastolic-bp" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.dia")}</label>
           <input id="ai-healthlifestylepanel-diastolic-bp"
             type="number"
             required
             min={40}
             max={150}
-            value={diastolicBp}
+            value={diastolicBp || ""}
             onChange={(e) => setDiastolicBp(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
         <div>
-          <label htmlFor="ai-healthlifestylepanel-resting-heart-rate" className="block text-xs font-semibold text-slate-600 mb-1">Resting Heart Rate (bpm) *</label>
+          <label htmlFor="ai-healthlifestylepanel-resting-heart-rate" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.hr")}</label>
           <input id="ai-healthlifestylepanel-resting-heart-rate"
             type="number"
             required
             min={35}
             max={200}
-            value={heartRate}
+            value={heartRate || ""}
             onChange={(e) => setHeartRate(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626]"
           />
         </div>
 
         <div className="md:col-span-3">
-          <label htmlFor="ai-healthlifestylepanel-lifestyle-habits" className="block text-xs font-semibold text-slate-600 mb-1">Lifestyle Habits</label>
+          <label htmlFor="ai-healthlifestylepanel-lifestyle-habits" className="block text-xs font-semibold text-slate-600 mb-1">{t("an.habits")}</label>
           <input id="ai-healthlifestylepanel-lifestyle-habits"
             type="text"
             value={lifestyleHabits}
@@ -731,7 +744,7 @@ export default function HealthLifestylePanel() {
 
         <div className="md:col-span-3">
           <label htmlFor="ai-healthlifestylepanel-symptoms" className="block text-xs font-semibold text-slate-600 mb-1">
-            Symptoms <span className="font-normal text-[#586577]">(Health issues or regular not-feeling-well signs)</span>
+            {t("an.symptoms")}{" "}<span className="font-normal text-[#586577]">{t("an.symptoms_d")}</span>
           </label>
           <textarea id="ai-healthlifestylepanel-symptoms"
             rows={2}
@@ -740,13 +753,13 @@ export default function HealthLifestylePanel() {
               const next = e.target.value;
               setMoreHealthDetails(next);
             }}
-            placeholder="Describe any health issues or how you've been feeling (e.g. frequent headaches, fatigue, acidity, poor sleep, body pain)..."
+            placeholder={t("an.symptoms_ph")}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626] resize-y"
           />
         </div>
 
         <div className="md:col-span-3">
-          <label className="block text-xs font-semibold text-slate-600 mb-2">Health & Fitness Goals</label>
+          <label className="block text-xs font-semibold text-slate-600 mb-2">{t("an.goals")}</label>
           <div className="flex flex-wrap gap-2">
             {GOAL_OPTIONS.map((g) => {
               const active = healthGoals.includes(g);
@@ -761,7 +774,7 @@ export default function HealthLifestylePanel() {
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                   }`}
                 >
-                  {g}
+                  {tv(g)}
                 </button>
               );
             })}
@@ -777,11 +790,11 @@ export default function HealthLifestylePanel() {
               className="mt-0.5 accent-[#DC2626]"
             />
             <span>
-              I consent to Aethriz AI processing my wellness parameters to generate non-diagnostic educational lifestyle insights.
+              <SafetyText k="safety.ai_consent" />
             </span>
           </label>
 
-          <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:flex-shrink-0">
             <button
               type="button"
               onClick={() => void handleSaveParameters()}
@@ -793,20 +806,20 @@ export default function HealthLifestylePanel() {
               ) : (
                 <Save className="w-3.5 h-3.5" />
               )}
-              <span>{savingParams ? "Saving…" : "Save Health Record"}</span>
+              <span>{savingParams ? t("common.saving") : t("an.save")}</span>
             </button>
 
             <button
               type="submit"
               disabled={loading || savingParams}
-              className="px-6 py-3 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(220,38,38,0.25)] hover:opacity-95 transition-all cursor-pointer disabled:opacity-60 flex-shrink-0"
+              className="px-6 py-3 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(220,38,38,0.25)] hover:opacity-95 transition-all cursor-pointer disabled:opacity-60 min-w-0"
               style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
             >
               {loading
-                ? "Analysing with Gemini AI..."
+                ? t("an.running")
                 : isFreeLimitReached
-                ? `Free Limit Reached (${FREE_ANALYSIS_LIMIT}/${FREE_ANALYSIS_LIMIT} Used)`
-                : `Run Free AI Analysis (${freeAnalysesRemaining}/${FREE_ANALYSIS_LIMIT} left)`}
+                ? t("an.limit", { n: FREE_ANALYSIS_LIMIT })
+                : t("an.run", { n: freeAnalysesRemaining, total: FREE_ANALYSIS_LIMIT })}
             </button>
           </div>
         </div>
@@ -837,10 +850,10 @@ export default function HealthLifestylePanel() {
               <div className="flex-1 space-y-2.5 min-w-0">
                 <div>
                   <h3 className="text-base font-bold text-[#1D1F22]">
-                    Generating your personalized health report…
+                    {t("an.generating")}
                   </h3>
                   <p className="text-xs text-[#586577] mt-0.5">
-                    Gemini AI is combining your vitals, lifestyle habits, and reported symptoms.
+                    {t("an.combining")}
                   </p>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-rose-100 overflow-hidden">
@@ -890,10 +903,10 @@ export default function HealthLifestylePanel() {
                   className="text-xl font-semibold tracking-tight text-[#1D1F22]"
                   style={{ fontFamily: "'Inter Tight', sans-serif" }}
                 >
-                  Health &amp; Wellness Report
+                  {t("an.report")}
                 </h3>
                 <p className="text-xs text-[#586577]">
-                  Personalized summary combining your parameters{result.symptoms ? " and reported symptoms" : ""}.
+                  {t("an.report_d")}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -903,7 +916,7 @@ export default function HealthLifestylePanel() {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-rose-50 hover:bg-rose-100 text-[#C8161F] border border-rose-200/80 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Ask AI Follow-up</span>
+                  <span>{t("an.followup")}</span>
                 </button>
                 {needsDoctorCheck && (
                   <Link
@@ -911,11 +924,34 @@ export default function HealthLifestylePanel() {
                     className="tap inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold transition-colors"
                   >
                     <Stethoscope className="w-3.5 h-3.5 text-rose-400" />
-                    <span>Book a Doctor</span>
+                    <span>{t("common.book_doctor")}</span>
                   </Link>
                 )}
               </div>
             </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <ReadAloud
+                text={[result.lifestyleAnalysis, ...result.wellnessInsights, ...result.dailySuggestions].join("\n")}
+                language={reportLanguage}
+              />
+              {reportLanguage !== preference && (
+                <p role="note" className="text-xs font-medium text-amber-900">
+                  {t("an.other_lang", { lang: getLanguageLabel(reportLanguage) })}
+                </p>
+              )}
+            </div>
+
+            {simple && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-[#1D1F22] space-y-2">
+                <p>
+                  <SafetyText k="safety.plain_bp" note={false} />
+                </p>
+                <p>
+                  <SafetyText k="safety.plain_bmi" />
+                </p>
+              </div>
+            )}
 
             {/* Vitals Snapshot Row */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -923,7 +959,7 @@ export default function HealthLifestylePanel() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#586577]">
                     <HeartPulse className="w-3.5 h-3.5 text-[#E3202B]" />
-                    Blood Pressure &amp; HR
+                    {t("an.bp_hr")}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
@@ -934,13 +970,13 @@ export default function HealthLifestylePanel() {
                         : "bg-rose-50 text-[#C8161F] border border-rose-200"
                     }`}
                   >
-                    {bpCategory}
+                    <span lang="en">{bpCategory}</span>
                   </span>
                 </div>
                 <p className="text-xl font-bold tracking-tight text-[#1D1F22]">
-                  {systolicBp}/{diastolicBp}{" "}
+                  {systolicBp || "—"}/{diastolicBp || "—"}{" "}
                   <span className="text-xs font-medium text-[#586577]">
-                    mmHg · {heartRate} bpm
+                    mmHg · {heartRate || "—"} bpm
                   </span>
                 </p>
               </div>
@@ -949,10 +985,10 @@ export default function HealthLifestylePanel() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#586577]">
                     <Scale className="w-3.5 h-3.5 text-sky-600" />
-                    BMI Score
+                    {t("an.bmi")}
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 border border-sky-200 text-sky-700">
-                    {result.bmiCategory}
+                    <span lang="en">{result.bmiCategory}</span>
                   </span>
                 </div>
                 <p className="text-xl font-bold tracking-tight text-[#1D1F22]">
@@ -965,15 +1001,15 @@ export default function HealthLifestylePanel() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#586577]">
                     <Moon className="w-3.5 h-3.5 text-indigo-600" />
-                    Sleep Quality
+                    {t("an.sleep_q")}
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    {sleepHours}h / night
+                    {t("an.per_night", { h: sleepHours || "—" })}
                   </span>
                 </div>
                 <p className="text-xl font-bold tracking-tight text-[#1D1F22]">
                   {result.pillarScores.sleep}%{" "}
-                  <span className="text-xs font-medium text-[#586577]">score</span>
+                  <span className="text-xs font-medium text-[#586577]">{t("an.score")}</span>
                 </p>
               </div>
             </div>
@@ -1011,10 +1047,10 @@ export default function HealthLifestylePanel() {
                   <div className="min-w-0 flex-1 space-y-2">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-widest text-[#586577]">
-                        Overall Wellness Index
+                        {t("an.index")}
                       </p>
                       <p className="text-sm font-bold text-[#1D1F22] mt-0.5">
-                        BMI {result.bmi} · {result.bmiCategory}
+                        BMI {result.bmi} · <span lang="en">{result.bmiCategory}</span>
                       </p>
                     </div>
                     <div className="h-2 rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 via-amber-400 to-rose-500 relative max-w-[200px]">
@@ -1032,12 +1068,12 @@ export default function HealthLifestylePanel() {
 
                 {result.symptoms && (
                   <div className="rounded-2xl bg-rose-50/70 border border-rose-200/70 px-3.5 py-2.5 text-xs text-[#1D1F22]">
-                    <span className="font-semibold text-[#C8161F]">Reported symptoms: </span>
+                    <span className="font-semibold text-[#C8161F]">{t("an.reported")}{" "}</span>
                     {result.symptoms}
                   </div>
                 )}
 
-                <p className="text-xs sm:text-[13px] text-[#475569] leading-relaxed">
+                <p lang={reportLanguage} className="text-xs sm:text-[13px] text-[#475569] leading-relaxed">
                   {result.lifestyleAnalysis}
                 </p>
               </div>
@@ -1045,21 +1081,21 @@ export default function HealthLifestylePanel() {
               <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-slate-50 to-white border border-slate-200/80 p-6 flex flex-col justify-center space-y-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#586577]">
-                    Lifestyle Pillar Breakdown
+                    {t("an.pillars")}
                   </h4>
-                  <span className="text-[11px] text-[#586577]">0–100 scale</span>
+                  <span className="text-[11px] text-[#586577]">{t("an.scale")}</span>
                 </div>
                 {(
                   [
-                    ["Nutrition", result.pillarScores.nutrition, "bg-emerald-500"],
-                    ["Hydration", result.pillarScores.hydration, "bg-sky-500"],
-                    ["Sleep Quality", result.pillarScores.sleep, "bg-indigo-500"],
-                    ["Physical Activity", result.pillarScores.activity, "bg-[#E3202B]"],
+                    ["opt.nutrition", result.pillarScores.nutrition, "bg-emerald-500"],
+                    ["an.hydration", result.pillarScores.hydration, "bg-sky-500"],
+                    ["an.sleep_q", result.pillarScores.sleep, "bg-indigo-500"],
+                    ["an.phys", result.pillarScores.activity, "bg-[#E3202B]"],
                   ] as const
                 ).map(([label, score, color]) => (
                   <div key={label} className="space-y-1.5">
                     <div className="flex justify-between text-xs font-semibold text-[#1D1F22]">
-                      <span>{label}</span>
+                      <span>{t(label)}</span>
                       <span>{score}%</span>
                     </div>
                     <div className="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
@@ -1082,9 +1118,9 @@ export default function HealthLifestylePanel() {
                   <span className="w-8 h-8 rounded-xl bg-rose-50 text-[#C8161F] flex items-center justify-center">
                     <Sparkles className="w-4 h-4" />
                   </span>
-                  <h4 className="text-xs font-bold text-[#1D1F22]">Key Insights</h4>
+                  <h4 className="text-xs font-bold text-[#1D1F22]">{t("an.insights")}</h4>
                 </div>
-                <ul className="space-y-2 text-xs text-[#475569] leading-relaxed">
+                <ul lang={reportLanguage} className="space-y-2 text-xs text-[#475569] leading-relaxed">
                   {result.wellnessInsights.map((item, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#E3202B] flex-shrink-0" />
@@ -1099,9 +1135,9 @@ export default function HealthLifestylePanel() {
                   <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
                     <Utensils className="w-4 h-4" />
                   </span>
-                  <h4 className="text-xs font-bold text-[#1D1F22]">Nutrition Guide</h4>
+                  <h4 className="text-xs font-bold text-[#1D1F22]">{t("an.nutrition")}</h4>
                 </div>
-                <ul className="space-y-2 text-xs text-[#475569] leading-relaxed">
+                <ul lang={reportLanguage} className="space-y-2 text-xs text-[#475569] leading-relaxed">
                   {result.foodRecommendations.map((item, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
@@ -1116,22 +1152,22 @@ export default function HealthLifestylePanel() {
                   <span className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
                     <Droplets className="w-4 h-4" />
                   </span>
-                  <h4 className="text-xs font-bold text-[#1D1F22]">Hydration &amp; Sleep</h4>
+                  <h4 className="text-xs font-bold text-[#1D1F22]">{t("an.hyd_sleep")}</h4>
                 </div>
                 <div className="space-y-2.5 text-xs text-[#475569] leading-relaxed">
                   <div className="rounded-xl bg-sky-50/60 border border-sky-100 p-3">
                     <p className="font-semibold text-sky-900">
-                      Water · {result.hydrationRecommendation.targetLiters} L / day
+                      {t("an.water_day", { n: result.hydrationRecommendation.targetLiters })}
                     </p>
-                    <p className="mt-0.5 text-[#475569]">
+                    <p lang={reportLanguage} className="mt-0.5 text-[#475569]">
                       {result.hydrationRecommendation.guidance}
                     </p>
                   </div>
                   <div className="rounded-xl bg-indigo-50/60 border border-indigo-100 p-3">
                     <p className="font-semibold text-indigo-900">
-                      Sleep · {result.sleepRecommendation.targetHours} hrs / night
+                      {t("an.sleep_night", { n: result.sleepRecommendation.targetHours })}
                     </p>
-                    <p className="mt-0.5 text-[#475569]">
+                    <p lang={reportLanguage} className="mt-0.5 text-[#475569]">
                       {result.sleepRecommendation.guidance}
                     </p>
                   </div>
@@ -1143,9 +1179,9 @@ export default function HealthLifestylePanel() {
                   <span className="w-8 h-8 rounded-xl bg-rose-50 text-[#C8161F] flex items-center justify-center">
                     <Activity className="w-4 h-4" />
                   </span>
-                  <h4 className="text-xs font-bold text-[#1D1F22]">Physical Activity</h4>
+                  <h4 className="text-xs font-bold text-[#1D1F22]">{t("an.phys")}</h4>
                 </div>
-                <ul className="space-y-2 text-xs text-[#475569] leading-relaxed">
+                <ul lang={reportLanguage} className="space-y-2 text-xs text-[#475569] leading-relaxed">
                   {result.physicalActivitySuggestions.map((item, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#E3202B] flex-shrink-0" />
@@ -1160,9 +1196,9 @@ export default function HealthLifestylePanel() {
                   <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
                     <Sun className="w-4 h-4" />
                   </span>
-                  <h4 className="text-xs font-bold text-[#1D1F22]">Daily Habits</h4>
+                  <h4 className="text-xs font-bold text-[#1D1F22]">{t("an.daily")}</h4>
                 </div>
-                <ul className="space-y-2 text-xs text-[#475569] leading-relaxed">
+                <ul lang={reportLanguage} className="space-y-2 text-xs text-[#475569] leading-relaxed">
                   {result.dailySuggestions.map((item, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
@@ -1177,9 +1213,9 @@ export default function HealthLifestylePanel() {
                   <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
                     <CalendarCheck className="w-4 h-4" />
                   </span>
-                  <h4 className="text-xs font-bold text-[#1D1F22]">Weekly Checkpoints</h4>
+                  <h4 className="text-xs font-bold text-[#1D1F22]">{t("an.weekly")}</h4>
                 </div>
-                <ul className="space-y-2 text-xs text-[#475569] leading-relaxed">
+                <ul lang={reportLanguage} className="space-y-2 text-xs text-[#475569] leading-relaxed">
                   {result.weeklySuggestions.map((item, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-indigo-500 flex-shrink-0" />
@@ -1219,7 +1255,7 @@ export default function HealthLifestylePanel() {
                   )}
                   <div className="min-w-0 space-y-1">
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-[#C8161F]">
-                      Recommended Specialist · {result.recommendedSpecialty || result.recommendedDoctor?.specialization}
+                      {t("an.rec", { specialty: tv(result.recommendedSpecialty || result.recommendedDoctor?.specialization || "") })}
                     </span>
                     {result.recommendedDoctor ? (
                       <>
@@ -1231,13 +1267,13 @@ export default function HealthLifestylePanel() {
                         </p>
                         <p className="text-xs text-[#545B61]">
                           {result.recommendedSpecialtyReason ||
-                            `Available at ${result.recommendedDoctor.hospital} for a video or in-clinic consultation.`}
+                            t("an.available_at", { hospital: result.recommendedDoctor.hospital })}
                         </p>
                       </>
                     ) : (
                       <p className="text-xs text-[#545B61]">
                         {result.recommendedSpecialtyReason ||
-                          `Consider consulting a ${result.recommendedSpecialty} specialist for your vitals and symptoms.`}
+                          t("an.rec_generic", { specialty: tv(result.recommendedSpecialty || "") })}
                       </p>
                     )}
                   </div>
@@ -1253,7 +1289,7 @@ export default function HealthLifestylePanel() {
                 >
                   <Stethoscope className="w-3.5 h-3.5" />
                   <span>
-                    {result.recommendedDoctor ? "View Profile & Consult" : "Browse Doctors"}
+                    {result.recommendedDoctor ? t("an.view_consult") : t("common.browse_doctors")}
                   </span>
                 </Link>
               </div>
@@ -1261,9 +1297,14 @@ export default function HealthLifestylePanel() {
 
             <div className="rounded-2xl bg-amber-50/70 border border-amber-200/80 px-4 py-3 flex items-start gap-2.5 text-[11px] text-amber-900">
               <ShieldAlert className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-              <p>
-                <strong>Medical Disclaimer:</strong> {result.disclaimer}
-              </p>
+              <div className="space-y-1">
+                <p>
+                  <SafetyText k="safety.ai_disclaimer" note={false} />
+                </p>
+                <p className="font-semibold">
+                  <SafetyText k="safety.emergency" />
+                </p>
+              </div>
             </div>
           </motion.div>
         )}
@@ -1272,29 +1313,25 @@ export default function HealthLifestylePanel() {
       <AiAssistantDrawer
         open={aiDrawerOpen}
         onClose={() => setAiDrawerOpen(false)}
-        title="Vitals & Health Explanation"
-        subtitle="Plain-language BP, BMI, sleep & next steps"
-        initialPrompt={`Explain my vitals, BP (${systolicBp}/${diastolicBp} mmHg), BMI, sleep score (${sleepHours} hrs), and symptoms (${moreHealthDetails.trim() || "none reported"}). Give me simple next steps AND clearly recommend which medical specialist (for example Cardiology, Orthopedics, or General Physician) would be best to consult.${result?.recommendedDoctor ? ` Mention that ${result.recommendedDoctor.name} (${result.recommendedDoctor.specialization}) is available on AETHRIZ to consult.` : ""}`}
+        title={t("ai.vitals_t")}
+        subtitle={t("ai.vitals_s")}
+        initialPrompt={t("ai.vitals_prompt", { bp: `${systolicBp || "—"}/${diastolicBp || "—"}`, sleep: sleepHours || "—" })}
         recommendedDoctor={result?.recommendedDoctor || null}
         context={{
-          age: Number(age),
-          bmi: result?.bmi ?? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1)),
+          age: age || undefined,
+          bmi: result?.bmi ?? (heightCm && weightKg ? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1)) : undefined),
           bmiCategory: result?.bmiCategory,
-          systolicBP: Number(systolicBp),
-          diastolicBP: Number(diastolicBp),
-          bpCategory,
-          heartRate: Number(heartRate),
-          sleepHours: Number(sleepHours),
+          systolicBP: systolicBp || undefined,
+          diastolicBP: diastolicBp || undefined,
+          bpCategory: systolicBp && diastolicBp ? bpCategory : undefined,
+          heartRate: heartRate || undefined,
+          sleepHours: sleepHours || undefined,
           sleepScore: result?.pillarScores?.sleep,
           overallScore: result?.wellnessScore,
           goals: healthGoals,
           diet: dietaryPreferences,
         }}
-        quickPrompts={[
-          "Explain my blood pressure in simple words",
-          "What simple next steps improve my sleep score?",
-          "Should I book a doctor for these vitals?",
-        ]}
+        quickPrompts={[t("ai.q1"), t("ai.q2"), t("ai.q3")]}
       />
     </section>
   );

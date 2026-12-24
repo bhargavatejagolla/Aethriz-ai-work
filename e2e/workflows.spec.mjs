@@ -112,8 +112,12 @@ test("patient books a consultation", async ({ page }) => {
     if (await slot.isVisible()) break;
   }
   await slot.click();
-  await page.getByRole("button", { name: /Confirm & Pay/ }).click();
-  await expectModal(page, page.getByRole("dialog", { name: "Appointment confirmed" }), { closes: false });
+  await page.getByRole("button", { name: /Request booking/ }).click();
+  const saved = page.getByRole("dialog", { name: "Booking request received" });
+  await expectModal(page, saved, { closes: false });
+  // The clinic has not accepted it yet, and nothing is paid or sent, so the dialog must not say otherwise.
+  await expect(saved).toContainText("It is not confirmed yet");
+  await expect(saved).not.toContainText(/all set|meet\.aethriz|Synced/);
   await noSideScroll(page);
 });
 

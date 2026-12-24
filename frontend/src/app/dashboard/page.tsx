@@ -28,6 +28,7 @@ import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import AiAssistantDrawer from "@/components/ai/AiAssistantDrawer";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface UpcomingAppointmentItem {
   id: string;
@@ -43,35 +44,36 @@ interface UpcomingAppointmentItem {
 const QUICK_ACTIONS = [
   {
     href: "/health-analysis",
-    title: "AI Health Check",
-    subtitle: "Lifestyle & vitality report",
+    title: "dash.health_check",
+    subtitle: "dash.health_check_d",
     icon: Activity,
     accent: "bg-rose-50 text-[#C8161F] border-rose-100",
   },
   {
     href: "/body-explorer",
-    title: "3D Body Explorer",
-    subtitle: "Interactive organs & age view",
+    title: "dash.body",
+    subtitle: "dash.body_d",
     icon: UserCheck,
     accent: "bg-sky-50 text-sky-600 border-sky-100",
   },
   {
     href: "/doctors",
-    title: "Book a Doctor",
-    subtitle: "Video or clinic visit",
+    title: "common.book_doctor",
+    subtitle: "dash.doctor_d",
     icon: Stethoscope,
     accent: "bg-violet-50 text-violet-600 border-violet-100",
   },
   {
     href: "/stories",
-    title: "Doctor Stories",
-    subtitle: "Real recovery journeys",
+    title: "dash.stories",
+    subtitle: "dash.stories_d",
     icon: BookOpen,
     accent: "bg-amber-50 text-amber-600 border-amber-100",
   },
-];
+] as const;
 
 export default function DashboardPage() {
+  const { t, tv, formatDate } = useI18n();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [credits, setCredits] = useState<ClientCreditStatus | null>(null);
   const [upcomingBookings, setUpcomingBookings] = useState<UpcomingAppointmentItem[]>([]);
@@ -180,7 +182,7 @@ export default function DashboardPage() {
     };
   }, [loadUpcomingBookings]);
 
-  const firstName = (user?.name || "Friend").replace(/^Dr\.?\s+/i, "").split(" ")[0];
+  const firstName = (user?.name || t("common.patient")).replace(/^Dr\.?\s+/i, "").split(" ")[0];
   const trialExhausted = credits ? credits.availableCredits <= 0 : false;
   const appDownloadUrl = process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL || "https://aethriz.com/download";
 
@@ -219,13 +221,13 @@ export default function DashboardPage() {
         >
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C8161F] mb-1">
-              AETHRIZ PATIENT HUB
+              {t("dash.hub")}
             </p>
             <h1
               className="text-3xl sm:text-4xl font-bold tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Hello, {firstName}
+              {t("dash.hello", { name: firstName })}
             </h1>
           </div>
 
@@ -236,7 +238,7 @@ export default function DashboardPage() {
               style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
             >
               <Sparkles className="w-4 h-4" />
-              <span>AI Health Check</span>
+              <span>{t("dash.health_check")}</span>
             </Link>
           </div>
         </motion.div>
@@ -255,8 +257,8 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h2 className="text-base font-bold text-[#1D1F22]">Upcoming Bookings</h2>
-                <p className="text-xs text-[#545B61]">Your scheduled doctor consultations</p>
+                <h2 className="text-base font-bold text-[#1D1F22]">{t("dash.upcoming")}</h2>
+                <p className="text-xs text-[#545B61]">{t("dash.upcoming_d")}</p>
               </div>
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold ${
@@ -271,14 +273,14 @@ export default function DashboardPage() {
                   }`}
                 />
                 {upcomingBookings.length > 0
-                  ? `${upcomingBookings.length} Upcoming`
-                  : "None Scheduled"}
+                  ? t("dash.n_upcoming", { n: upcomingBookings.length })
+                  : t("dash.none")}
               </span>
             </div>
 
             {loadingBookings ? (
               <div className="py-10 text-center text-xs font-medium text-[#545B61]">
-                Loading your upcoming bookings…
+                {t("dash.loading")}
               </div>
             ) : upcomingBookings.length > 0 ? (
               <div className="space-y-3 flex-1 flex flex-col justify-between">
@@ -287,7 +289,7 @@ export default function DashboardPage() {
                     const dt = new Date(appt.scheduledAt);
                     const dateLabel = Number.isNaN(dt.getTime())
                       ? appt.scheduledAt
-                      : dt.toLocaleString("en-IN", {
+                      : formatDate(dt, {
                           weekday: "short",
                           day: "numeric",
                           month: "short",
@@ -307,7 +309,7 @@ export default function DashboardPage() {
                               {appt.doctorName}
                             </p>
                             <p className="text-[11px] text-[#545B61] truncate">
-                              {appt.doctorSpecialty}
+                              {tv(appt.doctorSpecialty)}
                             </p>
                           </div>
                           <span
@@ -317,7 +319,7 @@ export default function DashboardPage() {
                                 : "bg-amber-100 text-amber-800"
                             }`}
                           >
-                            {appt.status}
+                            {tv(appt.status)}
                           </span>
                         </div>
 
@@ -334,7 +336,7 @@ export default function DashboardPage() {
                               ) : (
                                 <MapPin className="w-3 h-3 text-slate-500" />
                               )}
-                              {isOnline ? "Video" : "Clinic"}
+                              {isOnline ? t("opt.video") : t("dash.clinic")}
                             </span>
 
                             {isOnline && (
@@ -344,7 +346,7 @@ export default function DashboardPage() {
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-[11px] font-semibold transition-colors cursor-pointer"
                               >
                                 <Video className="w-3 h-3" />
-                                <span>Join Call</span>
+                                <span>{t("dash.join")}</span>
                               </button>
                             )}
                           </div>
@@ -361,8 +363,8 @@ export default function DashboardPage() {
                   >
                     <span>
                       {upcomingBookings.length > 3
-                        ? `View all ${upcomingBookings.length} bookings`
-                        : "Manage bookings"}
+                        ? t("dash.view_all", { n: upcomingBookings.length })
+                        : t("dash.manage")}
                     </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
@@ -370,7 +372,7 @@ export default function DashboardPage() {
                     href="/doctors"
                     className="tap inline-flex items-center text-xs font-semibold text-[#545B61] hover:text-[#1D1F22]"
                   >
-                    + New booking
+                    {t("dash.new")}
                   </Link>
                 </div>
               </div>
@@ -380,16 +382,16 @@ export default function DashboardPage() {
                   <Calendar className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-semibold text-[#1D1F22] mb-1">
-                  No upcoming bookings
+                  {t("dash.no_up")}
                 </p>
                 <p className="text-xs text-[#545B61] mb-4">
-                  Book an online video or clinic visit with a verified Aethriz doctor.
+                  {t("dash.no_up_d")}
                 </p>
                 <Link
                   href="/doctors"
                   className="tap inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
                 >
-                  <span>Book a Doctor</span>
+                  <span>{t("common.book_doctor")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -405,8 +407,8 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h2 className="text-base font-bold text-[#1D1F22]">What would you like to do?</h2>
-                <p className="text-xs text-[#545B61]">Choose a service to get started</p>
+                <h2 className="text-base font-bold text-[#1D1F22]">{t("dash.what")}</h2>
+                <p className="text-xs text-[#545B61]">{t("dash.what_d")}</p>
               </div>
             </div>
 
@@ -432,10 +434,10 @@ export default function DashboardPage() {
 
                     <Link href={item.href} className="tap block after:absolute after:inset-0 after:rounded-[inherit]">
                       <h3 className="text-sm font-bold text-[#1D1F22] group-hover:text-[#E3202B] transition-colors flex items-center justify-between">
-                        <span>{item.title}</span>
+                        <span>{t(item.title)}</span>
                         <ArrowRight className="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform" />
                       </h3>
-                      <p className="text-xs text-[#545B61] mt-0.5">{item.subtitle}</p>
+                      <p className="text-xs text-[#545B61] mt-0.5">{t(item.subtitle)}</p>
                     </Link>
                   </motion.div>
                 );
@@ -455,8 +457,8 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between gap-3 mb-5">
               <div>
-                <h2 className="text-base font-bold text-[#1D1F22]">Easy 3-Step Guide</h2>
-                <p className="text-xs text-[#545B61]">Available in 24+ languages</p>
+                <h2 className="text-base font-bold text-[#1D1F22]">{t("dash.guide")}</h2>
+                <p className="text-xs text-[#545B61]">{t("home.lang_count")}</p>
               </div>
             </div>
 
@@ -464,18 +466,18 @@ export default function DashboardPage() {
               {[
                 {
                   step: "1",
-                  title: "Pick Your Language",
-                  desc: "Switch the entire site to your preferred language.",
+                  title: t("dash.s1"),
+                  desc: t("dash.s1_d"),
                 },
                 {
                   step: "2",
-                  title: "Check Health or Food",
-                  desc: "Enter simple numbers or snap a meal photo.",
+                  title: t("dash.s2"),
+                  desc: t("dash.s2_d"),
                 },
                 {
                   step: "3",
-                  title: "Explore or Book",
-                  desc: "View 3D body parts or book a doctor visit.",
+                  title: t("dash.s3"),
+                  desc: t("dash.s3_d"),
                 },
               ].map((s) => (
                 <div
@@ -505,17 +507,17 @@ export default function DashboardPage() {
             <div className="relative z-10">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 border border-white/15 text-rose-200 mb-3">
                 <Sparkles className="w-3 h-3" />
-                {trialExhausted ? "FREE AI TRIAL COMPLETED" : "3 FREE AI ANALYSES"}
+                {trialExhausted ? t("dash.trial_done") : t("dash.trial")}
               </span>
               <h2 className="text-xl font-bold tracking-tight mb-2">
                 {trialExhausted
-                  ? "Continue on the Aethriz App"
-                  : "Try AI Health & Food Scan Free"}
+                  ? t("dash.cont_app")
+                  : t("dash.try_ai")}
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed mb-5">
                 {trialExhausted
-                  ? "Your 3 free AI analyses on the website are complete. Install the Aethriz mobile app for unlimited scans and doctor sync."
-                  : "Enjoy 3 free AI analyses on the website. For unlimited daily tracking and doctor sync, install the Aethriz mobile app."}
+                  ? t("dash.done_d")
+                  : t("dash.try_d")}
               </p>
             </div>
 
@@ -527,13 +529,13 @@ export default function DashboardPage() {
                 className="tap inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white text-[#1D1F22] text-xs font-bold hover:bg-rose-50 transition-colors"
               >
                 <Smartphone className="w-4 h-4 text-[#E3202B]" />
-                <span>Install Mobile App</span>
+                <span>{t("dash.install")}</span>
               </a>
               <Link
                 href="/doctors"
                 className="tap inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors"
               >
-                <span>Book Doctor</span>
+                <span>{t("dash.book_doc")}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>

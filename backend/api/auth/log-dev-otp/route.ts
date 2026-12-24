@@ -1,5 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import { errorMessage } from "@backend/lib/errorMessage";
 
 /**
  * Development-Only OTP Terminal Logger
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
       if (error) {
         console.error("[DEV OTP Hook] Query error on website.dev_sms_logs:", error);
       } else if (data && data.length > 0) {
-        const match = data.find((row: any) => {
+        const match = data.find((row: { phone?: string | null }) => {
           if (!row.phone) return false;
           const rowDigits = String(row.phone).replace(/\D/g, "");
           return (
@@ -82,10 +83,10 @@ export async function POST(req: NextRequest) {
       { success: false, message: "No OTP recorded in website.dev_sms_logs" },
       { status: 404 }
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error("[DEV OTP Logger Error]", err);
     return NextResponse.json(
-      { error: err?.message || "Internal server error" },
+      { error: errorMessage(err, "Internal server error") },
       { status: 500 }
     );
   }
@@ -113,9 +114,9 @@ export async function GET() {
       recentLogs: data || [],
       queryError: error || null,
     });
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
-      { status: "error", error: err?.message || "Failed to query dev_sms_logs" },
+      { status: "error", error: errorMessage(err, "Failed to query dev_sms_logs") },
       { status: 500 }
     );
   }

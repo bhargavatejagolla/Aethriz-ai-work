@@ -1,6 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { WEBSITE_DB_SCHEMA } from "@backend/lib/supabase/config";
+import { errorMessage } from "@backend/lib/errorMessage";
 
 /**
  * Backend Health & Schema Verification Endpoint
@@ -50,12 +51,12 @@ export async function GET() {
         appointments: appointmentsCheck.count || 0,
       },
     });
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
       {
         ok: false,
         schema: WEBSITE_DB_SCHEMA,
-        error: err?.message || "Supabase configuration error",
+        error: errorMessage(err, "Supabase configuration error"),
       },
       { status: 500 }
     );

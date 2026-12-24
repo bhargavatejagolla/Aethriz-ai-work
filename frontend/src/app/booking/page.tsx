@@ -3,7 +3,6 @@
 import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useEffect, Suspense, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useSearchParams, useRouter } from "next/navigation";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
@@ -14,10 +13,10 @@ import { getSession, getAuthHeaders, UserProfile } from "@/lib/auth";
 import {
   getLatestHealthReport,
   PatientHealthReport,
-  savePatientBooking,
 } from "@/lib/patientStore";
 import { supabase } from "@backend/lib/supabase";
 import { fetchDoctors, DoctorRecord } from "@backend/lib/data";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 interface DoctorSummary {
   id: string;
@@ -37,137 +36,6 @@ interface DoctorSummary {
   isAiMatch: boolean;
 }
 
-const DOCTORS_LIST: DoctorSummary[] = [
-  {
-    id: "ananya-rao",
-    name: "Dr. Ananya Rao",
-    specialty: "Endocrinology",
-    experienceYears: 14,
-    rating: 4.9,
-    reviewCount: 412,
-    initials: "AR",
-    avatarBg: "bg-gradient-to-br from-[#FFE5E8] to-[#FFD2D7]",
-    avatarText: "text-[#1D1F22]",
-    languages: ["English", "हिन्दी", "ಕನ್ನಡ"],
-    videoFee: 800,
-    clinicFee: 1000,
-    clinicArea: "Koramangala, Bengaluru",
-    isAiMatch: true,
-  },
-  {
-    id: "vikram-menon",
-    name: "Dr. Vikram Menon",
-    specialty: "Cardiology",
-    experienceYears: 18,
-    rating: 4.8,
-    reviewCount: 538,
-    initials: "VM",
-    avatarBg: "bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE]",
-    avatarText: "text-[#1E40AF]",
-    languages: ["English", "മലയാളം"],
-    videoFee: 1200,
-    clinicFee: 1500,
-    clinicArea: "Indiranagar, Bengaluru",
-    isAiMatch: false,
-  },
-  {
-    id: "meera-iyer",
-    name: "Dr. Meera Iyer",
-    specialty: "Nutrition",
-    experienceYears: 9,
-    rating: 4.9,
-    reviewCount: 298,
-    initials: "MI",
-    avatarBg: "bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5]",
-    avatarText: "text-[#065F46]",
-    languages: ["English", "தமிழ்", "हिन्दी"],
-    videoFee: 600,
-    clinicFee: 800,
-    clinicArea: "Jayanagar, Bengaluru",
-    isAiMatch: true,
-  },
-  {
-    id: "arjun-sethi",
-    name: "Dr. Arjun Sethi",
-    specialty: "General Physician",
-    experienceYears: 11,
-    rating: 4.7,
-    reviewCount: 821,
-    initials: "AS",
-    avatarBg: "bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A]",
-    avatarText: "text-[#92400E]",
-    languages: ["English", "हिन्दी", "ਪੰਜਾਬੀ"],
-    videoFee: 500,
-    clinicFee: 700,
-    clinicArea: "Whitefield, Bengaluru",
-    isAiMatch: false,
-  },
-  {
-    id: "farah-siddiqui",
-    name: "Dr. Farah Siddiqui",
-    specialty: "Thyroid",
-    experienceYears: 12,
-    rating: 4.8,
-    reviewCount: 233,
-    initials: "FS",
-    avatarBg: "bg-gradient-to-br from-[#FFF1F2] to-[#FFE4E6]",
-    avatarText: "text-[#9F1239]",
-    languages: ["English", "اردو", "हिन्दी"],
-    videoFee: 800,
-    clinicFee: 900,
-    clinicArea: "Bandra West, Mumbai",
-    isAiMatch: false,
-  },
-  {
-    id: "rohan-kulkarni",
-    name: "Dr. Rohan Kulkarni",
-    specialty: "Endocrinology",
-    experienceYears: 8,
-    rating: 4.6,
-    reviewCount: 154,
-    initials: "RK",
-    avatarBg: "bg-gradient-to-br from-[#EEF2FF] to-[#E0E7FF]",
-    avatarText: "text-[#3730A3]",
-    languages: ["English", "मराठी"],
-    videoFee: 700,
-    clinicFee: 900,
-    clinicArea: "Shivajinagar, Pune",
-    isAiMatch: true,
-  },
-  {
-    id: "priya-banerjee",
-    name: "Dr. Priya Banerjee",
-    specialty: "Cardiology",
-    experienceYears: 16,
-    rating: 4.9,
-    reviewCount: 367,
-    initials: "PB",
-    avatarBg: "bg-gradient-to-br from-[#F0FDFA] to-[#CCFBF1]",
-    avatarText: "text-[#115E59]",
-    languages: ["English", "বাংলা"],
-    videoFee: 950,
-    clinicFee: 1100,
-    clinicArea: "Salt Lake, Kolkata",
-    isAiMatch: false,
-  },
-  {
-    id: "kavya-reddy",
-    name: "Dr. Kavya Reddy",
-    specialty: "Nutrition",
-    experienceYears: 7,
-    rating: 4.7,
-    reviewCount: 189,
-    initials: "KR",
-    avatarBg: "bg-gradient-to-br from-[#FFF7ED] to-[#FFEDD5]",
-    avatarText: "text-[#9A3412]",
-    languages: ["English", "తెలుగు"],
-    videoFee: 550,
-    clinicFee: 750,
-    clinicArea: "Banjara Hills, Hyderabad",
-    isAiMatch: false,
-  },
-];
-
 interface CalendarDay {
   id: string;
   isoDate: string;
@@ -184,7 +52,8 @@ function buildUpcomingDays(count = 7): CalendarDay[] {
   for (let i = 0; i < count; i++) {
     const d = new Date(base);
     d.setDate(base.getDate() + i);
-    const isoDate = d.toISOString().slice(0, 10);
+    // The local date: toISOString() would give yesterday during the early morning in India.
+    const isoDate = toSlotKey(d).split("|")[0];
     const dayLabel =
       i === 0 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" });
     const dayNumber = String(d.getDate());
@@ -287,7 +156,23 @@ function getSlotsForDay(
   };
 }
 
+/** Lets a clickable card be used with the keyboard too. */
+function cardButton(selected: boolean, onSelect: () => void) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    "aria-pressed": selected,
+    onClick: onSelect,
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      onSelect();
+    },
+  };
+}
+
 function BookingPageContent() {
+  const { t, tv, te, formatDate } = useI18n();
   const router = useRouter();
   const [patientUser, setPatientUser] = useState<UserProfile | null>(null);
   const [healthReport, setHealthReport] = useState<PatientHealthReport | null>(null);
@@ -360,12 +245,15 @@ function BookingPageContent() {
     [myBookings]
   );
 
-  useEffect(() => {
+  // When the active booking or the doctor list changes, select the doctor of that booking.
+  const [syncedWith, setSyncedWith] = useState({ booking: activeBooking, doctors: doctorsList });
+  if (syncedWith.booking !== activeBooking || syncedWith.doctors !== doctorsList) {
+    setSyncedWith({ booking: activeBooking, doctors: doctorsList });
     if (activeBooking?.doctorId && doctorsList.some((d) => d.id === activeBooking.doctorId)) {
       setSelectedDoctorId(activeBooking.doctorId);
       setShowDoctorPicker(false);
     }
-  }, [activeBooking, doctorsList]);
+  }
 
   const loadMyBookings = async (explicitUid?: string) => {
     setLoadingMyBookings(true);
@@ -389,21 +277,20 @@ function BookingPageContent() {
   };
 
   useEffect(() => {
-    void loadMyBookings();
+    void Promise.resolve().then(() => loadMyBookings());
     const tick = window.setInterval(() => setNowMs(Date.now()), 15_000);
     return () => window.clearInterval(tick);
   }, []);
 
   // Animated Booking Confirmation State
   const [isProcessing, setIsProcessing] = useState(false);
-  const [bookingConfirmed, setBookingConfirmed] = useState(false);
+  /** The saved appointment, as the server returned it. */
+  const [savedBooking, setSavedBooking] = useState<{ id: string; status: string } | null>(null);
 
   useEffect(() => {
     const activeDocId = selectedDoctorId || doctorsList[0]?.id;
-    if (!activeDocId) {
-      setBookedSlotKeys(new Set());
-      return;
-    }
+    // Without a doctor no slots were ever loaded, so there is nothing to clear.
+    if (!activeDocId) return;
     fetch(`/api/appointments?doctorId=${encodeURIComponent(activeDocId)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((json) => {
@@ -462,7 +349,7 @@ function BookingPageContent() {
       doctorsList.find((d) => d.id === selectedDoctorId) ||
       doctorsList[0] || {
         id: "",
-        name: loadingDoctors ? "Loading verified doctors..." : "No verified doctor available",
+        name: loadingDoctors ? t("book.loading_docs") : t("book.no_docs"),
         specialty: "AETHRIZ Care",
         experienceYears: 0,
         rating: 5,
@@ -477,26 +364,25 @@ function BookingPageContent() {
         isAiMatch: false,
       }
     );
-  }, [doctorsList, selectedDoctorId, loadingDoctors]);
+  }, [doctorsList, selectedDoctorId, loadingDoctors, t]);
 
   const slotsForSelectedDate = useMemo(
     () => getSlotsForDay(selectedDate, bookedSlotKeys, doctor.scheduleSlots),
     [selectedDate, bookedSlotKeys, doctor.scheduleSlots]
   );
 
+  const selectedDateLabel = formatDate(`${selectedDate.isoDate}T00:00`, { weekday: "short", day: "numeric", month: "short" });
   const consultationFee = consultType === "video" ? doctor.videoFee : doctor.clinicFee;
   const platformFee = 49;
   const totalAmount = consultationFee + platformFee;
 
-  const handleConfirmBooking = () => {
+  const handleConfirmBooking = async () => {
     if (!selectedTime || !doctor.id) return;
     setBookingError("");
     setIsProcessing(true);
-    setTimeout(async () => {
-      const patientName = patientUser?.name || "Patient";
       const reportSummary =
         shareHealthSummary && healthReport
-          ? ` | AI Report (${healthReport.vitalityScore}/100): ${healthReport.summary}`
+          ? ` | Health report (${healthReport.vitalityScore}/100): ${healthReport.summary}`
           : "";
       const bookingNotes = `${discussNotes.trim() || "Consultation"} | ${
         consultType === "video" ? "Video consult" : "In-clinic visit"
@@ -509,7 +395,7 @@ function BookingPageContent() {
         const token = authData?.session?.access_token;
         const activeUserId = authData?.session?.user?.id || patientUser?.id || "";
         if (!activeUserId) {
-          setBookingError("Please sign in to confirm your consultation booking.");
+          setBookingError(t("book.e_signin"));
           setIsProcessing(false);
           return;
         }
@@ -533,7 +419,7 @@ function BookingPageContent() {
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.success) {
-          setBookingError(json.error || "Unable to confirm this slot. Please choose another time.");
+          setBookingError(te(json.error, "book.e_slot"));
           setIsProcessing(false);
           return;
         }
@@ -543,16 +429,18 @@ function BookingPageContent() {
           if (k) next.add(k);
           return next;
         });
+        setSavedBooking({
+          id: String(json.appointment?.id ?? ""),
+          status: json.appointment?.status === "confirmed" ? "confirmed" : "pending",
+        });
         void loadMyBookings(activeUserId);
       } catch {
-        setBookingError("Network error while confirming your booking. Please try again.");
+        setBookingError(t("book.e_net"));
         setIsProcessing(false);
         return;
       }
 
       setIsProcessing(false);
-      setBookingConfirmed(true);
-    }, 500);
   };
 
   return (
@@ -572,13 +460,13 @@ function BookingPageContent() {
             className="tap inline-flex items-center gap-1 text-xs font-semibold text-[#586577] hover:text-[#1D1F22] transition-colors mb-2"
           >
             <span>←</span>
-            <span>All doctors</span>
+            <span>{t("book.all")}</span>
           </Link>
           <h1
             className="text-4xl sm:text-5xl font-light tracking-tight text-[#1D1F22]"
             style={{ fontFamily: "'Inter Tight', sans-serif" }}
           >
-            Book Your Consultation
+            {t("book.title")}
           </h1>
         </div>
 
@@ -602,10 +490,10 @@ function BookingPageContent() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-[#1D1F22]">
-                    My booked consultations ({activeList.length})
+                    {t("book.mine", { n: activeList.length })}
                   </h2>
                   <p className="text-[11.5px] text-[#586577]">
-                    Live appointments scheduled with AETHRIZ clinicians
+                    {t("book.mine_d")}
                   </p>
                 </div>
                 <button
@@ -613,7 +501,7 @@ function BookingPageContent() {
                   onClick={() => void loadMyBookings()}
                   className="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/70 text-xs font-semibold text-[#1D1F22] transition-colors cursor-pointer"
                 >
-                  {loadingMyBookings ? "Refreshing..." : "Refresh"}
+                  {loadingMyBookings ? t("book.refreshing") : t("book.refresh")}
                 </button>
               </div>
 
@@ -622,8 +510,8 @@ function BookingPageContent() {
                       {visibleList.map((b) => {
                         const dt = new Date(b.scheduledAt);
                         const when = Number.isNaN(dt.getTime())
-                          ? "Scheduled"
-                          : dt.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+                          ? t("book.scheduled")
+                          : formatDate(dt, { dateStyle: "medium", timeStyle: "short" });
                         return (
                           <div
                             key={b.id}
@@ -635,7 +523,7 @@ function BookingPageContent() {
                                   {b.doctorName}
                                 </h3>
                                 <p className="text-[11px] text-[#586577] truncate">
-                                  {b.doctorSpecialty} · {b.type === "offline" ? "In-clinic visit" : "Video consult"}
+                                  {tv(b.doctorSpecialty)} · {b.type === "offline" ? t("book.clinic") : t("book.video")}
                                 </p>
                               </div>
                               <span
@@ -649,7 +537,7 @@ function BookingPageContent() {
                                         : "bg-amber-100 text-amber-700"
                                 }`}
                               >
-                                {b.status}
+                                {tv(b.status)}
                               </span>
                             </div>
                             <p className="text-xs font-semibold text-[#1D1F22]">{when}</p>
@@ -676,8 +564,8 @@ function BookingPageContent() {
                                     }}
                                     title={
                                       joinWindow.canJoin
-                                        ? "Join your scheduled video consultation"
-                                        : `Join opens ${JOIN_EARLY_MINUTES} minutes before the scheduled time`
+                                        ? t("book.join_t")
+                                        : t("book.join_opens", { n: JOIN_EARLY_MINUTES })
                                     }
                                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E3202B] hover:bg-[#c81922] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[11px] font-semibold transition-colors cursor-pointer"
                                   >
@@ -685,8 +573,8 @@ function BookingPageContent() {
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                                     </svg>
                                     {joinWindow.canJoin
-                                      ? "Join Video Room"
-                                      : `Opens ${JOIN_EARLY_MINUTES}m before`}
+                                      ? t("book.join")
+                                      : t("book.opens", { n: JOIN_EARLY_MINUTES })}
                                   </button>
                                 </div>
                               );
@@ -704,11 +592,11 @@ function BookingPageContent() {
                                   {hasRated ? (
                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
                                       <span>★ {parsedMeta.patientRating}/5</span>
-                                      <span className="text-amber-600">· Feedback shared</span>
+                                      <span className="text-amber-600">{t("book.fb_shared")}</span>
                                     </span>
                                   ) : (
                                     <span className="text-[11px] text-[#586577]">
-                                      Consultation completed
+                                      {t("book.done")}
                                     </span>
                                   )}
                                   <button
@@ -725,7 +613,7 @@ function BookingPageContent() {
                                     }
                                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-[#1D1F22] hover:text-[#E3202B] text-[11px] font-semibold transition-colors cursor-pointer"
                                   >
-                                    <span>{hasRated ? "Edit Feedback" : "Share Feedback"}</span>
+                                    <span>{hasRated ? t("book.fb_edit") : t("book.fb_share")}</span>
                                   </button>
                                 </div>
                               );
@@ -742,8 +630,8 @@ function BookingPageContent() {
                       className="text-[11px] font-semibold text-[#586577] hover:text-[#1D1F22] transition-colors cursor-pointer"
                     >
                       {showPastBookings
-                        ? `Hide past & cancelled (${pastList.length})`
-                        : `Show past & cancelled (${pastList.length})`}
+                        ? t("book.hide_past", { n: pastList.length })
+                        : t("book.show_past", { n: pastList.length })}
                     </button>
                   )}
                 </div>
@@ -783,18 +671,13 @@ function BookingPageContent() {
                     {doctor.name}
                   </h3>
                   <p className="text-xs text-[#586577] mt-0.5">
-                    {doctor.specialty} · {doctor.experienceYears} yrs · {doctor.languages.join(", ")}
+                    {tv(doctor.specialty)} · {t("doc.yrs", { n: doctor.experienceYears })} · {doctor.languages.join(", ")}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                    {doctor.isAiMatch && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[#C8161F] bg-[#FFF1F2] border border-red-200/80">
-                        AI match for your profile
-                      </span>
-                    )}
                     <span className="text-xs font-semibold text-[#1D1F22] flex items-center gap-1">
                       <span className="text-amber-500">★</span>
-                      <span>{doctor.rating} · {doctor.reviewCount} reviews</span>
+                      <span>{doctor.rating} · {t("doc.reviews", { n: doctor.reviewCount })}</span>
                     </span>
                   </div>
                 </div>
@@ -806,7 +689,7 @@ function BookingPageContent() {
                 onClick={() => setShowDoctorPicker(!showDoctorPicker)}
                 className="px-4 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1D1F22] text-xs font-semibold transition-all cursor-pointer flex-shrink-0"
               >
-                Change
+                {t("book.change")}
               </button>
             </div>
 
@@ -814,7 +697,7 @@ function BookingPageContent() {
             {showDoctorPicker && (
               <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-lg space-y-2 ae-fade-in">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#586577] font-bold block mb-1">
-                  Select a Different Doctor
+                  {t("book.other")}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {doctorsList.map((doc) => (
@@ -833,7 +716,7 @@ function BookingPageContent() {
                     >
                       <div>
                         <p className="font-semibold">{doc.name}</p>
-                        <p className="text-[11px] text-[#586577]">{doc.specialty}</p>
+                        <p className="text-[11px] text-[#586577]">{tv(doc.specialty)}</p>
                       </div>
                       <span className="text-xs font-bold">₹{doc.videoFee}</span>
                     </button>
@@ -845,13 +728,13 @@ function BookingPageContent() {
             {/* STEP 1: HOW WOULD YOU LIKE TO CONSULT? */}
             <div className="bg-white rounded-[28px] p-6 border border-slate-200/80 shadow-[0_8px_30px_rgba(29,31,34,0.03)] space-y-3">
               <h4 className="text-sm font-bold text-[#1D1F22]">
-                1 · How would you like to consult?
+                {t("book.q1")}
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {/* Option 1: Video Consult */}
                 <div
-                  onClick={() => setConsultType("video")}
+                  {...cardButton(consultType === "video", () => setConsultType("video"))}
                   className={`p-4 rounded-2xl transition-all cursor-pointer flex items-center gap-3.5 ${
                     consultType === "video"
                       ? "bg-red-50/40 border-2 border-red-400 ring-2 ring-red-100/60 shadow-xs"
@@ -869,16 +752,16 @@ function BookingPageContent() {
                     </svg>
                   </div>
                   <div>
-                    <h5 className="text-xs font-bold text-[#1D1F22]">Video consult</h5>
+                    <h5 className="text-xs font-bold text-[#1D1F22]">{t("book.video")}</h5>
                     <p className="text-[11px] text-[#586577] mt-0.5">
-                      From home · ₹{doctor.videoFee}
+                      {t("book.home", { fee: doctor.videoFee })}
                     </p>
                   </div>
                 </div>
 
                 {/* Option 2: In-clinic Visit */}
                 <div
-                  onClick={() => setConsultType("clinic")}
+                  {...cardButton(consultType === "clinic", () => setConsultType("clinic"))}
                   className={`p-4 rounded-2xl transition-all cursor-pointer flex items-center gap-3.5 ${
                     consultType === "clinic"
                       ? "bg-red-50/40 border-2 border-red-400 ring-2 ring-red-100/60 shadow-xs"
@@ -895,7 +778,7 @@ function BookingPageContent() {
                     </svg>
                   </div>
                   <div>
-                    <h5 className="text-xs font-bold text-[#1D1F22]">In-clinic visit</h5>
+                    <h5 className="text-xs font-bold text-[#1D1F22]">{t("book.clinic")}</h5>
                     <p className="text-[11px] text-[#586577] mt-0.5 truncate">
                       {doctor.clinicArea} · ₹{doctor.clinicFee}
                     </p>
@@ -911,10 +794,10 @@ function BookingPageContent() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-[#1D1F22]">
-                    2 · Pick a date
+                    {t("book.q2")}
                   </h4>
                   <span className="text-xs font-medium text-[#586577]">
-                    {CALENDAR_DAYS[0]?.monthLabel} – {CALENDAR_DAYS[CALENDAR_DAYS.length - 1]?.monthLabel} {new Date().getFullYear()}
+                    {formatDate(`${CALENDAR_DAYS[0].isoDate}T00:00`, { month: "short" })} – {formatDate(`${CALENDAR_DAYS[CALENDAR_DAYS.length - 1].isoDate}T00:00`, { month: "short" })} {new Date().getFullYear()}
                   </span>
                 </div>
 
@@ -938,13 +821,13 @@ function BookingPageContent() {
                         }`}
                       >
                         <span className={`text-[11px] ${isSelected ? "text-white/80" : "text-[#586577]"}`}>
-                          {day.dayLabel}
+                          {day.isToday ? t("book.today") : formatDate(`${day.isoDate}T00:00`, { weekday: "short" })}
                         </span>
                         <span className="text-base sm:text-lg font-bold my-0.5">
                           {day.dayNumber}
                         </span>
                         <span className={`text-[11px] uppercase font-mono ${isSelected ? "text-white/70" : "text-[#586577]"}`}>
-                          {day.monthLabel}
+                          {formatDate(`${day.isoDate}T00:00`, { month: "short" })}
                         </span>
                       </button>
                     );
@@ -955,13 +838,13 @@ function BookingPageContent() {
               {/* STEP 3: CHOOSE A TIME */}
               <div className="space-y-4 pt-3 border-t border-slate-100">
                 <h4 className="text-sm font-bold text-[#1D1F22]">
-                  3 · Choose a time
+                  {t("book.q3")}
                 </h4>
 
                 {/* Morning Slots */}
                 <div className="space-y-1.5">
                   <span className="text-[11px] text-[#586577] font-medium block">
-                    Morning
+                    {t("book.morning")}
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {slotsForSelectedDate.morning.map((slot) => {
@@ -990,7 +873,7 @@ function BookingPageContent() {
                 {/* Afternoon Slots */}
                 <div className="space-y-1.5">
                   <span className="text-[11px] text-[#586577] font-medium block">
-                    Afternoon
+                    {t("book.afternoon")}
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {slotsForSelectedDate.afternoon.map((slot) => {
@@ -1019,7 +902,7 @@ function BookingPageContent() {
                 {/* Evening Slots */}
                 <div className="space-y-1.5">
                   <span className="text-[11px] text-[#586577] font-medium block">
-                    Evening
+                    {t("book.evening")}
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {slotsForSelectedDate.evening.map((slot) => {
@@ -1052,16 +935,17 @@ function BookingPageContent() {
             <div className="bg-white rounded-[28px] p-6 border border-slate-200/80 shadow-[0_8px_30px_rgba(29,31,34,0.03)] space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-bold text-[#1D1F22]">
-                  4 · What would you like to discuss?
+                  {t("book.q4")}
                 </h4>
-                <span className="text-xs text-[#586577]">Optional</span>
+                <span className="text-xs text-[#586577]">{t("common.optional")}</span>
               </div>
 
               <textarea
                 rows={3}
                 value={discussNotes}
                 onChange={(e) => setDiscussNotes(e.target.value)}
-                placeholder="e.g. My HbA1c is borderline — how should I change my diet?"
+                aria-label={t("book.q4")}
+                placeholder={t("book.q4_ph")}
                 className="w-full p-4 rounded-2xl border border-slate-200/90 text-xs sm:text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:border-[#E3202B] transition-colors resize-none"
               />
 
@@ -1081,10 +965,10 @@ function BookingPageContent() {
                   </div>
                   <div>
                     <h5 className="text-xs font-bold text-[#1D1F22]">
-                      Share my AETHRIZ health summary
+                      {t("book.share")}
                     </h5>
                     <p className="text-[11px] text-[#586577] mt-0.5">
-                      The doctor sees your biomarkers and trends before the visit.
+                      {t("book.share_d")}
                     </p>
                   </div>
                 </div>
@@ -1093,7 +977,7 @@ function BookingPageContent() {
                 <button
                   type="button"
                   role="switch"
-                  aria-label="Share health summary"
+                  aria-label={t("book.share_aria")}
                   aria-checked={shareHealthSummary}
                   onClick={() => setShareHealthSummary(!shareHealthSummary)}
                   className={`tap-area w-11 h-6 rounded-full transition-colors cursor-pointer p-0.5 flex items-center flex-shrink-0 ${
@@ -1130,47 +1014,47 @@ function BookingPageContent() {
 
               <div className="relative z-10 space-y-4">
                 <span className="text-[11px] font-mono tracking-widest text-[#FF6B6F] uppercase font-bold block">
-                  BOOKING SUMMARY
+                  {t("book.summary")}
                 </span>
 
                 {/* Summary Rows Table */}
                 <div className="space-y-3 text-xs pt-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-white/60">Doctor</span>
+                    <span className="text-white/60">{t("book.doctor")}</span>
                     <span className="font-semibold text-white">{doctor.name}</span>
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <span className="text-white/60">Type</span>
+                    <span className="text-white/60">{t("book.type")}</span>
                     <span className="font-semibold text-white capitalize">
-                      {consultType === "video" ? "Video consult" : "In-clinic visit"}
+                      {consultType === "video" ? t("book.video") : t("book.clinic")}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <span className="text-white/60">Date</span>
+                    <span className="text-white/60">{t("book.date")}</span>
                     <span className="font-semibold text-white">
-                      {selectedDate.fullDateLabel}
+                      {selectedDateLabel}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <span className="text-white/60">Time</span>
+                    <span className="text-white/60">{t("book.time")}</span>
                     {selectedTime ? (
                       <span className="font-bold text-white bg-white/10 px-2.5 py-0.5 rounded-full border border-white/20">
                         {selectedTime}
                       </span>
                     ) : (
                       <span className="font-semibold text-[#FF6B6F] animate-pulse">
-                        Select a time
+                        {t("book.select_time")}
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <span className="text-white/60">Health summary</span>
+                    <span className="text-white/60">{t("book.health")}</span>
                     <span className={`font-semibold ${shareHealthSummary ? "text-emerald-400" : "text-slate-400"}`}>
-                      {shareHealthSummary ? "Shared" : "Not shared"}
+                      {shareHealthSummary ? t("book.shared") : t("book.not_shared")}
                     </span>
                   </div>
                 </div>
@@ -1179,31 +1063,33 @@ function BookingPageContent() {
                 <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-2 text-[11px]">
                   <div className="flex items-center justify-between">
                     <span className="font-mono uppercase tracking-wider text-[#FF8A90] font-bold">
-                      Patient &amp; AI Report Attached
+                      {t("book.attached")}
                     </span>
                     <span className="text-white/60">
-                      {healthReport ? `${healthReport.age}y · ${healthReport.dietPreference}` : patientUser?.diet || "Vegetarian"}
+                      {healthReport ? `${healthReport.age}y · ${healthReport.dietPreference}` : patientUser?.diet || t("opt.vegetarian")}
                     </span>
                   </div>
                   <p className="text-white/85 font-medium">
-                    {patientUser?.name || "Priyadarshini Rao"}
+                    {patientUser?.name || t("common.patient")}
                     {patientUser?.email ? ` · ${patientUser.email}` : ""}
                   </p>
                   {shareHealthSummary && healthReport ? (
                     <div className="pt-1.5 border-t border-white/10 text-white/75 space-y-1">
                       <p>
-                        <strong className="text-white">Vitality {healthReport.vitalityScore}/100:</strong>{" "}
+                        <strong className="text-white">{t("book.vitality", { n: healthReport.vitalityScore })}</strong>{" "}
                         {healthReport.summary}
                       </p>
                       <p className="text-emerald-300/90">
-                        Goal: {healthReport.healthGoal} · Generated {healthReport.generatedAt}
+                        {healthReport.healthGoal
+                          ? t("book.goal", { goal: tv(healthReport.healthGoal), when: healthReport.generatedAt })
+                          : healthReport.generatedAt}
                       </p>
                     </div>
                   ) : (
                     <p className="text-white/55">
                       {shareHealthSummary
-                        ? "Baseline profile & goals will be shared. Complete a Health Check-in to attach BP & sugar metrics."
-                        : "Health analysis report will not be attached to this booking."}
+                        ? t("book.no_report")
+                        : t("book.report_off")}
                     </p>
                   )}
                 </div>
@@ -1211,19 +1097,19 @@ function BookingPageContent() {
                 {/* Divider */}
                 <div className="border-t border-white/10 pt-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-white/60">Consultation fee</span>
+                    <span className="text-white/60">{t("book.fee")}</span>
                     <span className="font-semibold text-white">₹{consultationFee}</span>
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <span className="text-white/60">Platform fee</span>
+                    <span className="text-white/60">{t("book.platform")}</span>
                     <span className="font-semibold text-white">₹{platformFee}</span>
                   </div>
                 </div>
 
                 {/* Total Row */}
                 <div className="border-t border-white/10 pt-4 flex items-baseline justify-between">
-                  <span className="text-sm font-semibold text-white/80">Total</span>
+                  <span className="text-sm font-semibold text-white/80">{t("book.total")}</span>
                   <span className="text-3xl font-extrabold text-white">
                     ₹{totalAmount}
                   </span>
@@ -1249,12 +1135,12 @@ function BookingPageContent() {
                   {isProcessing ? (
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                      <span>Confirming appointment...</span>
+                      <span>{t("book.sending")}</span>
                     </div>
                   ) : !selectedTime ? (
-                    <span>Choose a time to continue</span>
+                    <span>{t("book.choose_time")}</span>
                   ) : (
-                    <span>Confirm & Pay ₹{totalAmount} →</span>
+                    <span>{t("book.request")} →</span>
                   )}
                 </button>
 
@@ -1264,7 +1150,7 @@ function BookingPageContent() {
                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                     <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                   </svg>
-                  <span>Free cancellation up to 4 hours before</span>
+                  <span>{t("book.no_payment")}</span>
                 </p>
               </div>
             </div>
@@ -1275,9 +1161,9 @@ function BookingPageContent() {
       </main>
 
       {/* ============ ANIMATED BOOKING SUCCESS MODAL ============ */}
-      {bookingConfirmed && (
+      {savedBooking && (
         <div className="dialog-overlay z-50 bg-black/70 backdrop-blur-sm ae-fade-in">
-          <div role="dialog" aria-modal="true" aria-label="Appointment confirmed" className="bg-white rounded-[32px] max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 text-center relative overflow-clip">
+          <div role="dialog" aria-modal="true" aria-label={t("book.ok_aria")} className="bg-white rounded-[32px] max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 text-center relative overflow-clip">
             <DialogBehavior />
             
             {/* Ambient Success Halo */}
@@ -1295,43 +1181,35 @@ function BookingPageContent() {
             </div>
 
             <span className="text-[11px] font-mono tracking-widest uppercase text-emerald-700 font-bold block mt-4">
-              APPOINTMENT CONFIRMED · #AETH-88219
+              {t("book.ref", { ref: savedBooking.id })}
             </span>
 
             <h3 className="text-2xl font-bold text-[#1D1F22] mt-1 tracking-tight">
-              You&apos;re all set with {doctor.name}!
+              {t("book.ok_title", { doctor: doctor.name })}
             </h3>
 
             <p className="text-xs text-[#586577] mt-2 max-w-sm mx-auto leading-relaxed">
-              We&apos;ve sent the calendar invite and confirmation SMS to your registered contact.
+              {t(savedBooking.status === "confirmed" ? "book.ok_confirmed" : "book.ok_text")}
             </p>
 
             {/* Appointment Details Box */}
             <div className="bg-[#F8FAFC] rounded-2xl p-4 my-5 border border-slate-200/80 text-left text-xs space-y-2">
               <div className="flex justify-between">
-                <span className="text-[#586577]">Date & Time</span>
+                <span className="text-[#586577]">{t("book.when")}</span>
                 <span className="font-bold text-[#1D1F22]">
-                  {selectedDate.fullDateLabel} at {selectedTime}
+                  {selectedDateLabel}, {selectedTime}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#586577]">Consultation Format</span>
+                <span className="text-[#586577]">{t("book.format")}</span>
                 <span className="font-bold text-[#1D1F22] capitalize">
-                  {consultType === "video" ? "Secure Video Room" : `In-clinic (${doctor.clinicArea})`}
+                  {consultType === "video" ? t("book.video") : `${t("book.clinic")} (${doctor.clinicArea})`}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#586577]">AETHRIZ Clinical Summary</span>
-                <span className="font-bold text-emerald-600">Synced to Doctor</span>
+                <span className="text-[#586577]">{t("book.status")}</span>
+                <span className="font-bold text-amber-700">{tv(savedBooking.status)}</span>
               </div>
-              {consultType === "video" && (
-                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
-                  <span className="text-[#586577]">Encrypted Video Link</span>
-                  <span className="font-mono text-[#C8161F] font-semibold text-[11px] truncate max-w-[200px]">
-                    meet.aethriz.com/consult/88219
-                  </span>
-                </div>
-              )}
             </div>
 
             {/* CTAs */}
@@ -1340,14 +1218,14 @@ function BookingPageContent() {
                 href="/dashboard"
                 className="tap inline-flex items-center justify-center w-full py-3.5 rounded-full bg-[#18191E] hover:bg-black text-white text-xs font-semibold shadow-md active:scale-95 transition-all text-center"
               >
-                Go to Dashboard
+                {t("book.go_dash")}
               </Link>
               <button
                 type="button"
-                onClick={() => setBookingConfirmed(false)}
+                onClick={() => setSavedBooking(null)}
                 className="w-full py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1D1F22] text-xs font-semibold transition-all cursor-pointer"
               >
-                Close & Review
+                {t("book.close")}
               </button>
             </div>
           </div>
@@ -1358,7 +1236,7 @@ function BookingPageContent() {
         <ConsultationVideoRoom
           appointmentId={activeVideoBooking.id}
           role="patient"
-          localName={patientUser?.name || "Patient"}
+          localName={patientUser?.name || t("common.patient")}
           remoteName={activeVideoBooking.doctorName}
           onClose={() => setActiveVideoBooking(null)}
           onCallUpdated={() => {

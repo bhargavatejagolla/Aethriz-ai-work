@@ -13,9 +13,9 @@ const globalForSupabase = globalThis as unknown as {
   __aethrizSupabaseClient?: ReturnType<typeof createClient<any, typeof WEBSITE_DB_SCHEMA>>;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const supabase =
   globalForSupabase.__aethrizSupabaseClient ??
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   createClient<any, typeof WEBSITE_DB_SCHEMA>(
     supabaseUrl,
     supabasePublishableKey,

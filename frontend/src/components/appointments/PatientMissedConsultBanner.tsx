@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   CalendarClock,
   CheckCircle2,
-  IndianRupee,
   MessageSquareText,
   Send,
   Video,
@@ -24,6 +23,8 @@ import {
   sortSlotLabels,
   type EvaluatedAttendance,
 } from "@/lib/appointmentAttendance";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import SafetyText from "@/components/i18n/SafetyText";
 
 export interface PatientApptItem {
   id: string;
@@ -49,6 +50,7 @@ export default function PatientMissedConsultBanner({
 }: {
   onUpdated?: () => void;
 }) {
+  const { t, tv, te, formatDate } = useI18n();
   const [appointments, setAppointments] = useState<PatientApptItem[]>([]);
   const [rescheduleTarget, setRescheduleTarget] = useState<{
     appt: PatientApptItem;
@@ -56,9 +58,12 @@ export default function PatientMissedConsultBanner({
   } | null>(null);
   const [dayOffset, setDayOffset] = useState(1);
   const [slotIdx, setSlotIdx] = useState(0);
+  /** The time this screen is drawn for; refreshed by a timer. */
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string>("");
-  const [toast, setToast] = useState<string>("");
+  const [toast, setToast] = useState<{ text: string; failed?: boolean } | null>(null);
+  const [reasonError, setReasonError] = useState("");
   const [activeCallAppt, setActiveCallAppt] = useState<PatientApptItem | null>(null);
   const [reasonTarget, setReasonTarget] = useState<PatientApptItem | null>(null);
   const [selectedReason, setSelectedReason] = useState<string>(PATIENT_MISSED_REASON_PRESETS[0]);
@@ -126,9 +131,13 @@ export default function PatientMissedConsultBanner({
   }, []);
 
   useEffect(() => {
-    void loadAppointments();
+    void Promise.resolve().then(loadAppointments);
     const timer = window.setInterval(() => void loadAppointments(), 60000);
-    return () => window.clearInterval(timer);
+    const clock = window.setInterval(() => setNowMs(Date.now()), 15000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(clock);
+    };
   }, [loadAppointments]);
 
   const missedItems = appointments
@@ -138,6 +147,7 @@ export default function PatientMissedConsultBanner({
         scheduledAt: appt.scheduledAt,
         status: appt.status,
         notes: appt.notes,
+        nowMs,
       }),
     }))
     .filter((item) => item.evalInfo.isMissed);
@@ -148,6 +158,7 @@ export default function PatientMissedConsultBanner({
       scheduledAt: appt.scheduledAt,
       status: appt.status,
       notes: appt.notes,
+      nowMs,
     });
     return !evalInfo.isMissed;
   });
@@ -161,10 +172,14 @@ export default function PatientMissedConsultBanner({
         body: JSON.stringify({ appointmentId: apptId, action: "cancel" }),
       });
       if (res.ok) {
-        setToast(`Consultation with ${doctorName} has been cancelled.`);
+        setToast({ text: t("miss.cancelled", { doctor: doctorName }) });
         await loadAppointments();
         onUpdated?.();
+      } else {
+        setToast({ text: t("miss.e_cancel"), failed: true });
       }
+    } catch {
+      setToast({ text: t("miss.e_cancel"), failed: true });
     } finally {
       setSubmitting(false);
     }
@@ -187,12 +202,12 @@ export default function PatientMissedConsultBanner({
     }
   };
 
-  const isSlotPast = (offset: number, slot: { hour: number; min: number }) => {
+  const isSlotPast = (offset: number, slot: { hour: number; min: number }, at: number) => {
     if (offset > 0) return false;
-    const candidate = new Date();
+    const candidate = new Date(at);
     candidate.setDate(candidate.getDate() + offset);
     candidate.setHours(slot.hour, slot.min, 0, 0);
-    return candidate.getTime() <= Date.now() + 5 * 60 * 1000;
+    return candidate.getTime() <= at + 5 * 60 * 1000;
   };
 
   const handleSendPatientReason = async () => {
@@ -200,6 +215,7 @@ export default function PatientMissedConsultBanner({
     const finalReason = customReason.trim() || selectedReason;
     if (!finalReason) return;
 
+    setReasonError("");
     setSendingReason(true);
     try {
       const res = await fetch("/api/appointments", {
@@ -212,12 +228,16 @@ export default function PatientMissedConsultBanner({
         }),
       });
       if (res.ok) {
-        setToast(`Reason sent to ${reasonTarget.doctorName}: "${finalReason}"`);
+        setToast({ text: t("miss.reason_saved", { doctor: reasonTarget.doctorName }) });
         setReasonTarget(null);
         setCustomReason("");
         await loadAppointments();
         onUpdated?.();
+      } else {
+        setReasonError(t("miss.e_reason"));
       }
+    } catch {
+      setReasonError(t("miss.e_reason"));
     } finally {
       setSendingReason(false);
     }
@@ -226,8 +246,9 @@ export default function PatientMissedConsultBanner({
   const handleConfirmReschedule = async () => {
     if (!rescheduleTarget) return;
     const slot = doctorSlots[slotIdx] || doctorSlots[0];
-    if (isSlotPast(dayOffset, slot)) {
-      setModalError("Selected time slot has already passed. Please pick an upcoming slot.");
+    // Check against the real time, not the last clock tick.
+    if (isSlotPast(dayOffset, slot, Date.now())) {
+      setModalError(t("miss.e_past"));
       return;
     }
     setModalError("");
@@ -248,19 +269,15 @@ export default function PatientMissedConsultBanner({
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
-        const fineMsg =
-          json.finePaidInr > 0 ? ` (₹${json.finePaidInr} fine paid)` : " (No fine)";
-        setToast(
-          `Consultation rescheduled with ${rescheduleTarget.appt.doctorName}${fineMsg}.`
-        );
+        setToast({ text: t("miss.moved", { doctor: rescheduleTarget.appt.doctorName }) });
         setRescheduleTarget(null);
         await loadAppointments();
         onUpdated?.();
       } else {
-        setModalError(json?.error || "Unable to reschedule to this slot. Please try another time.");
+        setModalError(te(json?.error, "miss.e_slot"));
       }
     } catch {
-      setModalError("Network error while rescheduling. Please try again.");
+      setModalError(t("common.e_network"));
     } finally {
       setSubmitting(false);
     }
@@ -273,14 +290,14 @@ export default function PatientMissedConsultBanner({
   return (
     <div className="space-y-3 mb-5">
       {toast && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center justify-between gap-3">
+        <div role={toast.failed ? "alert" : "status"} className="p-3.5 rounded-2xl bg-white border border-slate-300 text-xs font-semibold text-[#1D1F22] flex items-center justify-between gap-3">
           <span className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-            {toast}
+            {toast.text}
           </span>
           <button
             type="button"
-            onClick={() => setToast("")}
+            onClick={() => setToast(null)}
             className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -294,8 +311,9 @@ export default function PatientMissedConsultBanner({
           scheduledAt: appt.scheduledAt,
           status: appt.status,
           notes: appt.notes,
+          nowMs,
         });
-        const meetingStarted = new Date(appt.scheduledAt).getTime() <= Date.now();
+        const meetingStarted = new Date(appt.scheduledAt).getTime() <= nowMs;
         const canJoin =
           !evalInfo.patientJoined && evalInfo.minutesPastScheduled >= -JOIN_EARLY_MINUTES;
 
@@ -311,13 +329,13 @@ export default function PatientMissedConsultBanner({
               <div>
                 <p className="text-xs font-bold text-[#1D1F22]">
                   {evalInfo.doctorJoined
-                    ? `Doctor is waiting in room — ${appt.doctorName}`
-                    : `Active Consultation — ${appt.doctorName}`}
+                    ? t("miss.waiting", { doctor: appt.doctorName })
+                    : t("miss.active", { doctor: appt.doctorName })}
                 </p>
                 <p className="text-[11px] text-[#545B61]">
                   {meetingStarted
-                    ? "Meeting time has started. You can join, reschedule, or cancel."
-                    : "Cancel & Reschedule will enable automatically when the meeting time starts."}
+                    ? t("miss.started")
+                    : t("miss.not_started")}
                 </p>
               </div>
             </div>
@@ -328,7 +346,7 @@ export default function PatientMissedConsultBanner({
                   onClick={() => handleJoinConsult(appt)}
                   className="px-4 py-2 rounded-full bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  Join Video Call
+                  {t("miss.join")}
                 </button>
               )}
               <button
@@ -349,12 +367,12 @@ export default function PatientMissedConsultBanner({
                 }
                 title={
                   meetingStarted
-                    ? "Reschedule this consultation"
-                    : "Enabled when the scheduled meeting time starts"
+                    ? t("miss.resched")
+                    : t("miss.not_started")
                 }
                 className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-[#1D1F22] text-xs font-semibold hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
-                Reschedule
+                {t("miss.resched")}
               </button>
               <button
                 type="button"
@@ -362,12 +380,12 @@ export default function PatientMissedConsultBanner({
                 onClick={() => handleCancelConsult(appt.id, appt.doctorName)}
                 title={
                   meetingStarted
-                    ? "Cancel this consultation"
-                    : "Enabled when the scheduled meeting time starts"
+                    ? t("miss.cancel")
+                    : t("miss.not_started")
                 }
                 className="px-3.5 py-2 rounded-full bg-rose-50 border border-rose-200 text-[#C8161F] text-xs font-semibold hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
-                Cancel
+                {t("miss.cancel")}
               </button>
             </div>
           </div>
@@ -403,37 +421,34 @@ export default function PatientMissedConsultBanner({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs sm:text-sm font-bold text-[#1D1F22]">
                     {isPatientFault
-                      ? `Missed Consultation with ${appt.doctorName}`
-                      : `Doctor Unavailable — ${appt.doctorName}`}
+                      ? t("miss.missed", { doctor: appt.doctorName })
+                      : t("miss.unavailable", { doctor: appt.doctorName })}
                   </span>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                      isPatientFault
-                        ? "bg-[#E3202B] text-white"
-                        : "bg-amber-200 text-amber-900"
-                    }`}
-                  >
-                    {isPatientFault
-                      ? `₹${PATIENT_MISSED_FINE_INR} FINE TO RESCHEDULE`
-                      : "FREE RESCHEDULE"}
-                  </span>
+                  {!isPatientFault && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-200 text-amber-900">
+                      {t("miss.free")}
+                    </span>
+                  )}
                 </div>
 
                 {isPatientFault ? (
                   <div className="space-y-1">
                     <p className="text-xs text-[#545B61]">
-                      Scheduled time ({new Date(appt.scheduledAt).toLocaleString("en-IN", {
+                      {t("miss.passed", {
+                        time: formatDate(appt.scheduledAt, {
                         day: "2-digit",
                         month: "short",
                         hour: "2-digit",
                         minute: "2-digit",
-                      })}) passed (5-minute join window elapsed) without your attendance. Pay the ₹{PATIENT_MISSED_FINE_INR} fine to reschedule and send a reason to the doctor.
+                      }),
+                      })}{" "}
+                      <SafetyText k="safety.missed_fee" />
                     </p>
                     {evalInfo.patientReason && (
                       <div className="text-xs text-rose-950 flex items-start gap-1.5">
                         <MessageSquareText className="w-3.5 h-3.5 mt-0.5 text-[#E3202B] flex-shrink-0" />
                         <span>
-                          <strong>Sent to {appt.doctorName}:</strong> {evalInfo.patientReason}
+                          <strong>{t("miss.sent", { doctor: appt.doctorName })}</strong> {tv(evalInfo.patientReason)}
                         </span>
                       </div>
                     )}
@@ -442,9 +457,8 @@ export default function PatientMissedConsultBanner({
                   <div className="text-xs text-amber-950 flex items-start gap-1.5">
                     <MessageSquareText className="w-3.5 h-3.5 mt-0.5 text-amber-700 flex-shrink-0" />
                     <span>
-                      <strong>Doctor&apos;s Reason:</strong>{" "}
-                      {evalInfo.doctorReason ||
-                        "Doctor did not join on time. You can reschedule for free."}
+                      <strong>{t("miss.doc_reason")}</strong>{" "}
+                      {evalInfo.doctorReason || t("miss.doc_late")}
                     </span>
                   </div>
                 )}
@@ -463,7 +477,7 @@ export default function PatientMissedConsultBanner({
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#1D1F22] hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>{evalInfo.patientReason ? "Update Reason" : "Send Reason to Doctor"}</span>
+                  <span>{evalInfo.patientReason ? t("miss.reason_update") : t("miss.reason_send")}</span>
                 </button>
               )}
               <button
@@ -479,8 +493,8 @@ export default function PatientMissedConsultBanner({
                 <CalendarClock className="w-4 h-4" />
                 <span>
                   {isPatientFault
-                    ? `Reschedule (₹${PATIENT_MISSED_FINE_INR} Fine)`
-                    : "Reschedule Free"}
+                    ? t("miss.resched")
+                    : t("miss.resched_free")}
                 </span>
               </button>
             </div>
@@ -498,7 +512,7 @@ export default function PatientMissedConsultBanner({
             className="dialog-overlay z-50 bg-slate-900/50 backdrop-blur-xs"
             role="dialog"
             aria-modal="true"
-            aria-label="Reschedule consultation"
+            aria-label={t("miss.title")}
           >
             <DialogBehavior onClose={() => setRescheduleTarget(null)} />
             <motion.div
@@ -510,17 +524,17 @@ export default function PatientMissedConsultBanner({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-bold text-[#1D1F22]">
-                    Reschedule Consultation
+                    {t("miss.title")}
                   </h3>
                   <p className="text-xs text-[#545B61]">
                     {rescheduleTarget.appt.doctorName} ·{" "}
-                    {rescheduleTarget.appt.doctorSpecialty}
+                    {tv(rescheduleTarget.appt.doctorSpecialty)}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setRescheduleTarget(null)}
-                  aria-label="Close"
+                  aria-label={t("common.close")}
                   className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -529,10 +543,10 @@ export default function PatientMissedConsultBanner({
 
               {/* Day Picker */}
               <div>
-                <p className="text-xs font-semibold text-[#1D1F22] mb-2">Select Day</p>
+                <p className="text-xs font-semibold text-[#1D1F22] mb-2">{t("miss.day")}</p>
                 <div className="grid grid-cols-5 gap-2">
                   {[0, 1, 2, 3, 4].map((offset) => {
-                    const dt = new Date();
+                    const dt = new Date(nowMs);
                     dt.setDate(dt.getDate() + offset);
                     const active = dayOffset === offset;
                     return (
@@ -542,8 +556,8 @@ export default function PatientMissedConsultBanner({
                         onClick={() => {
                           setDayOffset(offset);
                           setModalError("");
-                          if (isSlotPast(offset, doctorSlots[slotIdx] || doctorSlots[0])) {
-                            const nextAvail = doctorSlots.findIndex((s) => !isSlotPast(offset, s));
+                          if (isSlotPast(offset, doctorSlots[slotIdx] || doctorSlots[0], nowMs)) {
+                            const nextAvail = doctorSlots.findIndex((s) => !isSlotPast(offset, s, nowMs));
                             if (nextAvail >= 0) setSlotIdx(nextAvail);
                           }
                         }}
@@ -554,7 +568,7 @@ export default function PatientMissedConsultBanner({
                         }`}
                       >
                         <div className="text-[11px] opacity-75">
-                          {offset === 0 ? "Today" : dt.toLocaleDateString("en-IN", { weekday: "short" })}
+                          {offset === 0 ? t("book.today") : formatDate(dt, { weekday: "short" })}
                         </div>
                         <div className="text-xs font-bold">{dt.getDate()}</div>
                       </button>
@@ -565,10 +579,10 @@ export default function PatientMissedConsultBanner({
 
               {/* Time Picker */}
               <div>
-                <p className="text-xs font-semibold text-[#1D1F22] mb-2">Select Time</p>
+                <p className="text-xs font-semibold text-[#1D1F22] mb-2">{t("miss.time")}</p>
                 <div className="flex flex-wrap gap-2">
                   {doctorSlots.map((slot, idx) => {
-                    const past = isSlotPast(dayOffset, slot);
+                    const past = isSlotPast(dayOffset, slot, nowMs);
                     return (
                       <button
                         key={slot.label}
@@ -601,19 +615,13 @@ export default function PatientMissedConsultBanner({
 
               {/* Fine Summary */}
               {rescheduleTarget.evalInfo.missedBy === "patient" ? (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#C8161F] flex items-center gap-1.5">
-                    <IndianRupee className="w-3.5 h-3.5" />
-                    Missed Consultation Fine
-                  </span>
-                  <span className="text-base font-bold text-[#C8161F]">
-                    ₹{PATIENT_MISSED_FINE_INR}
-                  </span>
-                </div>
+                <p className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-[#1D1F22]">
+                  <SafetyText k="safety.missed_fee" />
+                </p>
               ) : (
                 <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
                   <span className="font-semibold text-emerald-800">
-                    Doctor Unavailable — Fine Waived
+                    {t("miss.free")}
                   </span>
                   <span className="text-base font-bold text-emerald-700">₹0</span>
                 </div>
@@ -629,10 +637,10 @@ export default function PatientMissedConsultBanner({
                 }}
               >
                 {submitting
-                  ? "Rescheduling..."
+                  ? t("miss.resched_ing")
                   : rescheduleTarget.evalInfo.missedBy === "patient"
-                  ? `Pay ₹${PATIENT_MISSED_FINE_INR} & Reschedule`
-                  : "Confirm Free Reschedule"}
+                  ? t("miss.resched")
+                  : t("miss.confirm_free")}
               </button>
             </motion.div>
           </motion.div>
@@ -649,7 +657,7 @@ export default function PatientMissedConsultBanner({
             className="dialog-overlay z-50 bg-slate-900/50 backdrop-blur-xs"
             role="dialog"
             aria-modal="true"
-            aria-label="Notify doctor"
+            aria-label={t("miss.notify")}
           >
             <DialogBehavior onClose={() => setReasonTarget(null)} />
             <motion.div
@@ -660,15 +668,15 @@ export default function PatientMissedConsultBanner({
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-bold text-[#1D1F22]">Notify Doctor</h3>
+                  <h3 className="text-lg font-bold text-[#1D1F22]">{t("miss.notify")}</h3>
                   <p className="text-xs text-[#545B61]">
-                    Send your reason for missing the consultation to {reasonTarget.doctorName}
+                    {t("miss.notify_d", { doctor: reasonTarget.doctorName })}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setReasonTarget(null)}
-                  aria-label="Close"
+                  aria-label={t("common.close")}
                   className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -676,7 +684,7 @@ export default function PatientMissedConsultBanner({
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-[#1D1F22]">Choose a quick reason</p>
+                <p className="text-xs font-semibold text-[#1D1F22]">{t("miss.quick")}</p>
                 <div className="flex flex-wrap gap-2">
                   {PATIENT_MISSED_REASON_PRESETS.map((preset) => (
                     <button
@@ -692,7 +700,7 @@ export default function PatientMissedConsultBanner({
                           : "bg-slate-50 text-[#545B61] border-slate-200 hover:bg-slate-100"
                       }`}
                     >
-                      {preset}
+                      {tv(preset)}
                     </button>
                   ))}
                 </div>
@@ -700,16 +708,21 @@ export default function PatientMissedConsultBanner({
 
               <div>
                 <label htmlFor="appointments-patientmissedconsultbanner-or-write-a-custom-reason" className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
-                  Or write a custom reason
+                  {t("miss.custom")}
                 </label>
                 <textarea id="appointments-patientmissedconsultbanner-or-write-a-custom-reason"
                   rows={3}
                   value={customReason}
                   onChange={(e) => setCustomReason(e.target.value)}
-                  placeholder="e.g. Got stuck in an emergency — rescheduling for tomorrow."
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-[#1D1F22] focus:outline-none focus:ring-2 focus:ring-rose-200"
                 />
               </div>
+
+              {reasonError && (
+                <p role="alert" className="text-xs font-semibold text-[#C8161F]">
+                  {reasonError}
+                </p>
+              )}
 
               <button
                 type="button"
@@ -720,7 +733,7 @@ export default function PatientMissedConsultBanner({
                   background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)",
                 }}
               >
-                {sendingReason ? "Sending..." : "Send Reason to Doctor"}
+                {sendingReason ? t("common.sending") : t("miss.reason_send")}
               </button>
             </motion.div>
           </motion.div>
@@ -733,7 +746,7 @@ export default function PatientMissedConsultBanner({
           <ConsultationVideoRoom
             appointmentId={activeCallAppt.id}
             role="patient"
-            localName={getSession()?.name || "Patient"}
+            localName={getSession()?.name || t("common.patient")}
             remoteName={activeCallAppt.doctorName}
             onClose={() => setActiveCallAppt(null)}
             onCallUpdated={() => {

@@ -1,5 +1,6 @@
 "use client";
 
+import LanguagePicker from "@/components/i18n/LanguagePicker";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -12,15 +13,17 @@ import {
   type UserProfile,
 } from "@/lib/auth";
 import { useDismiss } from "@/hooks/useDismiss";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const NAV_ITEMS = [
-  { id: "technology", label: "Technology" },
-  { id: "join-team", label: "Join the Team", href: "/doctor/join" },
-  { id: "mission", label: "Mission" },
-  { id: "faq", label: "FAQ" },
+  { id: "technology", label: "nav.technology" },
+  { id: "join-team", label: "nav.join_team", href: "/doctor/join" },
+  { id: "mission", label: "nav.mission" },
+  { id: "faq", label: "nav.faq" },
 ] as const;
 
 export default function HomeNavbar() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const isHome = pathname === "/";
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
@@ -143,7 +146,7 @@ export default function HomeNavbar() {
   return (
     <header ref={headerRef} className="fixed nav-shell left-0 right-0 z-40 w-full">
       <nav
-        aria-label="Main"
+        aria-label={t("nav.main")}
         className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3 sm:pl-5 flex items-center justify-between gap-2 sm:gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
@@ -158,7 +161,7 @@ export default function HomeNavbar() {
               priority
             />
           </div>
-          <span className="flex flex-col leading-none max-[319px]:sr-only">
+          <span className="flex flex-col leading-none max-[389px]:sr-only">
             <span
               className="font-bold text-[16px] tracking-[0.14em] text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
@@ -186,7 +189,7 @@ export default function HomeNavbar() {
                       : "hover:text-[#1D1F22] hover:bg-slate-100"
                   }`}
                 >
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               );
             }
@@ -205,7 +208,7 @@ export default function HomeNavbar() {
                   href={`/#${item.id}`}
                   className={className}
                 >
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               );
             }
@@ -217,7 +220,7 @@ export default function HomeNavbar() {
                 onClick={(e) => scrollToSection(e, item.id)}
                 className={className}
               >
-                {item.label}
+                {t(item.label)}
               </a>
             );
           })}
@@ -225,6 +228,7 @@ export default function HomeNavbar() {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
+          <LanguagePicker compact />
           {isHome ? (
             <a
               href="#contact"
@@ -245,7 +249,7 @@ export default function HomeNavbar() {
                 <rect x="3" y="5" width="18" height="14" rx="3" />
                 <path d="M3.5 7l8.5 6 8.5-6" />
               </svg>
-              <span>Contact</span>
+              <span>{t("nav.contact")}</span>
             </a>
           ) : (
             <Link
@@ -266,7 +270,7 @@ export default function HomeNavbar() {
                 <rect x="3" y="5" width="18" height="14" rx="3" />
                 <path d="M3.5 7l8.5 6 8.5-6" />
               </svg>
-              <span>Contact</span>
+              <span>{t("nav.contact")}</span>
             </Link>
           )}
 
@@ -278,7 +282,7 @@ export default function HomeNavbar() {
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
             >
-              <span>Dashboard</span>
+              <span>{t("nav.dashboard")}</span>
               <svg
                 aria-hidden="true"
                 width="12"
@@ -301,7 +305,7 @@ export default function HomeNavbar() {
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
             >
-              <span>Sign in</span>
+              <span>{t("nav.sign_in")}</span>
               <svg
                 aria-hidden="true"
                 width="12"
@@ -323,7 +327,7 @@ export default function HomeNavbar() {
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="lg:hidden flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-[#1D1F22] border border-slate-200/80 shadow-xs cursor-pointer"
-            aria-label="Toggle navigation menu"
+            aria-label={t("nav.toggle")}
             aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? (
@@ -357,14 +361,14 @@ export default function HomeNavbar() {
 
       {/* Mobile & Tablet Dropdown Menu Panel */}
       {mobileMenuOpen && (
-        <nav aria-label="Menu" className="lg:hidden mt-2.5 max-w-[920px] mx-auto p-3.5 rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain">
+        <nav aria-label={t("nav.menu")} className="lg:hidden mt-2.5 max-w-[920px] mx-auto p-3.5 rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain">
           {isHome ? (
             <a
               href="#technology"
               onClick={(e) => scrollToSection(e, "technology")}
               className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
-              Technology
+              {t("nav.technology")}
             </a>
           ) : (
             <Link
@@ -372,7 +376,7 @@ export default function HomeNavbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
-              Technology
+              {t("nav.technology")}
             </Link>
           )}
 
@@ -385,7 +389,7 @@ export default function HomeNavbar() {
                 : "bg-slate-50/80 text-[#1D1F22]"
             }`}
           >
-            Join the Team
+            {t("nav.join_team")}
           </Link>
 
           {isHome ? (
@@ -394,7 +398,7 @@ export default function HomeNavbar() {
               onClick={(e) => scrollToSection(e, "mission")}
               className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
-              Mission &amp; Vision
+              {t("nav.mission_vision")}
             </a>
           ) : (
             <Link
@@ -402,7 +406,7 @@ export default function HomeNavbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
-              Mission &amp; Vision
+              {t("nav.mission_vision")}
             </Link>
           )}
 
@@ -412,7 +416,7 @@ export default function HomeNavbar() {
               onClick={(e) => scrollToSection(e, "faq")}
               className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
-              FAQ
+              {t("nav.faq")}
             </a>
           ) : (
             <Link
@@ -420,7 +424,7 @@ export default function HomeNavbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
-              FAQ
+              {t("nav.faq")}
             </Link>
           )}
 
@@ -430,7 +434,7 @@ export default function HomeNavbar() {
               onClick={(e) => scrollToSection(e, "contact")}
               className="tap p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22] flex items-center justify-between"
             >
-              <span>Contact</span>
+              <span>{t("nav.contact")}</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <rect x="3" y="5" width="18" height="14" rx="3" />
                 <path d="M3.5 7l8.5 6 8.5-6" />
@@ -442,7 +446,7 @@ export default function HomeNavbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="tap p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22] flex items-center justify-between"
             >
-              <span>Contact</span>
+              <span>{t("nav.contact")}</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <rect x="3" y="5" width="18" height="14" rx="3" />
                 <path d="M3.5 7l8.5 6 8.5-6" />
@@ -456,7 +460,7 @@ export default function HomeNavbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="tap p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
             >
-              <span>Dashboard</span>
+              <span>{t("nav.dashboard")}</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M7 17L17 7M17 7H7M17 7V17" />
               </svg>
@@ -467,7 +471,7 @@ export default function HomeNavbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="tap p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
             >
-              <span>Sign in</span>
+              <span>{t("nav.sign_in")}</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M7 17L17 7M17 7H7M17 7V17" />
               </svg>

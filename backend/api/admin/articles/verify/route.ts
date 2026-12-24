@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient, verifyAdminRequest } from "@backend/lib/adminAuth";
+import { errorMessage } from "@backend/lib/errorMessage";
 
 export async function PATCH(req: NextRequest) {
   const admin = verifyAdminRequest(req);
@@ -39,9 +40,9 @@ export async function PATCH(req: NextRequest) {
       article: data,
       message: `Article ${nextStatus === "published" ? "approved & published" : "rejected"} successfully.`,
     });
-  } catch (err: any) {
+  } catch (err) {
     return NextResponse.json(
-      { error: err?.message || "Failed to update article status" },
+      { error: errorMessage(err, "Failed to update article status") },
       { status: 500 }
     );
   }

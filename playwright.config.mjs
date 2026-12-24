@@ -19,6 +19,8 @@ export default defineConfig({
   reporter: [["list"], ["html", { outputFolder: "e2e/report", open: "never" }]],
   use: { baseURL, contextOptions: { reducedMotion: "reduce" }, trace: "retain-on-failure" },
   projects: [
+    { name: "i18n-unit", testMatch: /i18n-unit\.spec/ },
+    { name: "language", testMatch: /language\.spec/, use: { ...devices["Pixel 7"] } },
     { name: "layout", testMatch: /layout\.spec/, use: { browserName: "chromium" } },
     {
       name: "dialogs",

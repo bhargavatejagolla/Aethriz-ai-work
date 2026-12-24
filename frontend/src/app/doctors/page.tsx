@@ -2,12 +2,12 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { fetchDoctors, DoctorRecord } from "@backend/lib/data";
 import { getSession, getAuthHeaders } from "@/lib/auth";
 import { getLatestHealthReport } from "@/lib/patientStore";
 import { getStoredPersonalSuggestion } from "@/lib/personalSuggestion";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export interface Doctor {
   id: string;
@@ -29,161 +29,6 @@ export interface Doctor {
   bio: string;
 }
 
-const DOCTORS_DATA: Doctor[] = [
-  {
-    id: "ananya-rao",
-    name: "Dr. Ananya Rao",
-    specialty: "Endocrinology",
-    experienceYears: 14,
-    rating: 4.9,
-    reviewCount: 412,
-    initials: "AR",
-    avatarBg: "bg-[#FCECEE]",
-    avatarTextColor: "text-[#C8161F]",
-    isAiMatch: true,
-    languages: ["English", "हिन्दी", "ಕನ್ನಡ"],
-    nextAvailable: "Today, 6:30 PM",
-    hasVideo: true,
-    hasClinic: true,
-    consultFee: 800,
-    location: "Koramangala, Bengaluru",
-    bio: "Specialises in metabolic syndromic management, HbA1c reversal protocols, and hormonal homeostasis.",
-  },
-  {
-    id: "vikram-menon",
-    name: "Dr. Vikram Menon",
-    specialty: "Cardiology",
-    experienceYears: 18,
-    rating: 4.8,
-    reviewCount: 538,
-    initials: "VM",
-    avatarBg: "bg-[#EFF6FF]",
-    avatarTextColor: "text-[#2563EB]",
-    isAiMatch: false,
-    languages: ["English", "മലയാളം"],
-    nextAvailable: "Tomorrow, 10:00 AM",
-    hasVideo: true,
-    hasClinic: true,
-    consultFee: 1200,
-    location: "Indiranagar, Bengaluru",
-    bio: "Senior Interventional Cardiologist. Focuses on lipid profile optimisation and preventative cardiovascular health.",
-  },
-  {
-    id: "meera-iyer",
-    name: "Dr. Meera Iyer",
-    specialty: "Nutrition",
-    experienceYears: 9,
-    rating: 4.9,
-    reviewCount: 298,
-    initials: "MI",
-    avatarBg: "bg-[#ECFDF5]",
-    avatarTextColor: "text-[#059669]",
-    isAiMatch: true,
-    languages: ["English", "தமிழ்", "हिन्दी"],
-    nextAvailable: "Today, 7:15 PM",
-    hasVideo: true,
-    hasClinic: false,
-    consultFee: 600,
-    location: "Jayanagar, Bengaluru",
-    bio: "Clinical nutritionist specialising in glycemic load regulation, regional Indian diet integration, and gut microbiome health.",
-  },
-  {
-    id: "arjun-sethi",
-    name: "Dr. Arjun Sethi",
-    specialty: "General Physician",
-    experienceYears: 11,
-    rating: 4.7,
-    reviewCount: 821,
-    initials: "AS",
-    avatarBg: "bg-[#FEF3C7]",
-    avatarTextColor: "text-[#D97706]",
-    isAiMatch: false,
-    languages: ["English", "हिन्दी", "ਪੰਜਾਬੀ"],
-    nextAvailable: "In 30 min",
-    hasVideo: true,
-    hasClinic: true,
-    consultFee: 500,
-    location: "Whitefield, Bengaluru",
-    bio: "Primary care physician managing multi-system chronic health patterns, acute triage, and periodic metabolic health checks.",
-  },
-  {
-    id: "farah-siddiqui",
-    name: "Dr. Farah Siddiqui",
-    specialty: "Thyroid",
-    experienceYears: 12,
-    rating: 4.8,
-    reviewCount: 233,
-    initials: "FS",
-    avatarBg: "bg-[#FFF1F2]",
-    avatarTextColor: "text-[#E11D48]",
-    isAiMatch: false,
-    languages: ["English", "اردو", "हिन्दी"],
-    nextAvailable: "Sat, 11:30 AM",
-    hasVideo: false,
-    hasClinic: true,
-    consultFee: 900,
-    location: "Bandra West, Mumbai",
-    bio: "Endocrine specialist with dedicated clinical practice in Hashimoto's, subclinical hypothyroidism, and T3/T4 balance.",
-  },
-  {
-    id: "rohan-kulkarni",
-    name: "Dr. Rohan Kulkarni",
-    specialty: "Endocrinology",
-    experienceYears: 8,
-    rating: 4.6,
-    reviewCount: 154,
-    initials: "RK",
-    avatarBg: "bg-[#EEF2FF]",
-    avatarTextColor: "text-[#4F46E5]",
-    isAiMatch: true,
-    languages: ["English", "मराठी"],
-    nextAvailable: "Tomorrow, 5:00 PM",
-    hasVideo: true,
-    hasClinic: false,
-    consultFee: 700,
-    location: "Shivajinagar, Pune",
-    bio: "Specialises in pre-diabetic interventions, continuous glucose telemetry (CGM), and insulin resistance reversal.",
-  },
-  {
-    id: "priya-banerjee",
-    name: "Dr. Priya Banerjee",
-    specialty: "Cardiology",
-    experienceYears: 16,
-    rating: 4.9,
-    reviewCount: 367,
-    initials: "PB",
-    avatarBg: "bg-[#F0FDFA]",
-    avatarTextColor: "text-[#0D9488]",
-    isAiMatch: false,
-    languages: ["English", "বাংলা"],
-    nextAvailable: "Mon, 9:30 AM",
-    hasVideo: false,
-    hasClinic: true,
-    consultFee: 1100,
-    location: "Salt Lake, Kolkata",
-    bio: "Consultant preventative cardiologist with emphasis on arterial elasticity, ApoB / LDL risk mitigation, and lifestyle protocols.",
-  },
-  {
-    id: "kavya-reddy",
-    name: "Dr. Kavya Reddy",
-    specialty: "Nutrition",
-    experienceYears: 7,
-    rating: 4.7,
-    reviewCount: 189,
-    initials: "KR",
-    avatarBg: "bg-[#FFF7ED]",
-    avatarTextColor: "text-[#EA580C]",
-    isAiMatch: false,
-    languages: ["English", "తెలుగు"],
-    nextAvailable: "Today, 8:00 PM",
-    hasVideo: true,
-    hasClinic: true,
-    consultFee: 550,
-    location: "Banjara Hills, Hyderabad",
-    bio: "Nutritional biochemist focusing on insulin sensitivity improvement, anti-inflammatory whole-food plans, and athletic recovery.",
-  },
-];
-
 const SPECIALTY_OPTIONS = [
   "All",
   "Endocrinology",
@@ -194,6 +39,7 @@ const SPECIALTY_OPTIONS = [
 ] as const;
 
 export default function FindDoctorsPage() {
+  const { t, tv, preference, simple } = useI18n();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>("All");
   const [selectedMode, setSelectedMode] = useState<"All" | "Video" | "In-clinic">("All");
@@ -201,17 +47,13 @@ export default function FindDoctorsPage() {
   const [showCityPicker, setShowCityPicker] = useState(false);
   const [sortBy, setSortBy] = useState<"soonest" | "rating" | "fee">("soonest");
   const [doctorsList, setDoctorsList] = useState<Doctor[]>([]);
-  const [isLoadingDoctors, setIsLoadingDoctors] = useState(true);
   const [bookedDoctorIds, setBookedDoctorIds] = useState<Set<string>>(new Set());
   const [aiRecommendation, setAiRecommendation] = useState<{
     specialty: Doctor["specialty"];
-    reason: string;
+    /** Written by the AI, in the language asked for. Null when the suggestion comes from simple rules. */
+    reason: string | null;
     loading: boolean;
-  }>({
-    specialty: "General Physician",
-    reason: "Analyzing your latest health check-in and vitals to suggest the best-fit specialist...",
-    loading: true,
-  });
+  }>({ specialty: "General Physician", reason: null, loading: true });
 
   useEffect(() => {
     let active = true;
@@ -252,7 +94,7 @@ export default function FindDoctorsPage() {
         const res = await fetch("/api/ai-chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: "patient_doctor_match", report: mergedReport }),
+          body: JSON.stringify({ mode: "patient_doctor_match", report: mergedReport, language: preference, simple }),
         });
         const json = await res.json().catch(() => ({}));
         if (!active) return;
@@ -262,17 +104,11 @@ export default function FindDoctorsPage() {
           ? json.recommendedSpecialty
           : "General Physician") as Doctor["specialty"];
         const reason =
-          typeof json?.reason === "string" && json.reason.trim()
-            ? json.reason.trim()
-            : "Based on your profile, a General Physician is a helpful starting point—or pick any specialist above.";
+          json?.source === "ai" && typeof json.reason === "string" && json.reason.trim() ? json.reason.trim() : null;
         setAiRecommendation({ specialty: spec, reason, loading: false });
       } catch {
         if (!active) return;
-        setAiRecommendation({
-          specialty: "General Physician",
-          reason: "A General Physician can review your vitals and guide next steps, or choose any specialist above.",
-          loading: false,
-        });
+        setAiRecommendation({ specialty: "General Physician", reason: null, loading: false });
       }
     };
 
@@ -280,7 +116,7 @@ export default function FindDoctorsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [preference, simple]);
 
   useEffect(() => {
     fetchDoctors({ verifiedOnly: true })
@@ -310,7 +146,7 @@ export default function FindDoctorsPage() {
               avatarTextColor: "text-[#C8161F]",
               isAiMatch: true,
               languages: d.languages?.length ? d.languages : ["English"],
-              nextAvailable: "Available today",
+              nextAvailable: "",
               hasVideo: d.hasVideo ?? true,
               hasClinic: d.hasClinic ?? true,
               consultFee: d.consultFee || 800,
@@ -323,8 +159,7 @@ export default function FindDoctorsPage() {
           setDoctorsList([]);
         }
       })
-      .catch(() => setDoctorsList([]))
-      .finally(() => setIsLoadingDoctors(false));
+      .catch(() => setDoctorsList([]));
 
     const uid = getSession()?.id;
     if (uid) {
@@ -373,7 +208,7 @@ export default function FindDoctorsPage() {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesName = doc.name.toLowerCase().includes(q);
-        const matchesSpecialty = doc.specialty.toLowerCase().includes(q);
+        const matchesSpecialty = `${doc.specialty} ${tv(doc.specialty)}`.toLowerCase().includes(q);
         const matchesLanguages = doc.languages.some((l) => l.toLowerCase().includes(q));
         const matchesLocation = doc.location.toLowerCase().includes(q);
         const matchesBio = doc.bio.toLowerCase().includes(q);
@@ -402,7 +237,7 @@ export default function FindDoctorsPage() {
       // "soonest" preserves default verified clinical order
       return 0;
     });
-  }, [doctorsList, searchQuery, selectedSpecialty, selectedMode, sortBy]);
+  }, [doctorsList, searchQuery, selectedSpecialty, selectedMode, sortBy, tv]);
 
   return (
     <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-clip">
@@ -417,49 +252,49 @@ export default function FindDoctorsPage() {
         {/* ============ BREADCRUMB & HEADER WITH MODE TOGGLE ============ */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-[#586577]">Care · Doctors</p>
+            <p className="text-xs font-medium text-[#586577]">{t("doc.crumb")}</p>
             <h1
               className="text-4xl sm:text-5xl font-light tracking-tight text-[#1D1F22] mt-1"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
-              Find the Right Doctor
+              {t("doc.title")}
             </h1>
           </div>
 
           {/* Mode Switcher Pill: All | Video | In-clinic */}
-          <div className="flex items-center bg-[#E5E7EB]/70 p-1 rounded-full text-xs font-medium shadow-inner self-start md:self-auto">
+          <div className="flex max-w-full items-center bg-[#E5E7EB]/70 p-1 rounded-full text-xs font-medium shadow-inner self-start md:self-auto">
             <button
               type="button"
               onClick={() => setSelectedMode("All")}
-              className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+              className={`min-w-11 px-2.5 sm:px-4 py-1.5 rounded-full transition-all cursor-pointer ${
                 selectedMode === "All"
                   ? "bg-white text-[#1D1F22] font-semibold shadow-xs"
                   : "text-[#586577] hover:text-[#1D1F22]"
               }`}
             >
-              All
+              {t("opt.all")}
             </button>
             <button
               type="button"
               onClick={() => setSelectedMode("Video")}
-              className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+              className={`min-w-11 px-2.5 sm:px-4 py-1.5 rounded-full transition-all cursor-pointer ${
                 selectedMode === "Video"
                   ? "bg-white text-[#1D1F22] font-semibold shadow-xs"
                   : "text-[#586577] hover:text-[#1D1F22]"
               }`}
             >
-              Video
+              {t("opt.video")}
             </button>
             <button
               type="button"
               onClick={() => setSelectedMode("In-clinic")}
-              className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+              className={`min-w-11 px-2.5 sm:px-4 py-1.5 rounded-full transition-all cursor-pointer ${
                 selectedMode === "In-clinic"
                   ? "bg-white text-[#1D1F22] font-semibold shadow-xs"
                   : "text-[#586577] hover:text-[#1D1F22]"
               }`}
             >
-              In-clinic
+              {t("opt.in_clinic")}
             </button>
           </div>
         </div>
@@ -483,7 +318,7 @@ export default function FindDoctorsPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder='Search by name, specialty or condition — try "thyroid"'
+            placeholder={t("doc.search")}
             className="w-full bg-transparent text-sm sm:text-base text-[#1D1F22] placeholder:text-[#586577] focus:outline-none pr-2"
           />
 
@@ -492,7 +327,7 @@ export default function FindDoctorsPage() {
               type="button"
               onClick={() => setSearchQuery("")}
               className="p-1 mr-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
-              title="Clear search"
+              title={t("doc.clear")}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <path d="M18 6 6 18M6 6l12 12" />
@@ -518,7 +353,7 @@ export default function FindDoctorsPage() {
             {showCityPicker && (
               <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 ae-fade-in text-xs">
                 <div className="px-3 py-1.5 text-[11px] uppercase font-mono tracking-wider text-[#586577]">
-                  Select Your City
+                  {t("doc.city")}
                 </div>
                 {["Bengaluru, KA", "Mumbai, MH", "Delhi NCR", "Hyderabad, TS", "Pune, MH", "Kolkata, WB"].map(
                   (city) => (
@@ -562,7 +397,7 @@ export default function FindDoctorsPage() {
                     : "bg-white text-[#475569] hover:bg-slate-100 border border-slate-200/80"
                 }`}
               >
-                {spec}
+                {tv(spec)}
               </button>
             );
           })}
@@ -611,15 +446,21 @@ export default function FindDoctorsPage() {
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B] ae-pulse-glow" />
                   <span>
                     {aiRecommendation.loading
-                      ? "Matching with your health analysis..."
-                      : `AI Suggestion · ${aiRecommendation.specialty}`}
+                      ? t("doc.matching")
+                      : t("doc.suggest", { specialty: tv(aiRecommendation.specialty) })}
                   </span>
                 </div>
                 <h3 className="text-lg sm:text-[19px] font-medium text-white tracking-tight leading-snug">
-                  {aiRecommendation.reason}
+                  {!aiRecommendation.loading &&
+                    (aiRecommendation.reason ? (
+                      <span lang={preference}>{aiRecommendation.reason}</span>
+                    ) : (
+                      t("doc.suggest_reason", { specialty: tv(aiRecommendation.specialty) })
+                    ))}
                 </h3>
                 <p className="text-xs text-slate-300">
-                  This is only a suggestion — you can filter or book any specialist you prefer.
+                  {!aiRecommendation.loading && !aiRecommendation.reason && <>{t("ai.basis_rules")} </>}
+                  {t("doc.only")}
                 </p>
               </div>
             </div>
@@ -639,8 +480,8 @@ export default function FindDoctorsPage() {
             >
               <span>
                 {selectedSpecialty === aiRecommendation.specialty
-                  ? "Show all doctors"
-                  : `Show ${aiRecommendation.specialty}`}
+                  ? t("doc.show_all")
+                  : t("doc.show", { specialty: tv(aiRecommendation.specialty) })}
               </span>
               <span>→</span>
             </button>
@@ -648,22 +489,22 @@ export default function FindDoctorsPage() {
         </div>
 
         {/* ============ DOCTOR CARDS GRID HEADER ============ */}
-        <div className="flex items-center justify-between pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-2">
           <p className="text-sm font-semibold text-[#1D1F22]">
-            {filteredDoctors.length} {filteredDoctors.length === 1 ? "doctor" : "doctors"} available this week
+            {t("doc.count", { n: filteredDoctors.length })}
           </p>
 
-          <div className="flex items-center gap-1 text-xs text-[#586577]">
-            <label htmlFor="doctor-sort" className="whitespace-nowrap">Sorted by:</label>
+          <div className="flex min-w-0 max-w-full items-center gap-1 text-xs text-[#586577]">
+            <label htmlFor="doctor-sort" className="whitespace-nowrap">{t("doc.sorted")}</label>
             <select
               id="doctor-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "soonest" | "rating" | "fee")}
-              className="bg-transparent font-medium text-[#1D1F22] focus:outline-none cursor-pointer"
+              className="min-w-0 bg-transparent font-medium text-[#1D1F22] cursor-pointer"
             >
-              <option value="soonest">soonest available</option>
-              <option value="rating">highest rated</option>
-              <option value="fee">consult fee</option>
+              <option value="soonest">{t("doc.s1")}</option>
+              <option value="rating">{t("doc.s2")}</option>
+              <option value="fee">{t("doc.s3")}</option>
             </select>
           </div>
         </div>
@@ -703,26 +544,26 @@ export default function FindDoctorsPage() {
                         <div className="flex items-center gap-1 flex-shrink-0">
                           {bookedDoctorIds.has(doc.id) && (
                             <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-emerald-700 border border-emerald-200 bg-emerald-50">
-                              Booked
+                              {t("doc.booked")}
                             </span>
                           )}
-                          {doc.specialty === aiRecommendation.specialty && (
+                          {!aiRecommendation.loading && doc.specialty === aiRecommendation.specialty && (
                             <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-[#C8161F] border border-red-200/80 bg-red-50/50">
-                              AI match
+                              {t("doc.match")}
                             </span>
                           )}
                         </div>
                       </div>
 
                       <p className="text-xs text-[#586577] mt-0.5">
-                        {doc.specialty} · {doc.experienceYears} yrs
+                        {tv(doc.specialty)} · {t("doc.yrs", { n: doc.experienceYears })}
                       </p>
 
                       <div className="flex items-center gap-1 text-xs text-[#1D1F22] font-semibold mt-1">
                         <span className="text-amber-500">★</span>
                         <span>{doc.rating}</span>
                         <span className="text-[#586577] font-normal">
-                          ({doc.reviewCount} reviews)
+                          ({t("doc.reviews", { n: doc.reviewCount })})
                         </span>
                       </div>
                     </div>
@@ -743,9 +584,9 @@ export default function FindDoctorsPage() {
                   {/* Next Available Slot & Modalities */}
                   <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs">
                     <div>
-                      <span className="text-[11px] text-[#586577] block">Next available</span>
+                      <span className="text-[11px] text-[#586577] block">{t("doc.next")}</span>
                       <span className="font-semibold text-emerald-700">
-                        {doc.nextAvailable}
+                        {doc.nextAvailable || t("doc.next_v")}
                       </span>
                     </div>
 
@@ -753,7 +594,7 @@ export default function FindDoctorsPage() {
                       {doc.hasVideo && (
                         <span
                           className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600"
-                          title="Video consultation available"
+                          title={t("doc.video_a")}
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <polygon points="23 7 16 12 23 17 23 7" />
@@ -764,7 +605,7 @@ export default function FindDoctorsPage() {
                       {doc.hasClinic && (
                         <span
                           className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600"
-                          title="In-clinic visit available"
+                          title={t("doc.clinic_a")}
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M3 21h18M9 8h1M9 12h1M9 16h1M14 8h1M14 12h1M14 16h1M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16" />
@@ -776,12 +617,12 @@ export default function FindDoctorsPage() {
                 </div>
 
                 {/* Bottom Row: Consultation Fee & Action CTAs */}
-                <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
+                <div className="mt-5 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="text-base font-bold text-[#1D1F22]">
                       ₹{doc.consultFee}
                     </span>
-                    <span className="text-[11px] text-[#586577]"> / consult</span>
+                    <span className="text-[11px] text-[#586577]">{" "}{t("doc.per")}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -789,13 +630,13 @@ export default function FindDoctorsPage() {
                       href={`/doctor/profile?id=${doc.id}`}
                       className="tap inline-flex items-center justify-center px-3 py-1.5 rounded-full border border-slate-200/90 text-xs font-semibold text-[#1D1F22] hover:bg-slate-100 transition-all cursor-pointer"
                     >
-                      Profile
+                      {t("doc.profile")}
                     </Link>
                     <Link
                       href={`/booking?doctor=${doc.id}`}
                       className="tap px-4 py-1.5 rounded-full bg-[#18191E] hover:bg-[#2A2B32] text-white text-xs font-semibold transition-all active:scale-95 cursor-pointer flex items-center gap-1 shadow-2xs"
                     >
-                      <span>Book</span>
+                      <span>{t("doc.book")}</span>
                       <span>→</span>
                     </Link>
                   </div>
@@ -811,9 +652,9 @@ export default function FindDoctorsPage() {
                 <path d="m21 21-4.3-4.3" />
               </svg>
             </div>
-            <h4 className="text-base font-semibold text-[#1D1F22]">No doctors matched your criteria</h4>
+            <h4 className="text-base font-semibold text-[#1D1F22]">{t("doc.none")}</h4>
             <p className="text-xs text-[#586577] max-w-sm mx-auto">
-              Try adjusting your specialty filter or clear your search keyword to view all 8 verified doctors.
+              {t("doc.none_d")}
             </p>
             <button
               type="button"
@@ -824,7 +665,7 @@ export default function FindDoctorsPage() {
               }}
               className="px-4 py-2 rounded-full bg-[#18191E] text-white text-xs font-semibold hover:bg-black transition-all cursor-pointer inline-block mt-2"
             >
-              Reset filters
+              {t("doc.reset")}
             </button>
           </div>
         )}

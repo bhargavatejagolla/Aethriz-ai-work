@@ -7,6 +7,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Sparkles, X, Send, Stethoscope, ArrowRight, Loader2 } from "lucide-react";
 import { getAuthHeaders } from "@/lib/auth";
 import { getStoredPersonalSuggestion } from "@/lib/personalSuggestion";
+import { useI18n } from "@/lib/i18n/I18nProvider";
+import { aiErrorKey } from "@/lib/i18n/aiErrors";
+import type { MessageKey } from "@/lib/i18n/catalog";
+import ReadAloud from "@/components/i18n/ReadAloud";
+import SafetyText from "@/components/i18n/SafetyText";
 
 export interface AiAssistantContext {
   age?: number;
@@ -31,6 +36,10 @@ interface ChatMessage {
   role: "user" | "assistant";
   text: string;
   actionTips?: string[];
+  /** The language an answer was written in. */
+  language?: string;
+  /** Set instead of text when no answer could be given, with the question to ask again. */
+  failure?: { message: MessageKey; question: string };
 }
 
 export interface RecommendedDoctorCard {
@@ -115,16 +124,21 @@ function FormattedAssistantMessage({ text }: { text: string }) {
   );
 }
 
+function failureMessage(code: unknown, question: string): ChatMessage {
+  return { id: `err-${Date.now()}`, role: "assistant", text: "", failure: { message: aiErrorKey(code), question } };
+}
+
 export default function AiAssistantDrawer({
   open,
   onClose,
-  title = "AETHRIZ AI Assistant",
-  subtitle = "Personalized clinical & anatomy guidance",
+  title = "AETHRIZ AI",
+  subtitle = "",
   initialPrompt = "",
   context,
   quickPrompts = [],
   recommendedDoctor = null,
 }: AiAssistantDrawerProps) {
+  const { t, preference, simple, setSimple } = useI18n();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -141,7 +155,8 @@ export default function AiAssistantDrawer({
         role: "user",
         text: trimmed,
       };
-      setMessages((prev) => [...prev, userMsg]);
+      // Trying again takes the place of the failed attempt.
+      setMessages((prev) => [...(prev.at(-1)?.failure?.question === trimmed ? prev.slice(0, -2) : prev), userMsg]);
       setLoading(true);
 
       try {
@@ -155,18 +170,21 @@ export default function AiAssistantDrawer({
           },
           body: JSON.stringify({
             message: trimmed,
+            language: preference,
+            simple,
             ...(personalSuggestion ? { personalSuggestion } : {}),
             context: context || {},
-            history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+            history: messages.filter((m) => !m.failure).slice(-6).map((m) => ({ role: m.role, text: m.text })),
           }),
         });
         const data = await res.json().catch(() => ({}));
-        const replyText =
-          typeof data?.reply === "string" && data.reply.trim()
-            ? data.reply.trim()
-            : "I can help explain your vitals, BP, BMI, sleep score, or any selected organ. Try asking a specific question.";
+        const replyText = res.ok && typeof data?.reply === "string" ? data.reply.trim() : "";
+        if (!replyText) {
+          setMessages((prev) => [...prev, failureMessage(res.ok ? "AI_MALFORMED" : data?.code, trimmed)]);
+          return;
+        }
         const tips = Array.isArray(data?.actionTips)
-          ? (data.actionTips as unknown[]).filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+          ? (data.actionTips as unknown[]).filter((tip): tip is string => typeof tip === "string" && tip.trim().length > 0)
           : [];
 
         setMessages((prev) => [
@@ -176,22 +194,16 @@ export default function AiAssistantDrawer({
             role: "assistant",
             text: replyText,
             actionTips: tips,
+            language: typeof data.language === "string" ? data.language : preference,
           },
         ]);
       } catch {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `err-${Date.now()}`,
-            role: "assistant",
-            text: "Unable to reach AETHRIZ AI right now. Please try again in a moment.",
-          },
-        ]);
+        setMessages((prev) => [...prev, failureMessage("AI_UNAVAILABLE", trimmed)]);
       } finally {
         setLoading(false);
       }
     },
-    [context, messages]
+    [context, messages, preference, simple]
   );
 
   useEffect(() => {
@@ -263,7 +275,7 @@ export default function AiAssistantDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close AI Assistant"
+                aria-label={t("ai.close")}
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-[#475569] flex items-center justify-center transition-colors cursor-pointer flex-shrink-0"
               >
                 <X className="w-4 h-4" />
@@ -290,7 +302,7 @@ export default function AiAssistantDrawer({
                 )}
                 {context.sleepHours && (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-[#1D1F22] text-[11px] font-medium">
-                    Sleep {context.sleepHours}h
+                    {t("ai.sleep_pill", { h: context.sleepHours })}
                   </span>
                 )}
               </div>
@@ -301,10 +313,10 @@ export default function AiAssistantDrawer({
               {messages.length === 0 && !loading && (
                 <div className="bg-white rounded-[24px] p-5 border border-slate-200/80 text-center space-y-2">
                   <p className="text-sm font-semibold text-[#1D1F22]">
-                    Ask anything about your health
+                    {t("ai.ask_any")}
                   </p>
                   <p className="text-xs text-[#545B61]">
-                    Get plain-language explanations for vitals, BP, BMI, sleep scores, or anatomical parts.
+                    {t("ai.ask_any_d")}
                   </p>
                 </div>
               )}
@@ -321,17 +333,31 @@ export default function AiAssistantDrawer({
                         : "bg-white text-[#1D1F22] border border-slate-200/80 shadow-sm rounded-bl-sm"
                     }`}
                   >
-                    {m.role === "assistant" ? (
-                      <FormattedAssistantMessage text={m.text} />
+                    {m.failure ? (
+                      <div role="alert" className="space-y-2">
+                        <p>{t(m.failure.message)}</p>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => void sendMessage(m.failure!.question)}
+                          className="min-h-11 rounded-full bg-[#1D1F22] px-4 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          {t("common.retry")}
+                        </button>
+                      </div>
+                    ) : m.role === "assistant" ? (
+                      <div lang={m.language}>
+                        <FormattedAssistantMessage text={m.text} />
+                      </div>
                     ) : (
                       <p className="whitespace-pre-line">{m.text}</p>
                     )}
                     {m.actionTips && m.actionTips.length > 0 && (
                       <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-[#C8161F]">
-                          Simple Next Steps
+                          {t("ai.steps")}
                         </p>
-                        <ul className="space-y-1 text-xs text-[#475569]">
+                        <ul lang={m.language} className="space-y-1 text-xs text-[#475569]">
                           {m.actionTips.map((tip, i) => (
                             <li key={i} className="flex items-start gap-1.5">
                               <span className="text-[#E3202B] font-bold">•</span>
@@ -341,6 +367,11 @@ export default function AiAssistantDrawer({
                         </ul>
                       </div>
                     )}
+                    {m.role === "assistant" && m.text && (
+                      <div className="mt-3">
+                        <ReadAloud text={[m.text, ...(m.actionTips ?? [])].join("\n")} language={m.language ?? "en"} />
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -348,7 +379,7 @@ export default function AiAssistantDrawer({
               {loading && (
                 <div className="flex items-center gap-2 text-xs text-[#545B61] bg-white border border-slate-200/80 rounded-2xl px-4 py-3 w-fit">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E3202B]" />
-                  <span>Analyzing with AETHRIZ AI...</span>
+                  <span>{t("ai.analyzing")}</span>
                 </div>
               )}
 
@@ -370,6 +401,21 @@ export default function AiAssistantDrawer({
 
             {/* Footer: Recommended Doctor Card + Chat Input */}
             <div className="bg-white border-t border-slate-200/80 p-4 space-y-3">
+              <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-xs font-semibold text-[#1D1F22]">
+                <input
+                  type="checkbox"
+                  checked={simple}
+                  onChange={(e) => setSimple(e.target.checked)}
+                  className="h-5 w-5 accent-[#E3202B]"
+                />
+                {t("lang.simple")}
+              </label>
+              <p data-testid="ai-safety" className="text-[11px] leading-relaxed text-amber-900">
+                <SafetyText k="safety.ai_disclaimer" note={false} />{" "}
+                <strong className="font-semibold">
+                  <SafetyText k="safety.emergency" />
+                </strong>
+              </p>
               {recommendedDoctor ? (
                 <Link
                   href={`/doctor/profile?id=${encodeURIComponent(recommendedDoctor.id)}`}
@@ -409,7 +455,7 @@ export default function AiAssistantDrawer({
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C8161F] whitespace-nowrap flex-shrink-0 group-hover:translate-x-0.5 transition-transform">
-                    <span>View Profile</span>
+                    <span>{t("ai.view_profile")}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </Link>
@@ -421,7 +467,7 @@ export default function AiAssistantDrawer({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Stethoscope className="w-4 h-4 text-[#E3202B] flex-shrink-0" />
                     <span className="text-xs font-semibold text-[#1D1F22] truncate">
-                      Want a clinical review? Book a verified doctor
+                      {t("ai.want_review")}
                     </span>
                   </div>
                   <ArrowRight className="w-3.5 h-3.5 text-[#E3202B] flex-shrink-0" />
@@ -433,15 +479,15 @@ export default function AiAssistantDrawer({
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask a follow-up question..."
-                  aria-label="Ask a follow-up question"
+                  placeholder={t("ai.follow_ph")}
+                  aria-label={t("ai.follow_aria")}
                   enterKeyHint="send"
                   className="flex-1 min-w-0 rounded-full border border-slate-200 bg-[#F7F8FA] focus:bg-white px-4 py-2.5 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
                 />
                 <button
                   type="submit"
                   disabled={loading || !input.trim()}
-                  aria-label="Send message"
+                  aria-label={t("ai.send")}
                   className="w-10 h-10 rounded-full text-white flex items-center justify-center shadow-sm disabled:opacity-50 cursor-pointer flex-shrink-0"
                   style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
                 >
