@@ -1,5 +1,16 @@
 export type MissedByRole = "patient" | "doctor" | null;
 
+export type CanonicalAppointmentStatus =
+  | "pending"
+  | "confirmed"
+  | "waiting_for_doctor"
+  | "in_progress"
+  | "temporarily_disconnected"
+  | "reschedule_requested"
+  | "rescheduled"
+  | "completed"
+  | "cancelled";
+
 export interface VideoSignalingState {
   nonce?: string;
   offer?: { type: string; sdp?: string } | null;
@@ -11,6 +22,12 @@ export interface VideoSignalingState {
 export interface AppointmentAttendanceMeta {
   patientJoinedAt?: string;
   doctorJoinedAt?: string;
+  waitingStartedAt?: string;
+  waitingAlertSentAt?: string;
+  doctorTemporarilyLeftAt?: string;
+  patientLeftAt?: string;
+  meetingSessionId?: string;
+  meetingInvalidatedAt?: string;
   roomChannel?: string;
   roomApprovedAt?: string;
   videoSignaling?: VideoSignalingState;
@@ -27,33 +44,34 @@ export interface AppointmentAttendanceMeta {
   patientReason?: string;
   patientNotifiedAt?: string;
   rescheduledFrom?: string;
+  rescheduleReasonCategory?: string;
+  rescheduleReason?: string;
+  rescheduleRequestedAt?: string;
+  rescheduleRequestedBy?: string;
+  originalAppointmentId?: string;
+  replacementAppointmentId?: string;
+  paymentReference?: string;
+  autoRescheduledAt?: string;
+  rescheduledMessage?: string;
   fineDueInr?: number;
   finePaidInr?: number;
   finePaidAt?: string;
 }
 
 export const JOIN_EARLY_MINUTES = 5;
-export const MISSED_GRACE_MINUTES = 5;
-export const PATIENT_MISSED_FINE_INR = 200;
+export const WAITING_ALERT_MINUTES = 10;
+export const MISSED_GRACE_MINUTES = 60;
+export const PATIENT_MISSED_FINE_INR = 0;
+export const RESCHEDULED_NOTIFICATION_MESSAGE = "The meeting has been rescheduled.";
 
-export function getJoinWindowState(
-  scheduledAtIso: string,
-  nowMs: number = Date.now()
-): { canJoin: boolean; minutesUntilJoin: number } {
-  const scheduledMs = new Date(scheduledAtIso).getTime();
-  if (Number.isNaN(scheduledMs)) {
-    return { canJoin: false, minutesUntilJoin: 0 };
-  }
-  const openAtMs = scheduledMs - JOIN_EARLY_MINUTES * 60 * 1000;
-  const diffMs = openAtMs - nowMs;
-  if (diffMs <= 0) {
-    return { canJoin: true, minutesUntilJoin: 0 };
-  }
-  return {
-    canJoin: false,
-    minutesUntilJoin: Math.ceil(diffMs / 60000),
-  };
-}
+export const DOCTOR_RESCHEDULE_REASON_CATEGORIES = [
+  "Medical Emergency",
+  "Emergency Surgery",
+  "Hospital Emergency",
+  "Unexpected Delay",
+  "Personal Emergency",
+  "Other",
+] as const;
 
 export const DOCTOR_MISSED_REASON_PRESETS = [
   "Doctor is busy in clinic",
@@ -67,6 +85,184 @@ export const PATIENT_MISSED_REASON_PRESETS = [
   "Internet / device connectivity issue",
   "Work schedule conflict",
 ] as const;
+
+export const ACTIVE_WAITING_STATUSES = new Set<string>([
+  "waiting_for_doctor",
+  "in_progress",
+  "temporarily_disconnected",
+]);
+
+export const NON_JOINABLE_STATUSES = new Set<string>([
+  "completed",
+  "cancelled",
+  "reschedule_requested",
+  "rescheduled",
+]);
+
+const ALLOWED_TRANSITIONS: Record<string, Set<string>> = {
+  pending: new Set([
+    "confirmed",
+    "waiting_for_doctor",
+    "in_progress",
+    "reschedule_requested",
+    "rescheduled",
+    "cancelled",
+  ]),
+  confirmed: new Set([
+    "waiting_for_doctor",
+    "in_progress",
+    "reschedule_requested",
+    "rescheduled",
+    "cancelled",
+  ]),
+  waiting_for_doctor: new Set([
+    "waiting_for_doctor",
+    "in_progress",
+    "reschedule_requested",
+    "rescheduled",
+    "cancelled",
+    "confirmed",
+  ]),
+  in_progress: new Set([
+    "in_progress",
+    "temporarily_disconnected",
+    "completed",
+    "reschedule_requested",
+  ]),
+  temporarily_disconnected: new Set([
+    "in_progress",
+    "temporarily_disconnected",
+    "completed",
+    "reschedule_requested",
+  ]),
+  reschedule_requested: new Set(["rescheduled", "confirmed", "cancelled"]),
+  rescheduled: new Set(["confirmed", "cancelled"]),
+  completed: new Set(["completed"]),
+  cancelled: new Set(["cancelled"]),
+};
+
+export function isValidStatusTransition(fromStatus: string, toStatus: string): boolean {
+  const from = (fromStatus || "pending").toLowerCase();
+  const to = (toStatus || "").toLowerCase();
+  if (from === to) return true;
+  return ALLOWED_TRANSITIONS[from]?.has(to) ?? false;
+}
+
+export function getJoinWindowState(
+  scheduledAtIso: string,
+  nowMs: number = Date.now(),
+  status?: string
+): { canJoin: boolean; minutesUntilJoin: number; openAtMs: number; reason?: string } {
+  const normalizedStatus = (status || "").toLowerCase();
+  const scheduledMs = new Date(scheduledAtIso).getTime();
+  if (Number.isNaN(scheduledMs)) {
+    return { canJoin: false, minutesUntilJoin: 0, openAtMs: 0, reason: "Invalid schedule time." };
+  }
+  const openAtMs = scheduledMs - JOIN_EARLY_MINUTES * 60 * 1000;
+
+  if (normalizedStatus && NON_JOINABLE_STATUSES.has(normalizedStatus)) {
+    return {
+      canJoin: false,
+      minutesUntilJoin: 0,
+      openAtMs,
+      reason:
+        normalizedStatus === "completed"
+          ? "This consultation has been completed."
+          : normalizedStatus === "cancelled"
+          ? "This consultation was cancelled."
+          : "This consultation needs to be rescheduled before joining.",
+    };
+  }
+
+  // Always allow rejoining active/waiting sessions
+  if (ACTIVE_WAITING_STATUSES.has(normalizedStatus)) {
+    return { canJoin: true, minutesUntilJoin: 0, openAtMs };
+  }
+
+  const diffMs = openAtMs - nowMs;
+  if (diffMs <= 0) {
+    return { canJoin: true, minutesUntilJoin: 0, openAtMs };
+  }
+  return {
+    canJoin: false,
+    minutesUntilJoin: Math.ceil(diffMs / 60000),
+    openAtMs,
+  };
+}
+
+export function formatJoinOpenTime(scheduledAtIso: string): string {
+  const scheduledMs = new Date(scheduledAtIso).getTime();
+  if (Number.isNaN(scheduledMs)) return "";
+  const openAt = new Date(scheduledMs - JOIN_EARLY_MINUTES * 60 * 1000);
+  return openAt.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+export function getStatusDisplayLabel(status: string): string {
+  switch ((status || "").toLowerCase()) {
+    case "waiting_for_doctor":
+      return "Waiting for Doctor";
+    case "in_progress":
+      return "In Progress";
+    case "temporarily_disconnected":
+      return "Doctor Reconnecting";
+    case "reschedule_requested":
+      return "Reschedule Requested";
+    case "rescheduled":
+      return "Rescheduled";
+    case "completed":
+      return "Completed";
+    case "cancelled":
+      return "Cancelled";
+    case "confirmed":
+      return "Confirmed";
+    default:
+      return "Confirmed";
+  }
+}
+
+export function shouldAutoMarkRescheduled(input: {
+  scheduledAt: string;
+  status: string;
+  notes?: string | null;
+  nowMs?: number;
+}): boolean {
+  const s = (input.status || "").toLowerCase();
+  if (
+    s === "completed" ||
+    s === "cancelled" ||
+    s === "rescheduled" ||
+    s === "reschedule_requested" ||
+    s === "in_progress" ||
+    s === "temporarily_disconnected"
+  ) {
+    return false;
+  }
+  const scheduledMs = new Date(input.scheduledAt).getTime();
+  if (Number.isNaN(scheduledMs)) return false;
+  const now = input.nowMs ?? Date.now();
+  const minutesPast = Math.floor((now - scheduledMs) / 60000);
+  if (minutesPast < MISSED_GRACE_MINUTES) return false;
+  const { meta } = parseAppointmentNotes(input.notes);
+  return !(Boolean(meta.patientJoinedAt) && Boolean(meta.doctorJoinedAt));
+}
+
+export function shouldTriggerWaitingAlert(input: {
+  status: string;
+  notes?: string | null;
+  nowMs?: number;
+}): boolean {
+  if ((input.status || "").toLowerCase() !== "waiting_for_doctor") return false;
+  const { meta } = parseAppointmentNotes(input.notes);
+  if (meta.doctorJoinedAt || meta.waitingAlertSentAt || !meta.waitingStartedAt) return false;
+  const startedMs = new Date(meta.waitingStartedAt).getTime();
+  if (Number.isNaN(startedMs)) return false;
+  const now = input.nowMs ?? Date.now();
+  return now - startedMs >= WAITING_ALERT_MINUTES * 60 * 1000;
+}
 
 export const DEFAULT_DOCTOR_SLOTS = [
   "9:00 AM",
@@ -148,6 +344,17 @@ export function parseAppointmentNotes(rawNotes: string | null | undefined): {
   return { cleanNotes, meta: parsed };
 }
 
+export function formatCleanAppointmentNote(rawNotes: string | null | undefined): string {
+  return parseAppointmentNotes(rawNotes)
+    .cleanNotes.replace(/\[AETHRIZ Copilot Note[^\]]*\]:?[\s\S]*/i, "")
+    .replace(/\|\s*AI Report[\s\S]*/i, "")
+    .replace(
+      /^(Consultation\s*\|\s*)?(Video consult|In-clinic consult|In-clinic visit)\s*\|?\s*/i,
+      ""
+    )
+    .trim();
+}
+
 export function serializeAppointmentNotes(
   cleanNotes: string,
   meta: AppointmentAttendanceMeta
@@ -165,8 +372,11 @@ export interface EvaluatedAttendance {
   fineRequiredInr: number;
   doctorReason: string | null;
   patientReason: string | null;
+  rescheduleReason: string | null;
+  rescheduleReasonCategory: string | null;
   patientJoined: boolean;
   doctorJoined: boolean;
+  waitingStartedAt: string | null;
   minutesPastScheduled: number;
 }
 
@@ -185,43 +395,51 @@ export function evaluateAppointmentAttendance(input: {
 
   const patientJoined = Boolean(meta.patientJoinedAt);
   const doctorJoined = Boolean(meta.doctorJoinedAt);
+  const s = (input.status || "").toLowerCase();
 
-  if (input.status === "completed" || input.status === "cancelled") {
+  if (s === "completed" || s === "cancelled" || s === "in_progress" || s === "temporarily_disconnected") {
     return {
       isMissed: false,
       missedBy: null,
       fineRequiredInr: 0,
-      doctorReason: meta.doctorReason || null,
+      doctorReason: meta.doctorReason || meta.rescheduleReason || null,
       patientReason: meta.patientReason || null,
+      rescheduleReason: meta.rescheduleReason || null,
+      rescheduleReasonCategory: meta.rescheduleReasonCategory || null,
       patientJoined,
       doctorJoined,
+      waitingStartedAt: meta.waitingStartedAt || null,
       minutesPastScheduled: minutesPast,
     };
   }
 
-  // Manual override or grace-period elapsed (5 mins after scheduled time)
   const pastGrace = minutesPast >= MISSED_GRACE_MINUTES;
   let missedBy: MissedByRole = meta.missedBy || null;
 
-  if (!missedBy && pastGrace) {
-    if (doctorJoined && !patientJoined) {
-      missedBy = "patient";
-    } else if (!doctorJoined) {
-      missedBy = "doctor";
+  if (s === "reschedule_requested") {
+    missedBy = "doctor";
+  } else if (s === "rescheduled") {
+    if (!missedBy) {
+      missedBy = doctorJoined && !patientJoined ? "patient" : "doctor";
     }
+  } else if (!missedBy && pastGrace && !(patientJoined && doctorJoined)) {
+    missedBy = doctorJoined && !patientJoined ? "patient" : "doctor";
   }
 
-  const isMissed = Boolean(missedBy);
-  const fineRequiredInr = missedBy === "patient" ? PATIENT_MISSED_FINE_INR : 0;
+  const isMissed =
+    s === "reschedule_requested" || s === "rescheduled" || Boolean(missedBy);
 
   return {
     isMissed,
     missedBy,
-    fineRequiredInr,
-    doctorReason: meta.doctorReason || null,
+    fineRequiredInr: 0,
+    doctorReason: meta.rescheduleReason || meta.doctorReason || null,
     patientReason: meta.patientReason || null,
+    rescheduleReason: meta.rescheduleReason || null,
+    rescheduleReasonCategory: meta.rescheduleReasonCategory || null,
     patientJoined,
     doctorJoined,
+    waitingStartedAt: meta.waitingStartedAt || null,
     minutesPastScheduled: minutesPast,
   };
 }

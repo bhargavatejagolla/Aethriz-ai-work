@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { clearSession, getSession, type UserProfile } from "@/lib/auth";
+import NotificationBell from "./NotificationBell";
 import { fetchDoctorById, fetchAppointments, DoctorRecord, AppointmentRecord } from "@backend/lib/data";
 import { supabase } from "@backend/lib/supabase";
 import DoctorPendingConfirmation from "@/components/auth/DoctorPendingConfirmation";
@@ -132,8 +133,11 @@ export default function DoctorNavbar({ activeTab }: Props) {
           setVerificationState(freshEntry.verificationState);
           setDoctorProfile(freshEntry.doctorProfile);
           setStatusMeta(freshEntry.statusMeta);
-          const apts = await fetchAppointments({ userId: targetId, role: "doctor", status: "confirmed" }).catch(() => []);
-          if (apts) setAlerts(apts);
+          const [confirmedApts, rescheduledApts] = await Promise.all([
+            fetchAppointments({ userId: targetId, role: "doctor", status: "confirmed" }).catch(() => []),
+            fetchAppointments({ userId: targetId, role: "doctor", status: "rescheduled" }).catch(() => []),
+          ]);
+          setAlerts([...(rescheduledApts || []), ...(confirmedApts || [])]);
           return;
         }
 
@@ -178,12 +182,13 @@ export default function DoctorNavbar({ activeTab }: Props) {
         }
         setVerificationState(nextVerification);
 
-        const [doc, apts] = await Promise.all([
+        const [doc, confirmedApts, rescheduledApts] = await Promise.all([
           fetchDoctorById(targetId),
-          fetchAppointments({ userId: targetId, role: "doctor", status: "confirmed" }),
+          fetchAppointments({ userId: targetId, role: "doctor", status: "confirmed" }).catch(() => []),
+          fetchAppointments({ userId: targetId, role: "doctor", status: "rescheduled" }).catch(() => []),
         ]);
         if (doc) setDoctorProfile(doc);
-        if (apts) setAlerts(apts);
+        setAlerts([...(rescheduledApts || []), ...(confirmedApts || [])]);
 
         writeDoctorCache({
           userId: targetId,
@@ -366,79 +371,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
             <span>Available</span>
           </span>
 
-          {/* Notification Bell */}
-          <div ref={notificationsRef} className="sm:relative">
-            <button
-              type="button"
-              onClick={() => setShowNotifications(!showNotifications)}
-              title="Notifications"
-              aria-label={alerts.length > 0 ? `Notifications, ${alerts.length} pending` : "Notifications"}
-              aria-expanded={showNotifications}
-              className="tap relative inline-flex items-center justify-center p-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-              </svg>
-              {alerts.length > 0 && (
-                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#E3202B] animate-pulse" />
-              )}
-            </button>
-
-            {/* Dropdown Notification Menu */}
-            {showNotifications && (
-              <div className="absolute inset-x-0 sm:left-auto top-full mt-2 sm:w-80 rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 z-50 animate-fade-in text-xs">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100 font-bold text-[#1D1F22]">
-                  <span>Clinical Alerts</span>
-                  <span className={`text-[11px] ${alerts.length > 0 ? "text-[#C8161F] font-semibold" : "text-[#586577]"}`}>
-                    {alerts.length > 0 ? `${alerts.length} Pending` : "Queue Clear"}
-                  </span>
-                </div>
-                <div className="py-2 space-y-2 max-h-[min(18rem,50dvh)] overflow-y-auto">
-                  {alerts.length > 0 ? (
-                    alerts.slice(0, 5).map((apt) => (
-                      <Link
-                        key={apt.id}
-                        href="/doctor/appointments"
-                        onClick={() => setShowNotifications(false)}
-                        className="block p-2.5 rounded-xl bg-rose-50/60 hover:bg-rose-100/70 border border-rose-100 transition-colors"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="block min-w-0 text-[#1D1F22]">{apt.patientName}</strong>
-                          <span className="text-[11px] uppercase font-mono px-1.5 py-0.5 rounded bg-rose-100 text-[#C8161F] font-bold">
-                            {apt.type}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#475569] mt-0.5">
-                          {new Date(apt.appointmentDate).toLocaleDateString([], { month: "short", day: "numeric" })} at{" "}
-                          {new Date(apt.appointmentDate).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                          {apt.notes ? ` · Note: ${apt.notes}` : ""}
-                        </p>
-                      </Link>
-                    ))
-                  ) : (
-                    <div className="py-5 text-center text-[#586577]">
-                      <p className="text-xs font-semibold text-[#1D1F22]">No pending clinical alerts</p>
-                      <p className="text-[11px] text-[#586577] mt-1">
-                        Upcoming consultations booked by patients will appear here in real-time.
-                      </p>
-                    </div>
-                  )}
-                </div>
-                {alerts.length > 0 && (
-                  <div className="pt-2 border-t border-slate-100 text-center">
-                    <Link
-                      href="/doctor/appointments"
-                      onClick={() => setShowNotifications(false)}
-                      className="tap inline-flex items-center text-[11px] font-bold text-[#C8161F] hover:underline"
-                    >
-                      View all consultations in calendar →
-                    </Link>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          {/* Actionable Notifications Bell (with × dismiss & 10-min waiting alerts) */}
+          <NotificationBell role="doctor" />
 
           {/* Doctor Profile Pill: Compact Avatar + Profile label (no name/specialty overflow) */}
           <Link

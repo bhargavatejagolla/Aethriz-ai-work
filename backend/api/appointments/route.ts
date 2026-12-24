@@ -6,8 +6,14 @@ import { getDoctorProfileByUserId, requireAuthUser } from "@backend/lib/authGuar
 import {
   parseAppointmentNotes,
   serializeAppointmentNotes,
-  PATIENT_MISSED_FINE_INR,
+  shouldAutoMarkRescheduled,
+  RESCHEDULED_NOTIFICATION_MESSAGE,
 } from "@/lib/appointmentAttendance";
+import {
+  createConsultationNotification,
+  processDueWaitingAlerts,
+  resolveNotificationsForAppointment,
+} from "@backend/lib/consultationNotifications";
 
 export async function GET(req: NextRequest) {
   try {
@@ -69,8 +75,44 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    // Auto-mark appointments >= 1 hour past scheduled time without both joined as 'rescheduled'
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const syncedAppts = await Promise.all(
+      (appts || []).map(async (a) => {
+        if (
+          shouldAutoMarkRescheduled({
+            scheduledAt: a.appointment_date,
+            status: a.status,
+            notes: a.notes,
+            nowMs,
+          })
+        ) {
+          const { cleanNotes, meta } = parseAppointmentNotes(a.notes);
+          const nextNotes = serializeAppointmentNotes(cleanNotes, {
+            ...meta,
+            autoRescheduledAt: meta.autoRescheduledAt || nowIso,
+            rescheduledMessage: RESCHEDULED_NOTIFICATION_MESSAGE,
+            missedBy:
+              meta.missedBy ||
+              (meta.doctorJoinedAt && !meta.patientJoinedAt ? "patient" : "doctor"),
+          });
+          await supabaseAdmin
+            .from("appointments")
+            .update({
+              status: "rescheduled",
+              notes: nextNotes,
+              updated_at: nowIso,
+            })
+            .eq("id", a.id);
+          return { ...a, status: "rescheduled", notes: nextNotes };
+        }
+        return a;
+      })
+    );
+
     const docIds = Array.from(
-      new Set((appts || []).map((a) => a.doctor_id).filter(Boolean) as string[])
+      new Set(syncedAppts.map((a) => a.doctor_id).filter(Boolean) as string[])
     );
     const { data: docs } =
       docIds.length > 0
@@ -86,9 +128,13 @@ export async function GET(req: NextRequest) {
       if (d.user_id) docMap.set(d.user_id, { name: d.name, specialization: d.specialization });
     });
 
+    // Run server-side 10-min waiting alert check whenever appointments are loaded
+    await processDueWaitingAlerts(supabaseAdmin, nowMs).catch(() => {});
+
     return NextResponse.json({
       success: true,
-      appointments: (appts || []).map((a) => {
+      serverNow: nowIso,
+      appointments: syncedAppts.map((a) => {
         const d = a.doctor_id ? docMap.get(a.doctor_id) : undefined;
         return {
           id: a.id,
@@ -290,7 +336,14 @@ export async function PATCH(req: NextRequest) {
       "submit_feedback",
       "patient_missed_reason",
     ]);
-    const doctorOnlyActions = new Set(["join_doctor", "doctor_missed_reason", "mark_patient_missed"]);
+    const doctorOnlyActions = new Set([
+      "join_doctor",
+      "doctor_missed_reason",
+      "mark_patient_missed",
+      "doctor_end_call",
+      "doctor_end_meeting",
+      "doctor_request_reschedule",
+    ]);
     const participantActions = new Set(["call_connected", "end_call", "reschedule"]);
 
     if (patientOnlyActions.has(action) && !isAppointmentPatient) {
@@ -320,8 +373,31 @@ export async function PATCH(req: NextRequest) {
 
     if (action === "join_patient") {
       meta.patientJoinedAt = meta.patientJoinedAt || nowIso;
+      if (!meta.doctorJoinedAt) {
+        meta.waitingStartedAt = meta.waitingStartedAt || nowIso;
+        if (existing.status === "pending" || existing.status === "confirmed") {
+          nextStatus = "waiting_for_doctor";
+        }
+      }
     } else if (action === "join_doctor") {
       meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
+      delete meta.doctorTemporarilyLeftAt;
+      if (meta.patientJoinedAt) {
+        nextStatus = "in_progress";
+        meta.callStartedAt = meta.callStartedAt || nowIso;
+        await resolveNotificationsForAppointment(supabaseAdmin, appointmentId, [
+          "patient_waiting",
+        ]).catch(() => {});
+      }
+    } else if (action === "patient_leave_call") {
+      meta.patientLeftAt = nowIso;
+      if (existing.status === "waiting_for_doctor" && !meta.doctorJoinedAt) {
+        nextStatus = "confirmed";
+        delete meta.waitingStartedAt;
+        await resolveNotificationsForAppointment(supabaseAdmin, appointmentId, [
+          "patient_waiting",
+        ]).catch(() => {});
+      }
     } else if (action === "call_connected") {
       // Until the doctor admits the patient there is no call to record.
       if (!meta.roomApprovedAt) {
@@ -329,10 +405,127 @@ export async function PATCH(req: NextRequest) {
       }
       meta.callStartedAt = meta.callStartedAt || nowIso;
       if (isAppointmentPatient) meta.patientJoinedAt = meta.patientJoinedAt || nowIso;
-      if (isAssignedVerifiedDoctor) meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
-      if (existing.status === "pending") {
+      if (isAssignedVerifiedDoctor) {
+        meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
+        delete meta.doctorTemporarilyLeftAt;
+      }
+      if (meta.patientJoinedAt && meta.doctorJoinedAt) {
+        nextStatus = "in_progress";
+        await resolveNotificationsForAppointment(supabaseAdmin, appointmentId, [
+          "patient_waiting",
+        ]).catch(() => {});
+      } else if (existing.status === "pending") {
         nextStatus = "confirmed";
       }
+    } else if (action === "doctor_end_call") {
+      // Option 1: Temporary exit — keep consultation room open & allow doctor to rejoin
+      if (existing.status === "completed" || existing.status === "cancelled") {
+        return NextResponse.json(
+          { success: true, appointment: existing, alreadyFinalized: true }
+        );
+      }
+      meta.doctorTemporarilyLeftAt = nowIso;
+      nextStatus = "temporarily_disconnected";
+    } else if (action === "doctor_end_meeting") {
+      // Option 2: Permanent completion — idempotent, requires both participants attended
+      if (existing.status === "completed") {
+        return NextResponse.json({
+          success: true,
+          appointment: existing,
+          alreadyCompleted: true,
+        });
+      }
+      if (existing.status === "cancelled") {
+        return NextResponse.json(
+          { success: false, error: "Cancelled appointments cannot be marked completed." },
+          { status: 400 }
+        );
+      }
+      if (!meta.patientJoinedAt || !meta.doctorJoinedAt) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "A consultation can only be completed after both the patient and doctor have attended.",
+          },
+          { status: 400 }
+        );
+      }
+      meta.callEndedAt = meta.callEndedAt || nowIso;
+      const clientDuration =
+        typeof body.durationSec === "number" && Number.isFinite(body.durationSec)
+          ? Math.max(0, Math.round(body.durationSec))
+          : null;
+      const startedMs = meta.callStartedAt ? new Date(meta.callStartedAt).getTime() : NaN;
+      const derivedDuration =
+        Number.isFinite(startedMs) && startedMs <= Date.now()
+          ? Math.max(0, Math.round((Date.now() - startedMs) / 1000))
+          : 0;
+      const resolvedDuration = Math.max(
+        meta.callDurationSec ?? 0,
+        clientDuration ?? derivedDuration
+      );
+      if (resolvedDuration > 0) meta.callDurationSec = resolvedDuration;
+      meta.meetingInvalidatedAt = nowIso;
+      delete meta.videoSignaling;
+      delete meta.doctorTemporarilyLeftAt;
+      nextStatus = "completed";
+      await resolveNotificationsForAppointment(supabaseAdmin, appointmentId).catch(() => {});
+    } else if (action === "doctor_request_reschedule") {
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      const category =
+        typeof body.reasonCategory === "string" ? body.reasonCategory.trim() : "Medical Emergency";
+      if (!reason) {
+        return NextResponse.json(
+          { success: false, error: "Please enter a reason for rescheduling." },
+          { status: 400 }
+        );
+      }
+      if (existing.status === "completed" || existing.status === "cancelled") {
+        return NextResponse.json(
+          { success: false, error: "Completed or cancelled consultations cannot be rescheduled." },
+          { status: 400 }
+        );
+      }
+      if (existing.status === "reschedule_requested") {
+        return NextResponse.json({
+          success: true,
+          appointment: existing,
+          alreadyRequested: true,
+        });
+      }
+      meta.rescheduleReason = reason;
+      meta.rescheduleReasonCategory = category;
+      meta.rescheduleRequestedAt = nowIso;
+      meta.rescheduleRequestedBy = auth.userId;
+      meta.doctorReason = reason;
+      meta.doctorNotifiedAt = nowIso;
+      meta.missedBy = "doctor";
+      meta.meetingInvalidatedAt = nowIso;
+      delete meta.waitingStartedAt;
+      delete meta.videoSignaling;
+      delete meta.doctorTemporarilyLeftAt;
+      nextStatus = "reschedule_requested";
+
+      await resolveNotificationsForAppointment(supabaseAdmin, appointmentId, [
+        "patient_waiting",
+      ]).catch(() => {});
+      await createConsultationNotification(supabaseAdmin, {
+        appointmentId,
+        recipientUserId: existing.patient_id,
+        recipientRole: "patient",
+        type: "reschedule_requested",
+        priority: "high",
+        title: "Your Doctor Has Requested a Reschedule",
+        message: `${reason}`,
+        dedupeKey: `resched-req:${appointmentId}:${nowIso.slice(0, 16)}`,
+        actionUrl: "/booking",
+        metadata: {
+          appointmentId,
+          reasonCategory: category,
+          reason,
+        },
+      }).catch(() => {});
     } else if (action === "end_call") {
       meta.callEndedAt = nowIso;
       const clientDuration =
@@ -348,7 +541,11 @@ export async function PATCH(req: NextRequest) {
       if (resolvedDuration > 0) {
         meta.callDurationSec = resolvedDuration;
       }
-      if (body.markCompleted === true && isAssignedVerifiedDoctor && existing.status !== "cancelled") {
+      if (
+        existing.status !== "cancelled" &&
+        Boolean(meta.patientJoinedAt) &&
+        Boolean(meta.doctorJoinedAt)
+      ) {
         nextStatus = "completed";
         delete meta.videoSignaling;
       }
@@ -472,21 +669,18 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
-      const wasPatientMissed =
-        meta.missedBy === "patient" ||
-        (Boolean(meta.doctorJoinedAt) && !meta.patientJoinedAt);
-      const fineDue = isAppointmentPatient && wasPatientMissed ? PATIENT_MISSED_FINE_INR : 0;
-
       const nextNotes = serializeAppointmentNotes(cleanNotes, {
         rescheduledFrom: existing.appointment_date,
-        fineDueInr: fineDue > 0 ? fineDue : meta.fineDueInr,
+        originalAppointmentId: meta.originalAppointmentId || existing.id,
+        paymentReference: meta.paymentReference,
+        rescheduledMessage: RESCHEDULED_NOTIFICATION_MESSAGE,
       });
 
       const { data: updated, error: updateErr } = await supabaseAdmin
         .from("appointments")
         .update({
           appointment_date: newScheduledAt,
-          status: "pending",
+          status: "confirmed",
           notes: nextNotes,
           updated_at: nowIso,
         })
@@ -507,9 +701,51 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
+      // Resolve old waiting/reschedule_requested alerts and notify both sides
+      await resolveNotificationsForAppointment(supabaseAdmin, appointmentId).catch(() => {});
+      const { data: docProf } = await supabaseAdmin
+        .from("doctor_profiles")
+        .select("user_id")
+        .or(`id.eq.${existing.doctor_id},user_id.eq.${existing.doctor_id}`)
+        .maybeSingle();
+      const timeLabel = new Date(newScheduledAt).toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
+      await Promise.all([
+        createConsultationNotification(supabaseAdmin, {
+          appointmentId,
+          recipientUserId: existing.patient_id,
+          recipientRole: "patient",
+          type: "appointment_rescheduled",
+          priority: "normal",
+          title: "Appointment Rescheduled",
+          message: `The meeting has been rescheduled to ${timeLabel}.`,
+          actionUrl: "/booking",
+          dedupeKey: `resched-done-pat:${appointmentId}:${newScheduledAt}`,
+        }).catch(() => {}),
+        docProf?.user_id
+          ? createConsultationNotification(supabaseAdmin, {
+              appointmentId,
+              recipientUserId: docProf.user_id,
+              recipientRole: "doctor",
+              type: "appointment_rescheduled",
+              priority: "normal",
+              title: "Appointment Rescheduled",
+              message: `The meeting has been rescheduled to ${timeLabel}.`,
+              actionUrl: "/doctor/appointments",
+              dedupeKey: `resched-done-doc:${appointmentId}:${newScheduledAt}`,
+            }).catch(() => {})
+          : Promise.resolve(null),
+      ]);
+
       return NextResponse.json({
         success: true,
-        fineDueInr: fineDue,
+        finePaidInr: 0,
+        fineDueInr: 0,
         appointment: updated,
       });
     } else {

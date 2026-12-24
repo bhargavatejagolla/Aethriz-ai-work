@@ -18,7 +18,6 @@ import {
   evaluateAppointmentAttendance,
   JOIN_EARLY_MINUTES,
   parseSlotLabel,
-  PATIENT_MISSED_FINE_INR,
   PATIENT_MISSED_REASON_PRESETS,
   sortSlotLabels,
   type EvaluatedAttendance,
@@ -360,10 +359,7 @@ export default function PatientMissedConsultBanner({
                     evalInfo: {
                       ...evalInfo,
                       missedBy: evalInfo.doctorJoined && !evalInfo.patientJoined ? "patient" : null,
-                      fineRequiredInr:
-                        evalInfo.doctorJoined && !evalInfo.patientJoined
-                          ? PATIENT_MISSED_FINE_INR
-                          : 0,
+                      fineRequiredInr: 0,
                     },
                   })
                 }
@@ -414,29 +410,26 @@ export default function PatientMissedConsultBanner({
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs sm:text-sm font-bold text-[#1D1F22]">
-                    {isPatientFault
+                    {appt.status === "rescheduled"
+                      ? `The meeting has been rescheduled — ${appt.doctorName}`
+                      : isPatientFault
                       ? t("miss.missed", { doctor: appt.doctorName })
                       : t("miss.unavailable", { doctor: appt.doctorName })}
                   </span>
-                  {!isPatientFault && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-200 text-amber-900">
-                      {t("miss.free")}
-                    </span>
-                  )}
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-200 text-amber-900">
+                    {appt.status === "rescheduled" ? "RESCHEDULED" : t("miss.free")}
+                  </span>
                 </div>
 
                 {isPatientFault ? (
                   <div className="space-y-1">
                     <p className="text-xs text-[#545B61]">
-                      {t("miss.passed", {
-                        time: formatDate(appt.scheduledAt, {
+                      The meeting has been rescheduled because 1 hour passed after the scheduled time ({formatDate(appt.scheduledAt, {
                         day: "2-digit",
                         month: "short",
                         hour: "2-digit",
                         minute: "2-digit",
-                      }),
-                      })}{" "}
-                      <SafetyText k="safety.missed_fee" />
+                      })}). Please select a new time slot at no extra fee.
                     </p>
                     {evalInfo.patientReason && (
                       <div className="text-xs text-rose-950 flex items-start gap-1.5">
@@ -485,11 +478,7 @@ export default function PatientMissedConsultBanner({
                 }}
               >
                 <CalendarClock className="w-4 h-4" />
-                <span>
-                  {isPatientFault
-                    ? t("miss.resched")
-                    : t("miss.resched_free")}
-                </span>
+                <span>Pick New Time</span>
               </button>
             </div>
           </motion.div>
@@ -607,19 +596,13 @@ export default function PatientMissedConsultBanner({
                 </div>
               )}
 
-              {/* Fine Summary */}
-              {rescheduleTarget.evalInfo.missedBy === "patient" ? (
-                <p className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-[#1D1F22]">
-                  <SafetyText k="safety.missed_fee" />
-                </p>
-              ) : (
-                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-emerald-800">
-                    {t("miss.free")}
-                  </span>
-                  <span className="text-base font-bold text-emerald-700">₹0</span>
-                </div>
-              )}
+              {/* Reschedule Summary (No Fine) */}
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
+                <span className="font-semibold text-emerald-800">
+                  No extra fee — select your preferred time slot
+                </span>
+                <span className="text-sm font-bold text-emerald-700">₹0</span>
+              </div>
 
               <button
                 type="button"
@@ -630,11 +613,7 @@ export default function PatientMissedConsultBanner({
                   background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)",
                 }}
               >
-                {submitting
-                  ? t("miss.resched_ing")
-                  : rescheduleTarget.evalInfo.missedBy === "patient"
-                  ? t("miss.resched")
-                  : t("miss.confirm_free")}
+                {submitting ? t("miss.resched_ing") : "Confirm New Time"}
               </button>
             </motion.div>
           </motion.div>

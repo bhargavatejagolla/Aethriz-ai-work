@@ -29,6 +29,7 @@ import {
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
 import DoctorMissedConsultPanel from "@/components/appointments/DoctorMissedConsultPanel";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
+import DoctorRescheduleModal from "@/components/appointments/DoctorRescheduleModal";
 import {
   evaluateAppointmentAttendance,
   getJoinWindowState,
@@ -67,12 +68,22 @@ function getStatusBadge(status: DoctorAppointmentStatus): {
   switch (status) {
     case "confirmed":
       return { label: "Confirmed", pillClass: "bg-emerald-50 text-emerald-700 border-emerald-200/80" };
+    case "waiting_for_doctor":
+      return { label: "Patient Waiting", pillClass: "bg-amber-100 text-amber-900 border-amber-300" };
+    case "in_progress":
+      return { label: "In Progress", pillClass: "bg-emerald-100 text-emerald-800 border-emerald-300" };
+    case "temporarily_disconnected":
+      return { label: "Reconnecting", pillClass: "bg-sky-50 text-sky-700 border-sky-200" };
+    case "reschedule_requested":
+      return { label: "Reschedule Requested", pillClass: "bg-amber-50 text-amber-800 border-amber-200" };
     case "pending":
       return { label: "Pending", pillClass: "bg-amber-50 text-amber-700 border-amber-200/80" };
     case "completed":
       return { label: "Completed", pillClass: "bg-slate-100 text-slate-600 border-slate-200" };
     case "cancelled":
       return { label: "Cancelled", pillClass: "bg-rose-50 text-rose-600 border-rose-200/80" };
+    case "rescheduled":
+      return { label: "Rescheduled", pillClass: "bg-amber-50 text-amber-800 border-amber-200/80" };
   }
 }
 
@@ -154,6 +165,7 @@ export default function DoctorAppointmentsPage() {
   const [rescheduleError, setRescheduleError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [callTargetApt, setCallTargetApt] = useState<WorkspaceAppointment | null>(null);
+  const [rescheduleTargetApt, setRescheduleTargetApt] = useState<WorkspaceAppointment | null>(null);
 
   const loadWorkspace = useCallback(async () => {
     setIsLoading(true);
@@ -624,27 +636,50 @@ export default function DoctorAppointmentsPage() {
                             className="flex flex-wrap items-center gap-2 flex-shrink-0"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {isOnline && apt.status !== "completed" && apt.status !== "cancelled" && (
-                              <button
-                                type="button"
-                                disabled={!joinWindow.canJoin}
-                                onClick={() => {
-                                  if (!joinWindow.canJoin) return;
-                                  setCallTargetApt(apt);
-                                }}
-                                title={
-                                  joinWindow.canJoin
-                                    ? "Join video call"
-                                    : `Opens ${JOIN_EARLY_MINUTES} minutes before scheduled time`
-                                }
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                              >
-                                <Video className="w-3.5 h-3.5" />
-                                <span>
-                                  {joinWindow.canJoin ? "Join Call" : `Opens ${JOIN_EARLY_MINUTES}m before`}
-                                </span>
-                              </button>
-                            )}
+                            {isOnline &&
+                              apt.status !== "completed" &&
+                              apt.status !== "cancelled" &&
+                              apt.status !== "rescheduled" &&
+                              apt.status !== "reschedule_requested" && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={!joinWindow.canJoin}
+                                    onClick={() => {
+                                      if (!joinWindow.canJoin) return;
+                                      setCallTargetApt(apt);
+                                    }}
+                                    title={
+                                      joinWindow.canJoin
+                                        ? apt.status === "temporarily_disconnected"
+                                          ? "Rejoin consultation"
+                                          : "Join video call"
+                                        : `Opens ${JOIN_EARLY_MINUTES} minutes before scheduled time`
+                                    }
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Video className="w-3.5 h-3.5" />
+                                    <span>
+                                      {!joinWindow.canJoin
+                                        ? `Opens ${JOIN_EARLY_MINUTES}m before`
+                                        : apt.status === "temporarily_disconnected"
+                                          ? "Rejoin Meeting"
+                                          : apt.status === "waiting_for_doctor"
+                                            ? "Join Now"
+                                            : "Join Call"}
+                                    </span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setRescheduleTargetApt(apt)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <CalendarClock className="w-3.5 h-3.5" />
+                                    <span>Reschedule</span>
+                                  </button>
+                                </>
+                              )}
 
                             <button
                               type="button"
@@ -731,28 +766,43 @@ export default function DoctorAppointmentsPage() {
                                   </span>
                                 </div>
 
-                                {(apt.patient.medicalHistory || apt.patient.allergies || cleanNote) && (
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                                    {apt.patient.medicalHistory && (
-                                      <p className="text-[#475569] bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
-                                        <span className="font-semibold text-[#1D1F22]">History: </span>
-                                        {apt.patient.medicalHistory}
-                                      </p>
-                                    )}
-                                    {apt.patient.allergies && (
-                                      <p className="text-[#475569] bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
-                                        <span className="font-semibold text-[#1D1F22]">Allergies: </span>
-                                        {apt.patient.allergies}
-                                      </p>
-                                    )}
-                                    {cleanNote && (
-                                      <p className="text-[#475569] bg-white rounded-lg border border-slate-200/70 px-2.5 py-1.5">
-                                        <span className="font-semibold text-[#1D1F22]">Booking Note: </span>
-                                        {cleanNote}
-                                      </p>
-                                    )}
-                                  </div>
-                                )}
+                                {(apt.patient.medicalHistory || apt.patient.allergies || cleanNote) && (() => {
+                                  const cleanedBooking = cleanNote
+                                    .replace(/\[AETHRIZ Copilot Note[^\]]*\]:?[\s\S]*/i, "")
+                                    .replace(/^(Consultation\s*\|\s*)?(Video consult|In-clinic consult|In-clinic visit)\s*\|?\s*/i, "")
+                                    .trim();
+                                  const hasAny =
+                                    Boolean(apt.patient.medicalHistory) ||
+                                    Boolean(apt.patient.allergies) ||
+                                    Boolean(cleanedBooking);
+                                  if (!hasAny) return null;
+                                  return (
+                                    <div className="space-y-2 text-[11px]">
+                                      {(apt.patient.medicalHistory || apt.patient.allergies) && (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                          {apt.patient.medicalHistory && (
+                                            <p className="text-[#475569] bg-white rounded-xl border border-slate-200/70 px-3 py-2 line-clamp-2">
+                                              <span className="font-semibold text-[#1D1F22]">History: </span>
+                                              {apt.patient.medicalHistory}
+                                            </p>
+                                          )}
+                                          {apt.patient.allergies && (
+                                            <p className="text-[#475569] bg-white rounded-xl border border-slate-200/70 px-3 py-2 line-clamp-2">
+                                              <span className="font-semibold text-[#1D1F22]">Allergies: </span>
+                                              {apt.patient.allergies}
+                                            </p>
+                                          )}
+                                        </div>
+                                      )}
+                                      {cleanedBooking && (
+                                        <p className="text-[#475569] bg-white rounded-xl border border-slate-200/70 px-3 py-2 line-clamp-2 leading-relaxed">
+                                          <span className="font-semibold text-[#1D1F22]">Note: </span>
+                                          {cleanedBooking}
+                                        </p>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             </motion.div>
                           )}
@@ -1099,6 +1149,18 @@ export default function DoctorAppointmentsPage() {
           }}
         />
       )}
+
+      <DoctorRescheduleModal
+        open={Boolean(rescheduleTargetApt)}
+        appointmentId={rescheduleTargetApt?.id || ""}
+        patientName={rescheduleTargetApt?.patient.name || "Patient"}
+        scheduledAt={rescheduleTargetApt?.appointmentDate || ""}
+        onClose={() => setRescheduleTargetApt(null)}
+        onSubmitted={() => {
+          setActionBanner("Reschedule request sent to patient.");
+          void loadWorkspace();
+        }}
+      />
 
       {/* Records Modal */}
       <AnimatePresence>

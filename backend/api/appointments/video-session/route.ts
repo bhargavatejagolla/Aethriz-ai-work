@@ -5,9 +5,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDoctorProfileByUserId, requireAuthUser } from "@backend/lib/authGuard";
 import { getErrorMessage, getSupabaseSecretKey } from "@backend/lib/supabase/config";
 import {
+  formatJoinOpenTime,
+  getJoinWindowState,
   parseAppointmentNotes,
   serializeAppointmentNotes,
 } from "@/lib/appointmentAttendance";
+import { resolveNotificationsForAppointment } from "@backend/lib/consultationNotifications";
 
 interface IceServerConfig {
   urls: string | string[];
@@ -148,12 +151,17 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      serverNow: new Date().toISOString(),
       appointmentId: appointment.id,
       role,
       status: appointment.status,
       approved: Boolean(meta.roomApprovedAt),
       patientJoined: Boolean(meta.patientJoinedAt),
       doctorJoined: Boolean(meta.doctorJoinedAt),
+      waitingStartedAt: meta.waitingStartedAt || null,
+      doctorTemporarilyLeftAt: meta.doctorTemporarilyLeftAt || null,
+      rescheduleReason: meta.rescheduleReason || null,
+      rescheduleReasonCategory: meta.rescheduleReasonCategory || null,
       videoSignaling: meta.videoSignaling || null,
     });
   } catch (err: unknown) {
@@ -199,6 +207,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (appointment.status === "reschedule_requested" || appointment.status === "rescheduled") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "This consultation needs to be rescheduled before joining.",
+        },
+        { status: 403 }
+      );
+    }
+
     if (appointment.type === "offline") {
       return NextResponse.json(
         {
@@ -209,19 +227,72 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const nowIso = new Date().toISOString();
+    // Server-authoritative 5-minute join window enforcement
+    const nowMs = Date.now();
+    const joinState = getJoinWindowState(appointment.appointment_date, nowMs, appointment.status);
+    if (!joinState.canJoin) {
+      const openTime = formatJoinOpenTime(appointment.appointment_date);
+      return NextResponse.json(
+        {
+          success: false,
+          code: "JOIN_WINDOW_CLOSED",
+          opensAt: joinState.openAtMs ? new Date(joinState.openAtMs).toISOString() : null,
+          serverNow: new Date(nowMs).toISOString(),
+          error:
+            joinState.reason ||
+            `You can join this consultation at ${openTime} (5 minutes before scheduled time).`,
+        },
+        { status: 403 }
+      );
+    }
+
+    const nowIso = new Date(nowMs).toISOString();
     const roomChannel =
-      parseAppointmentNotes(appointment.notes).meta.roomChannel || deriveSignedRoomChannel(appointment.id);
+      parseAppointmentNotes(appointment.notes).meta.roomChannel ||
+      deriveSignedRoomChannel(appointment.id);
+    let nextStatus = appointment.status;
+    let resolvedWaiting = false;
+
     const saved = await saveNotes(supabaseAdmin, appointmentId, (notes) => {
       const current = parseAppointmentNotes(notes);
       current.meta.roomChannel = roomChannel;
+      current.meta.meetingSessionId = current.meta.meetingSessionId || crypto.randomUUID();
       if (role === "patient") {
         current.meta.patientJoinedAt = current.meta.patientJoinedAt || nowIso;
+        if (!current.meta.doctorJoinedAt) {
+          current.meta.waitingStartedAt = current.meta.waitingStartedAt || nowIso;
+          if (appointment.status === "pending" || appointment.status === "confirmed") {
+            nextStatus = "waiting_for_doctor";
+          }
+        } else if (appointment.status === "temporarily_disconnected") {
+          nextStatus = "in_progress";
+        } else if (appointment.status === "waiting_for_doctor") {
+          nextStatus = "in_progress";
+          current.meta.callStartedAt = current.meta.callStartedAt || nowIso;
+        }
       } else {
         current.meta.doctorJoinedAt = current.meta.doctorJoinedAt || nowIso;
+        delete current.meta.doctorTemporarilyLeftAt;
+        if (current.meta.patientJoinedAt) {
+          nextStatus = "in_progress";
+          current.meta.callStartedAt = current.meta.callStartedAt || nowIso;
+          resolvedWaiting = true;
+        }
       }
       return serializeAppointmentNotes(current.cleanNotes, current.meta);
     });
+
+    if (nextStatus !== appointment.status) {
+      await supabaseAdmin
+        .from("appointments")
+        .update({ status: nextStatus, updated_at: nowIso })
+        .eq("id", appointmentId);
+    }
+    if (resolvedWaiting) {
+      await resolveNotificationsForAppointment(supabaseAdmin, appointment.id, [
+        "patient_waiting",
+      ]).catch(() => {});
+    }
     const { meta } = parseAppointmentNotes(saved);
 
     const [{ data: patientProf }, { data: apptDoctor }] = await Promise.all([
@@ -242,14 +313,18 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      serverNow: nowIso,
       appointmentId: appointment.id,
       role,
       roomChannel,
+      meetingSessionId: meta.meetingSessionId,
       scheduledAt: appointment.appointment_date,
-      status: appointment.status,
+      status: nextStatus,
       approved: Boolean(meta.roomApprovedAt),
       patientJoined: Boolean(meta.patientJoinedAt),
       doctorJoined: Boolean(meta.doctorJoinedAt),
+      waitingStartedAt: meta.waitingStartedAt || null,
+      callStartedAt: meta.callStartedAt || null,
       localDisplayName: role === "doctor" ? doctorName : patientName,
       remoteDisplayName: role === "doctor" ? patientName : doctorName,
       remoteSpecialty: apptDoctor?.specialization || null,
@@ -367,11 +442,24 @@ export async function PATCH(req: NextRequest) {
         throw new SignalError(`Unsupported action: ${action}`, 400);
       }
 
+      if (action === "approve_patient") {
+        delete meta.doctorTemporarilyLeftAt;
+      }
       return serializeAppointmentNotes(cleanNotes, meta);
     };
 
     const saved = await saveNotes(supabaseAdmin, appointmentId, applyAction);
     const { meta } = parseAppointmentNotes(saved);
+
+    if (action === "approve_patient" && meta.patientJoinedAt) {
+      await supabaseAdmin
+        .from("appointments")
+        .update({ status: "in_progress", updated_at: nowIso })
+        .eq("id", appointmentId);
+      await resolveNotificationsForAppointment(supabaseAdmin, appointment.id, [
+        "patient_waiting",
+      ]).catch(() => {});
+    }
 
     return NextResponse.json({
       success: true,

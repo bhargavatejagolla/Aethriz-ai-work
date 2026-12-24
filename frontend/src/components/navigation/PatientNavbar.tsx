@@ -12,6 +12,7 @@ import {
   UserProfile,
 } from "@/lib/auth";
 import { useDismiss } from "@/hooks/useDismiss";
+import NotificationBell from "./NotificationBell";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export type PatientNavTab =
@@ -133,9 +134,12 @@ export default function PatientNavbar({ activeTab }: Props) {
           ))}
         </div>
 
-        {/* Right Action: Profile & Logout */}
+        {/* Right Action: Notifications, Profile & Logout */}
         <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
           <LanguagePicker compact />
+
+          {/* Actionable Notifications Bell (with × dismiss & reschedule requests) */}
+          <NotificationBell role="patient" />
 
           {/* User Profile Pill Capsule */}
           <Link

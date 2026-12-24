@@ -3,7 +3,16 @@
 import { getSession } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
-export type DoctorAppointmentStatus = "pending" | "confirmed" | "completed" | "cancelled";
+export type DoctorAppointmentStatus =
+  | "pending"
+  | "confirmed"
+  | "waiting_for_doctor"
+  | "in_progress"
+  | "temporarily_disconnected"
+  | "reschedule_requested"
+  | "rescheduled"
+  | "completed"
+  | "cancelled";
 
 export interface WorkspacePatient {
   id: string;

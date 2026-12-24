@@ -3,8 +3,15 @@ import { vitalsSeverity } from "@backend/lib/safety";
 import { NextRequest, NextResponse } from "next/server";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 import { requireDoctor } from "@backend/lib/authGuard";
+import {
+  parseAppointmentNotes,
+  serializeAppointmentNotes,
+  shouldAutoMarkRescheduled,
+  RESCHEDULED_NOTIFICATION_MESSAGE,
+} from "@/lib/appointmentAttendance";
+import { processDueWaitingAlerts } from "@backend/lib/consultationNotifications";
 
-type AppointmentStatus = "pending" | "confirmed" | "completed" | "cancelled";
+type AppointmentStatus = "pending" | "confirmed" | "completed" | "cancelled" | "rescheduled";
 
 interface PatientRow {
   id: string;
@@ -195,20 +202,59 @@ export async function GET(req: NextRequest) {
         .order("created_at", { ascending: false }),
     ]);
 
-    const rawAppts = ((apptsRes.data || []) as Array<Record<string, unknown>>).map((a) => ({
-      id: String(a.id || ""),
-      patient_id: String(a.patient_id || a.user_id || ""),
-      doctor_id: String(a.doctor_id || ""),
-      appointment_date: String(a.appointment_date || a.scheduled_at || a.created_at || ""),
-      status: String(a.status || "confirmed"),
-      type:
-        a.type === "offline" || String(a.notes || "").toLowerCase().includes("in-clinic")
-          ? "offline"
-          : "online",
-      notes: String(a.notes || ""),
-      created_at: String(a.created_at || ""),
-      updated_at: String(a.updated_at || a.created_at || ""),
-    })).sort((a, b) => a.appointment_date.localeCompare(b.appointment_date));
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const syncedRawAppts = await Promise.all(
+      ((apptsRes.data || []) as Array<Record<string, unknown>>).map(async (a) => {
+        const mapped = {
+          id: String(a.id || ""),
+          patient_id: String(a.patient_id || a.user_id || ""),
+          doctor_id: String(a.doctor_id || ""),
+          appointment_date: String(a.appointment_date || a.scheduled_at || a.created_at || ""),
+          status: String(a.status || "confirmed"),
+          type:
+            a.type === "offline" || String(a.notes || "").toLowerCase().includes("in-clinic")
+              ? "offline"
+              : "online",
+          notes: String(a.notes || ""),
+          created_at: String(a.created_at || ""),
+          updated_at: String(a.updated_at || a.created_at || ""),
+        };
+
+        if (
+          mapped.id &&
+          shouldAutoMarkRescheduled({
+            scheduledAt: mapped.appointment_date,
+            status: mapped.status,
+            notes: mapped.notes,
+            nowMs,
+          })
+        ) {
+          const { cleanNotes, meta } = parseAppointmentNotes(mapped.notes);
+          const nextNotes = serializeAppointmentNotes(cleanNotes, {
+            ...meta,
+            autoRescheduledAt: meta.autoRescheduledAt || nowIso,
+            rescheduledMessage: RESCHEDULED_NOTIFICATION_MESSAGE,
+            missedBy:
+              meta.missedBy ||
+              (meta.doctorJoinedAt && !meta.patientJoinedAt ? "patient" : "doctor"),
+          });
+          await supabaseAdmin
+            .from("appointments")
+            .update({ status: "rescheduled", notes: nextNotes, updated_at: nowIso })
+            .eq("id", mapped.id);
+          return { ...mapped, status: "rescheduled", notes: nextNotes };
+        }
+        return mapped;
+      })
+    );
+
+    // Run server-side 10-min waiting alert check whenever doctor workspace loads
+    await processDueWaitingAlerts(supabaseAdmin, nowMs).catch(() => {});
+
+    const rawAppts = syncedRawAppts.sort((a, b) =>
+      a.appointment_date.localeCompare(b.appointment_date)
+    );
 
     const consultedPatientIds = Array.from(
       new Set(rawAppts.map((a) => a.patient_id).filter(Boolean))

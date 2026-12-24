@@ -5,7 +5,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import {
+  CalendarClock,
   CheckCircle2,
+  Clock,
   Mic,
   MicOff,
   MonitorOff,
@@ -23,6 +25,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { VideoSignalingState } from "@/lib/appointmentAttendance";
 import { DoctorFeedbackForm } from "./DoctorFeedbackModal";
+import DoctorRescheduleModal from "./DoctorRescheduleModal";
 
 interface ConsultationVideoRoomProps {
   appointmentId: string;
@@ -72,7 +75,10 @@ type SignalPayload =
     from: "patient" | "doctor";
     candidate: RTCIceCandidateInit;
   }
-  | { type: "hangup"; from: "patient" | "doctor"; completed?: boolean };
+  | { type: "hangup"; from: "patient" | "doctor"; completed?: boolean }
+  | { type: "doctor-temp-left"; from: "doctor" }
+  | { type: "meeting-completed"; from: "doctor" }
+  | { type: "reschedule-requested"; from: "doctor"; reason: string; category?: string };
 
 export default function ConsultationVideoRoom({
   appointmentId,
@@ -98,6 +104,18 @@ export default function ConsultationVideoRoom({
   const [retryCounter, setRetryCounter] = useState(0);
   const [ending, setEnding] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [scheduledAtIso, setScheduledAtIso] = useState<string>("");
+  const [waitingStartedAtIso, setWaitingStartedAtIso] = useState<string | null>(null);
+  const [waitingSec, setWaitingSec] = useState(0);
+  const [doctorTempLeft, setDoctorTempLeft] = useState(false);
+  const [showDoctorExitDialog, setShowDoctorExitDialog] = useState(false);
+  const [showConfirmEndMeeting, setShowConfirmEndMeeting] = useState(false);
+  const [showDoctorRescheduleModal, setShowDoctorRescheduleModal] = useState(false);
+  const [rescheduleAlert, setRescheduleAlert] = useState<{
+    reason: string;
+    category?: string;
+  } | null>(null);
+  const [completionBanner, setCompletionBanner] = useState<string | null>(null);
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -505,6 +523,19 @@ export default function ConsultationVideoRoom({
     return () => window.clearInterval(t);
   }, [approved, callStatus, showFeedback]);
 
+  // Waiting room duration timer anchored to server waitingStartedAt (survives refreshes!)
+  useEffect(() => {
+    if (!waitingStartedAtIso || approved || callStatus === "error" || rescheduleAlert) {
+      return;
+    }
+    const startMs = new Date(waitingStartedAtIso).getTime();
+    if (Number.isNaN(startMs)) return;
+    const tick = () => setWaitingSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [waitingStartedAtIso, approved, callStatus, rescheduleAlert]);
+
   useEffect(() => {
     attachLocalStream();
   }, [attachLocalStream, approved, callStatus, camOff, screenSharing]);
@@ -559,6 +590,13 @@ export default function ConsultationVideoRoom({
         initialApproved = Boolean(json.approved);
         initialPatientJoined = Boolean(json.patientJoined);
         initialSignaling = (json.videoSignaling as VideoSignalingState) || null;
+        if (!cancelled) {
+          setScheduledAtIso(String(json.scheduledAt || ""));
+          if (typeof json.waitingStartedAt === "string" && json.waitingStartedAt) {
+            setWaitingStartedAtIso(json.waitingStartedAt);
+          }
+          setDoctorTempLeft(json.status === "temporarily_disconnected");
+        }
       } catch (err: unknown) {
         if (!cancelled) {
           setCallStatus("error");
@@ -735,9 +773,35 @@ export default function ConsultationVideoRoom({
               return;
             }
 
+            if (sig.type === "doctor-temp-left" && cfg.role === "patient") {
+              cleanupPeerOnly();
+              setDoctorTempLeft(true);
+              setCallStatus("waiting");
+              return;
+            }
+
+            if (sig.type === "meeting-completed") {
+              cleanupPeerOnly();
+              if (cfg.role === "patient") {
+                setCompletionBanner("Your consultation has been completed successfully.");
+                completeForPatientWithFeedback();
+              }
+              return;
+            }
+
+            if (sig.type === "reschedule-requested" && cfg.role === "patient") {
+              cleanupPeerOnly();
+              setRescheduleAlert({
+                reason: sig.reason,
+                category: sig.category,
+              });
+              return;
+            }
+
             if (sig.type === "hangup") {
               cleanupPeerOnly();
               if (cfg.role === "patient" && sig.completed) {
+                setCompletionBanner("Your consultation has been completed successfully.");
                 completeForPatientWithFeedback();
               } else {
                 setCallStatus("waiting");
@@ -784,6 +848,7 @@ export default function ConsultationVideoRoom({
 
           if (pollJson.status === "completed") {
             if (cfg.role === "patient") {
+              setCompletionBanner("Your consultation has been completed successfully.");
               completeForPatientWithFeedback();
             } else {
               closingRef.current = true;
@@ -791,6 +856,27 @@ export default function ConsultationVideoRoom({
               onCloseRef.current();
             }
             return;
+          }
+
+          if (pollJson.status === "reschedule_requested" && cfg.role === "patient") {
+            cleanupPeerOnly();
+            setRescheduleAlert({
+              reason:
+                String(pollJson.rescheduleReason || "").trim() ||
+                "Your doctor is currently unavailable and has requested that you select another appointment time.",
+              category: pollJson.rescheduleReasonCategory || undefined,
+            });
+            return;
+          }
+
+          if (pollJson.status === "temporarily_disconnected" && cfg.role === "patient") {
+            setDoctorTempLeft(true);
+          } else if (pollJson.status === "in_progress") {
+            setDoctorTempLeft(false);
+          }
+
+          if (typeof pollJson.waitingStartedAt === "string" && pollJson.waitingStartedAt) {
+            setWaitingStartedAtIso(pollJson.waitingStartedAt);
           }
 
           if (cfg.role === "doctor" && pollJson.patientJoined) {
@@ -1099,15 +1185,87 @@ export default function ConsultationVideoRoom({
     }
   };
 
-  const handleEndCall = async (markCompleted = false) => {
+  const handleDoctorTempExit = async () => {
     if (ending) return;
     setEnding(true);
+    setShowDoctorExitDialog(false);
     closingRef.current = true;
+    sendSignal({ type: "doctor-temp-left", from: "doctor" });
+    cleanupAll();
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      await fetch("/api/appointments", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          appointmentId,
+          action: "doctor_end_call",
+        }),
+      });
+      onCallUpdatedRef.current?.();
+    } catch {
+      // non-fatal
+    } finally {
+      onClose();
+    }
+  };
 
+  const handleDoctorPermanentEndMeeting = async () => {
+    if (ending) return;
+    setEnding(true);
+    setShowConfirmEndMeeting(false);
+    setShowDoctorExitDialog(false);
+    closingRef.current = true;
+    sendSignal({ type: "meeting-completed", from: "doctor" });
+    sendSignal({ type: "hangup", from: "doctor", completed: true });
+    cleanupAll();
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const res = await fetch("/api/appointments", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          appointmentId,
+          action: "doctor_end_meeting",
+          durationSec: elapsedSec,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEnding(false);
+        closingRef.current = false;
+        setCallStatus("error");
+        setErrorMsg(
+          json?.error ||
+            "Cannot complete meeting unless both patient and doctor have attended."
+        );
+        return;
+      }
+      onCallUpdatedRef.current?.();
+      setCompletionBanner("Consultation completed successfully.");
+      window.setTimeout(() => onClose(), 900);
+    } catch {
+      onClose();
+    }
+  };
+
+  const handleEndCall = async (markCompleted = false) => {
+    if (ending) return;
     const activeRole = configRef.current?.role || role;
+    if (activeRole === "doctor" && !markCompleted) {
+      setShowDoctorExitDialog(true);
+      return;
+    }
+    if (activeRole === "doctor" && markCompleted) {
+      setShowConfirmEndMeeting(true);
+      return;
+    }
+
+    setEnding(true);
+    closingRef.current = true;
     const wasConnected =
       reportedConnectedRef.current || remoteConnected || callStatus === "connected";
-    sendSignal({ type: "hangup", from: activeRole, completed: markCompleted });
+    sendSignal({ type: "hangup", from: activeRole, completed: false });
     cleanupAll();
 
     try {
@@ -1117,9 +1275,9 @@ export default function ConsultationVideoRoom({
         headers,
         body: JSON.stringify({
           appointmentId,
-          action: "end_call",
+          action: approvedRef.current ? "end_call" : "patient_leave_call",
           durationSec: elapsedSec,
-          markCompleted,
+          markCompleted: false,
         }),
       });
       onCallUpdatedRef.current?.();
@@ -1137,6 +1295,8 @@ export default function ConsultationVideoRoom({
 
   const mins = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
   const secs = String(elapsedSec % 60).padStart(2, "0");
+  const waitMins = String(Math.floor(waitingSec / 60)).padStart(2, "0");
+  const waitSecs = String(waitingSec % 60).padStart(2, "0");
   const displayRemoteName = sessionConfig?.remoteDisplayName || remoteName;
   const effectiveRole = sessionConfig?.role || role;
   const isWaitingForApproval = callStatus !== "authorizing" && callStatus !== "error" && !approved;
@@ -1242,19 +1402,30 @@ export default function ConsultationVideoRoom({
               </button>
             )}
 
-            {effectiveRole === "doctor" && approved && callStatus !== "error" && (
+            {effectiveRole === "doctor" && callStatus !== "error" && !completionBanner && (
               <button
                 type="button"
-                disabled={ending}
-                onClick={() => void handleEndCall(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+                onClick={() => setShowDoctorRescheduleModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-xs font-semibold transition-colors cursor-pointer"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Complete &amp; End</span>
+                <CalendarClock className="w-3.5 h-3.5" />
+                <span>Reschedule</span>
               </button>
             )}
 
-            {!showFeedback && (
+            {effectiveRole === "doctor" && approved && callStatus !== "error" && !completionBanner && (
+              <button
+                type="button"
+                disabled={ending}
+                onClick={() => setShowConfirmEndMeeting(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>End Meeting</span>
+              </button>
+            )}
+
+            {!showFeedback && !completionBanner && (
               <button
                 type="button"
                 disabled={ending}
@@ -1264,10 +1435,10 @@ export default function ConsultationVideoRoom({
                 <PhoneOff className="w-3.5 h-3.5" />
                 <span>
                   {effectiveRole === "patient" && !approved
-                    ? "Leave Lobby"
+                    ? "Leave Call"
                     : effectiveRole === "doctor"
-                      ? "Leave"
-                      : "End Call"}
+                      ? "End Call"
+                      : "Leave Call"}
                 </span>
               </button>
             )}
@@ -1340,12 +1511,28 @@ export default function ConsultationVideoRoom({
 
                   {isWaitingForApproval ? (
                     effectiveRole === "patient" ? (
-                      <div className="mt-2 space-y-1.5 max-w-sm">
+                      <div className="mt-2 space-y-2 max-w-sm">
                         <p className="text-sm font-semibold text-amber-300">
-                          Waiting for doctor to approve
+                          Waiting for your doctor to join...
                         </p>
+                        {scheduledAtIso && (
+                          <p className="text-xs text-slate-300">
+                            Scheduled:{" "}
+                            {new Date(scheduledAtIso).toLocaleTimeString("en-IN", {
+                              hour: "numeric",
+                              minute: "2-digit",
+                              hour12: true,
+                            })}
+                          </p>
+                        )}
+                        {waitingStartedAtIso && (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-mono text-amber-200">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>Waiting: {waitMins}:{waitSecs}</span>
+                          </span>
+                        )}
                         <p className="text-xs text-slate-400">
-                          Your consultation will begin as soon as {displayRemoteName} admits you. You can turn your mic or camera on/off below while waiting.
+                          Your consultation will begin as soon as {displayRemoteName} joins. You can keep your mic or camera ready below.
                         </p>
                       </div>
                     ) : (
@@ -1372,6 +1559,15 @@ export default function ConsultationVideoRoom({
                         </button>
                       </div>
                     )
+                  ) : doctorTempLeft && effectiveRole === "patient" ? (
+                    <div className="mt-2 space-y-1.5 max-w-sm">
+                      <p className="text-sm font-semibold text-amber-300">
+                        Your doctor has temporarily left the call. Please wait for them to reconnect.
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        Stay on this screen — your consultation will resume automatically when {displayRemoteName} rejoins.
+                      </p>
+                    </div>
                   ) : (
                     <p className="text-xs text-slate-400 mt-1 max-w-sm">
                       {remoteConnected
@@ -1478,6 +1674,181 @@ export default function ConsultationVideoRoom({
           )}
         </div>
       </motion.div>
+
+      {/* Completion Confirmation Banner */}
+      {completionBanner && !showFeedback && (
+        <div className="fixed inset-0 z-[10001] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white text-[#1D1F22] rounded-3xl p-6 max-w-sm w-full text-center space-y-3 shadow-2xl">
+            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-bold">{completionBanner}</h3>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2.5 rounded-full bg-[#1D1F22] text-white text-xs font-semibold cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Doctor Exit Dialog — Option 1: End Call vs Option 2: End Meeting */}
+      {showDoctorExitDialog && (
+        <div
+          className="fixed inset-0 z-[10001] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="How would you like to leave the consultation?"
+        >
+          <div className="bg-white text-[#1D1F22] rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h3 className="text-base font-bold">
+              How would you like to leave the consultation?
+            </h3>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => void handleDoctorTempExit()}
+                className="w-full text-left p-4 rounded-2xl border border-slate-200 hover:border-amber-300 hover:bg-amber-50/60 transition-colors cursor-pointer space-y-1"
+              >
+                <p className="text-sm font-bold text-[#1D1F22]">End Call</p>
+                <p className="text-xs text-[#64748B]">
+                  Leave the call temporarily. You can rejoin this consultation.
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDoctorExitDialog(false);
+                  setShowConfirmEndMeeting(true);
+                }}
+                className="w-full text-left p-4 rounded-2xl border border-rose-200 hover:bg-rose-50/80 transition-colors cursor-pointer space-y-1"
+              >
+                <p className="text-sm font-bold text-[#C8161F]">End Meeting</p>
+                <p className="text-xs text-[#64748B]">
+                  End the consultation for everyone and mark the appointment as completed.
+                </p>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowDoctorExitDialog(false)}
+              className="w-full py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#1D1F22] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Final Confirmation for Permanent End Meeting */}
+      {showConfirmEndMeeting && (
+        <div
+          className="fixed inset-0 z-[10002] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm End Meeting"
+        >
+          <div className="bg-white text-[#1D1F22] rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h3 className="text-base font-bold">End Meeting Permanently?</h3>
+            <p className="text-xs text-[#545B61] leading-relaxed">
+              Are you sure you want to end this consultation? This action will complete the appointment and disconnect all participants.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowConfirmEndMeeting(false)}
+                className="px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#1D1F22] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={ending}
+                onClick={() => void handleDoctorPermanentEndMeeting()}
+                className="px-5 py-2.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+              >
+                {ending ? "Ending…" : "Confirm End Meeting"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Patient Modal when Doctor Requests Emergency Reschedule */}
+      {rescheduleAlert && effectiveRole === "patient" && (
+        <div
+          className="fixed inset-0 z-[10002] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Your Doctor Has Requested a Reschedule"
+        >
+          <div className="bg-white text-[#1D1F22] rounded-[28px] max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                <CalendarClock className="w-5 h-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-bold">
+                  Your Doctor Has Requested a Reschedule
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Your doctor is currently unavailable and has requested that you select another appointment time.
+                </p>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs space-y-1">
+              {rescheduleAlert.category && (
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                  {rescheduleAlert.category}
+                </p>
+              )}
+              <p className="text-[#1D1F22] font-medium leading-relaxed">
+                &ldquo;{rescheduleAlert.reason}&rdquo;
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onCallUpdatedRef.current?.();
+                  onClose();
+                }}
+                className="px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#1D1F22] cursor-pointer"
+              >
+                Reschedule Later
+              </button>
+              <a
+                href="/booking"
+                className="px-5 py-2.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-xs font-semibold"
+              >
+                Choose New Time
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Doctor Emergency Reschedule Modal right inside the room */}
+      <DoctorRescheduleModal
+        open={showDoctorRescheduleModal}
+        appointmentId={appointmentId}
+        patientName={displayRemoteName}
+        scheduledAt={scheduledAtIso}
+        onClose={() => setShowDoctorRescheduleModal(false)}
+        onSubmitted={(reason, category) => {
+          sendSignal({
+            type: "reschedule-requested",
+            from: "doctor",
+            reason,
+            category,
+          });
+          cleanupAll();
+          onCallUpdatedRef.current?.();
+          onClose();
+        }}
+      />
     </motion.div>
   );
 
