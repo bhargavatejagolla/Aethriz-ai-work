@@ -1,14 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import { Inter_Tight, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import LanguageTranslator from "@/components/common/LanguageTranslator";
 import { AuthProvider } from "@/context/AuthContext";
 import AuthRouteGuard from "@/components/auth/AuthRouteGuard";
+import KeepEarlyInput from "@/components/common/KeepEarlyInput";
+
+// Self-hosted at build time: no render-blocking request to Google, and size-matched fallbacks avoid layout shift.
+const interTight = Inter_Tight({ subsets: ["latin"], variable: "--font-inter-tight", display: "swap" });
+const jetBrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap", preload: false });
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
+  // Lets env(safe-area-inset-*) report real values, and shrinks the layout when Android's keyboard opens.
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   themeColor: "#DC2626",
 };
 
@@ -16,13 +25,8 @@ export const metadata: Metadata = {
   title: "AETHRIZ — Intelligent Health, Personalized",
   description: "Next-generation healthcare intelligence platform by Aethriz AI Healthcare And Advanced Research Private Limited. Real-time multi-modal diagnostics, 3D anatomical exploration, and clinical telehealth.",
   icons: {
-    icon: [
-      { url: "/brand/aethriz-hero-logo.png", sizes: "32x32", type: "image/png" },
-      { url: "/brand/aethriz-hero-logo.png", sizes: "any" },
-    ],
-    apple: [
-      { url: "/brand/aethriz-hero-logo.png", sizes: "180x180", type: "image/png" },
-    ],
+    icon: [{ url: "/favicon.png", type: "image/png" }],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
@@ -32,15 +36,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className="h-full scroll-smooth" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="en" data-scroll-behavior="smooth" className={`${interTight.variable} ${jetBrainsMono.variable} h-full scroll-smooth`} suppressHydrationWarning>
       <body
         suppressHydrationWarning
         className="min-h-full flex flex-col font-sans bg-[#F1F5F9] text-[#1D1F22] antialiased selection:bg-[#E3202B] selection:text-white relative"
@@ -51,6 +47,7 @@ export default function RootLayout({
         <AuthProvider>
           <AuthRouteGuard>{children}</AuthRouteGuard>
         </AuthProvider>
+        <KeepEarlyInput />
       </body>
     </html>
   );

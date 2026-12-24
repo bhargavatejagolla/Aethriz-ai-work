@@ -84,6 +84,8 @@ export default function AnatomyScene({ atlas, state, onSelect, onProgress, onErr
     controls.maxDistance = 8;
     controls.maxPolarAngle = Math.PI * 0.96;
     controls.update();
+    // OrbitControls sets touch-action: none, which would stop a phone from scrolling past the canvas.
+    renderer.domElement.style.touchAction = 'pan-y';
     controls.addEventListener('change', () => {
       dirty = true;
     });
@@ -760,7 +762,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.12, 0.18), partSelected * 
   return (
     <div className="w-full h-full relative" ref={host}>
       {chunkPct < 100 && (
-        <div className="absolute top-3 left-3 z-20 flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200 shadow-xs pointer-events-none">
+        <div className="absolute top-16 left-2 md:top-3 md:left-3 z-20 flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-200 shadow-xs pointer-events-none">
           <div className="w-3 h-3 rounded-full border-2 border-[#E3202B]/30 border-t-[#E3202B] animate-spin" />
           <span className="text-[11px] font-semibold text-[#1D1F22]">
             Streaming {isNativeFemaleAtlas ? 'Female' : 'Male'} Atlas ({chunkPct}%)

@@ -64,12 +64,12 @@ export default function PatientSummaryCard({ patient }: { patient: SummaryPatien
     <div className="rounded-2xl border border-rose-200/80 bg-gradient-to-br from-rose-50/60 via-white to-slate-50/60 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="w-7 h-7 rounded-xl bg-rose-100 text-[#E3202B] flex items-center justify-center flex-shrink-0">
+          <span className="w-7 h-7 rounded-xl bg-rose-100 text-[#C8161F] flex items-center justify-center flex-shrink-0">
             <Sparkles className="w-3.5 h-3.5" />
           </span>
           <div>
             <p className="text-xs font-bold text-[#1D1F22]">One-Click Clinical Summary</p>
-            <p className="text-[11px] text-[#64748B]">
+            <p className="text-[11px] text-[#586577]">
               Vitals, allergies &amp; medical history brief
             </p>
           </div>
@@ -101,7 +101,7 @@ export default function PatientSummaryCard({ patient }: { patient: SummaryPatien
         </button>
       </div>
 
-      {error && <p className="text-xs text-[#E3202B] font-medium">{error}</p>}
+      {error && <p className="text-xs text-[#C8161F] font-medium">{error}</p>}
 
       {summary && (
         <div className="rounded-xl bg-white border border-slate-200/80 p-3.5 space-y-2 text-xs">

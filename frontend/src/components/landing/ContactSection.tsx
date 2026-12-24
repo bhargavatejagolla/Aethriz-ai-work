@@ -45,11 +45,11 @@ export default function ContactSection() {
   return (
     <section id="contact-section" className="py-12 relative z-10 scroll-mt-24">
       <ScrollReveal>
-        <div className="glass-panel p-6 sm:p-10 rounded-3xl border border-red-100 shadow-xl space-y-8">
+        <div className="glass-panel p-4 sm:p-10 rounded-3xl border border-red-100 shadow-xl space-y-8">
           <div className="max-w-3xl space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <AethrizLogo variant="full" size="sm" />
-              <span className="text-[10px] font-mono font-bold text-[#FF243F] uppercase tracking-widest bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
+              <span className="text-[11px] font-mono font-bold text-[#C8161F] uppercase tracking-widest bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
                 CLINICAL INQUIRIES &amp; PARTNERSHIPS
               </span>
             </div>
@@ -64,13 +64,13 @@ export default function ContactSection() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
           {/* Left Column: Official Registered Corporate Information */}
           <div className="space-y-6">
-            <div className="bg-white/80 p-6 rounded-2xl border border-gray-200 space-y-4 shadow-sm relative overflow-hidden group">
-              <div className="flex items-center justify-between">
+            <div className="bg-white/80 p-5 sm:p-6 rounded-2xl border border-gray-200 space-y-4 shadow-sm relative overflow-hidden group">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-gray-900 font-mono uppercase tracking-wider flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-red-600" />
+                  <MapPin className="w-4 h-4 flex-shrink-0 text-red-600" />
                   <span>Registered Headquarters</span>
                 </h3>
-                <span className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
+                <span className="flex items-center gap-1.5 text-[11px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
                   <span>20.4625° N, 85.8828° E</span>
                 </span>
@@ -80,9 +80,9 @@ export default function ContactSection() {
                 1st Floor, Jagabandhu Lane, Darkhapatna,<br />
                 Cuttack, Odisha - 753013, India
               </p>
-              <div className="flex items-center justify-between text-[11px] font-mono pt-1 border-t border-gray-100">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-mono pt-1 border-t border-gray-100">
                 <span className="text-red-600 font-semibold">Ref. No: AAHAAR/NTC/2026-27/02</span>
-                <span className="text-gray-500 text-[10px]">Primary Research Cluster</span>
+                <span className="text-gray-500 text-[11px]">Primary Research Cluster</span>
               </div>
             </div>
 
@@ -92,7 +92,7 @@ export default function ContactSection() {
                   <Phone className="w-4 h-4" />
                 </div>
                 <div className="text-xs font-bold text-gray-900">Direct Telephone</div>
-                <a href="tel:+917852982003" className="text-xs font-mono text-red-600 hover:underline block font-semibold">
+                <a href="tel:+917852982003" className="tap flex items-center text-xs font-mono text-red-700 hover:underline font-semibold">
                   +91 7852982003
                 </a>
               </div>
@@ -102,7 +102,7 @@ export default function ContactSection() {
                   <Mail className="w-4 h-4" />
                 </div>
                 <div className="text-xs font-bold text-gray-900">Official Email</div>
-                <a href="mailto:aethriz.careers@gmail.com" className="text-xs font-mono text-red-600 hover:underline block font-semibold break-all">
+                <a href="mailto:aethriz.careers@gmail.com" className="tap flex items-center text-xs font-mono text-red-700 hover:underline font-semibold break-all">
                   aethriz.careers@gmail.com
                 </a>
               </div>
@@ -117,7 +117,7 @@ export default function ContactSection() {
           </div>
 
           {/* Right Column: Interactive Contact Form */}
-          <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+          <div className="bg-white p-5 sm:p-8 rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
             <AnimatePresence mode="wait">
             {submitted ? (
               <motion.div
@@ -204,10 +204,10 @@ export default function ContactSection() {
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-gray-700 font-bold mb-1 font-mono">
+                    <label htmlFor="landing-contactsection-full-name" className="block text-gray-700 font-bold mb-1 font-mono">
                       Full Name *
                     </label>
-                    <input
+                    <input id="landing-contactsection-full-name"
                       type="text"
                       required
                       value={formData.name}
@@ -219,10 +219,10 @@ export default function ContactSection() {
                   </div>
 
                   <div>
-                    <label className="block text-gray-700 font-bold mb-1 font-mono">
+                    <label htmlFor="landing-contactsection-email-address" className="block text-gray-700 font-bold mb-1 font-mono">
                       Email Address *
                     </label>
-                    <input
+                    <input id="landing-contactsection-email-address"
                       type="email"
                       required
                       value={formData.email}
@@ -236,10 +236,10 @@ export default function ContactSection() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-gray-700 font-bold mb-1 font-mono">
+                    <label htmlFor="landing-contactsection-phone-number" className="block text-gray-700 font-bold mb-1 font-mono">
                       Phone Number
                     </label>
-                    <input
+                    <input id="landing-contactsection-phone-number"
                       type="tel"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -250,10 +250,10 @@ export default function ContactSection() {
                   </div>
 
                   <div>
-                    <label className="block text-gray-700 font-bold mb-1 font-mono">
+                    <label htmlFor="landing-contactsection-inquiry-category" className="block text-gray-700 font-bold mb-1 font-mono">
                       Inquiry Category
                     </label>
-                    <select
+                    <select id="landing-contactsection-inquiry-category"
                       value={formData.subject}
                       onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                       suppressHydrationWarning
@@ -268,10 +268,10 @@ export default function ContactSection() {
                 </div>
 
                 <div>
-                  <label className="block text-gray-700 font-bold mb-1 font-mono">
+                  <label htmlFor="landing-contactsection-message-details" className="block text-gray-700 font-bold mb-1 font-mono">
                     Message Details *
                   </label>
-                  <textarea
+                  <textarea id="landing-contactsection-message-details"
                     rows={4}
                     required
                     value={formData.message}

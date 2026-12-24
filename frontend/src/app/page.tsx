@@ -1,19 +1,33 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import dynamic from "next/dynamic";
+import HeroBody from "@/components/anatomy/HeroBody";
 import { motion, AnimatePresence } from "framer-motion";
 import HomeNavbar from "@/components/navigation/HomeNavbar";
+import { usePauseOffscreenAnimations } from "@/hooks/usePauseOffscreenAnimations";
 
-const Hero3DAtlas = dynamic(
-  () => import("@/components/anatomy/Hero3DAtlas"),
-  { ssr: false }
-);
+const LANGUAGES = [
+  "English",
+  "हिन्दी",
+  "বাংলা",
+  "తెలుగు",
+  "मराठी",
+  "தமிழ்",
+  "ગુજરાતી",
+  "ಕನ್ನಡ",
+  "മലയാളം",
+  "ଓଡ଼ିଆ",
+  "ਪੰਜਾਬੀ",
+  "অসমীয়া",
+  "اردو",
+];
 
 export default function LandingPage() {
-  const [reveal, setReveal] = useState<number>(50);
+  const pageRef = useRef<HTMLDivElement>(null);
+  usePauseOffscreenAnimations(pageRef);
+  const [reveal, setReveal] = useState<number | null>(null);
   const [activeStep, setActiveStep] = useState<number>(4);
   const [hoveredStep, setHoveredStep] = useState<number | null>(null);
   const [formSubmitted, setFormSubmitted] = useState<boolean>(false);
@@ -61,9 +75,11 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="bg-[#F1F5F9] text-[#1D1F22] font-sans text-base leading-normal antialiased overflow-x-clip selection:bg-[#E3202B] selection:text-white min-h-screen pt-16 sm:pt-20">
+    <div ref={pageRef} className="bg-[#F1F5F9] text-[#1D1F22] font-sans text-base leading-normal antialiased overflow-x-clip selection:bg-[#E3202B] selection:text-white min-h-screen pt-20">
       {/* ============ UNIFIED FIXED GLASS NAVBAR ============ */}
       <HomeNavbar />
+
+      <main>
 
       {/* ============ HERO SECTION / OVERVIEW ============ */}
       <div id="top" className="scroll-mt-24" />
@@ -117,7 +133,7 @@ export default function LandingPage() {
               lifestyle guidance
             </span>{" "}
             — so you can make smarter daily choices, whatever your age, diet,{" "}
-            <span className="font-semibold text-[#C8161F]">language</span> or
+            <span className="font-semibold text-[#9F1018]">language</span> or
             location.
           </p>
 
@@ -127,7 +143,7 @@ export default function LandingPage() {
           >
             <Link
               href="/register"
-              className="ae-btn inline-flex items-center gap-2.5 min-h-[52px] px-8 rounded-full text-[#1D1F22] text-base font-medium shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7),0_10px_28px_rgba(227,32,43,0.16)]"
+              className="tap ae-btn inline-flex items-center gap-2.5 min-h-[52px] px-8 rounded-full text-[#1D1F22] text-base font-medium shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7),0_10px_28px_rgba(227,32,43,0.16)]"
               style={{
                 background:
                   "linear-gradient(100deg, #FFD3CF 0%, #F7E0EA 55%, #E9E4F5 100%)",
@@ -151,7 +167,7 @@ export default function LandingPage() {
 
             <Link
               href="#services"
-              className="ae-btn inline-flex items-center gap-2.5 min-h-[52px] pl-2.5 pr-6 rounded-full bg-white text-[#1D1F22] text-base shadow-xs"
+              className="tap ae-btn inline-flex items-center gap-2.5 min-h-[52px] pl-2.5 pr-6 rounded-full bg-white text-[#1D1F22] text-base shadow-xs"
             >
               <span className="w-[34px] h-[34px] rounded-full bg-[#1D1F22] text-white flex items-center justify-center">
                 <svg
@@ -228,26 +244,26 @@ export default function LandingPage() {
 
         {/* Right Column: Hero 3D Anatomy Visual */}
         <div
-          className="w-full lg:flex-1 lg:basis-[460px] min-w-0 relative h-[420px] sm:h-[540px] lg:h-[640px] flex items-center justify-center [perspective:1200px]"
+          className="w-full lg:flex-1 lg:basis-[460px] min-w-0 relative sm:h-[540px] lg:h-[640px] flex flex-col sm:flex-row items-center justify-center [perspective:1200px]"
         >
           {/* Radial Ambient Backing */}
           <div
-            className="ae-glow absolute w-[280px] sm:w-[440px] lg:w-[560px] h-[280px] sm:h-[440px] lg:h-[560px] rounded-full pointer-events-none"
+            className="ae-glow absolute max-sm:top-[60px] w-[280px] sm:w-[440px] lg:w-[560px] h-[280px] sm:h-[440px] lg:h-[560px] rounded-full pointer-events-none"
             style={{
               background:
                 "radial-gradient(circle at 50% 45%, rgba(255,196,190,0.7) 0%, rgba(233,228,245,0.5) 40%, rgba(241,245,249,0) 70%)",
             }}
           />
           <div
-            className="ae-ring absolute w-[270px] sm:w-[420px] lg:w-[540px] h-[270px] sm:h-[420px] lg:h-[540px] rounded-full border border-[rgba(29,31,34,0.10)] shadow-[0_0_0_18px_rgba(255,255,255,0.16)] pointer-events-none"
+            className="ae-ring absolute max-sm:top-[65px] w-[270px] sm:w-[420px] lg:w-[540px] h-[270px] sm:h-[420px] lg:h-[540px] rounded-full border border-[rgba(29,31,34,0.10)] shadow-[0_0_0_18px_rgba(255,255,255,0.16)] pointer-events-none"
           />
           <div
-            className="ae-ring2 absolute w-[220px] sm:w-[350px] lg:w-[450px] h-[220px] sm:h-[350px] lg:h-[450px] rounded-full border border-dashed border-[rgba(227,32,43,0.30)] pointer-events-none"
+            className="ae-ring2 absolute max-sm:top-[90px] w-[220px] sm:w-[350px] lg:w-[450px] h-[220px] sm:h-[350px] lg:h-[450px] rounded-full border border-dashed border-[rgba(227,32,43,0.30)] pointer-events-none"
           />
 
-          {/* Interactive 3D Anatomy Scene (Zero Buffering, Instant Mount) */}
+          {/* Fixed-size box: the still image and the 3D scene swap without moving the page. */}
           <div className="relative w-full h-[400px] sm:h-[520px] lg:h-[620px] z-10 flex items-center justify-center">
-            <Hero3DAtlas />
+            <HeroBody />
           </div>
 
           {/* Floating Spheres Accents */}
@@ -260,7 +276,7 @@ export default function LandingPage() {
             }}
           />
           <div
-            className="ae-float-c absolute bottom-[170px] left-[46px] w-10 h-10 rounded-full shadow-[0_18px_30px_rgba(0,0,0,0.22)]"
+            className="ae-float-c absolute max-sm:top-[190px] sm:bottom-[170px] left-3 sm:left-[46px] w-10 h-10 rounded-full shadow-[0_18px_30px_rgba(0,0,0,0.22)]"
             style={{
               background:
                 "radial-gradient(circle at 32% 28%, #8A8D93 0%, #2A2C30 34%, #0E0F11 80%)",
@@ -274,10 +290,11 @@ export default function LandingPage() {
             }}
           />
 
-          {/* Floating Glass Telemetry Cards */}
+          {/* Telemetry cards: a grid under the body on phones, floating around it from sm up */}
+          <div className="relative z-10 grid w-full grid-cols-2 gap-3 mt-3 sm:contents">
           {/* Card 1: Top Left - Health Score */}
           <div
-            className="ae-float-c ae-hide-sm absolute top-8 left-0 xl:-left-2 w-[212px] p-3.5 sm:p-4 rounded-[22px] flex items-center gap-3.5 border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px] leading-snug"
+            className="ae-float-c max-sm:col-span-2 sm:absolute top-8 left-0 xl:-left-2 sm:w-[212px] p-3.5 sm:p-4 rounded-[22px] flex items-center gap-3.5 border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px] leading-snug"
             style={{
               background:
                 "linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.52))",
@@ -323,7 +340,7 @@ export default function LandingPage() {
             </div>
             <div>
               <div className="font-medium text-[#1D1F22]">Health score</div>
-              <div className="text-[#6B7178] text-xs">Updated today</div>
+              <div className="text-[#5F656C] text-xs">Updated today</div>
               <div className="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#EAF6EF] text-[#1E7A4C] text-[11px] font-medium">
                 +4 this month
               </div>
@@ -332,7 +349,7 @@ export default function LandingPage() {
 
           {/* Card 2: Top Right - Live Heart Rate */}
           <div
-            className="ae-float-b absolute top-[120px] right-0 sm:right-2 xl:right-1 w-[196px] p-3.5 sm:p-4 rounded-[22px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px]"
+            className="ae-float-b min-w-0 sm:absolute top-[120px] right-2 xl:right-1 sm:w-[196px] p-3.5 sm:p-4 rounded-[22px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px]"
             style={{
               background:
                 "linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.52))",
@@ -340,7 +357,7 @@ export default function LandingPage() {
               WebkitBackdropFilter: "blur(18px) saturate(180%)",
             }}
           >
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-1.5">
               <span className="inline-flex items-center gap-2 font-medium text-[#1D1F22]">
                 <span className="w-[26px] h-[26px] rounded-lg bg-[#FFE3E1] flex items-center justify-center">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="#E3202B">
@@ -359,7 +376,7 @@ export default function LandingPage() {
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
               72{" "}
-              <span className="text-[13px] text-[#6B7178] tracking-normal">
+              <span className="text-[13px] text-[#5F656C] tracking-normal">
                 bpm
               </span>
             </div>
@@ -384,7 +401,7 @@ export default function LandingPage() {
 
           {/* Card 3: Bottom Right - Post-Meal Glucose */}
           <div
-            className="ae-float-c ae-hide-sm absolute top-[352px] right-0 sm:right-2 xl:right-1 w-[224px] p-3.5 sm:p-4 rounded-[22px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px]"
+            className="ae-float-c min-w-0 sm:absolute top-[352px] right-2 xl:right-1 sm:w-[224px] p-3.5 sm:p-4 rounded-[22px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px]"
             style={{
               background:
                 "linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.52))",
@@ -393,7 +410,7 @@ export default function LandingPage() {
               animationDelay: "-2.5s",
             }}
           >
-            <div className="flex justify-between items-center gap-2">
+            <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-1">
               <span className="font-medium text-[#1D1F22] whitespace-nowrap">
                 Post-meal glucose
               </span>
@@ -434,7 +451,7 @@ export default function LandingPage() {
                 strokeWidth="2"
               />
             </svg>
-            <div className="mt-1.5 flex items-center gap-1.5 text-[#6B7178] text-xs">
+            <div className="mt-1.5 flex items-center gap-1.5 text-[#5F656C] text-xs">
               <svg
                 width="14"
                 height="14"
@@ -453,7 +470,7 @@ export default function LandingPage() {
 
           {/* Card 4: Bottom Left - Multilingual Badge */}
           <div
-            className="ae-float absolute bottom-6 -left-6 flex items-center gap-2.5 p-2.5 pr-4 rounded-[18px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px] leading-snug"
+            className="ae-float max-sm:col-span-2 sm:absolute bottom-6 sm:-left-6 flex items-center gap-2.5 p-2.5 pr-4 rounded-[18px] border border-white/90 shadow-[0_22px_46px_rgba(29,31,34,0.10),inset_0_1px_0_#FFFFFF] text-[13px] leading-snug"
             style={{
               background:
                 "linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.52))",
@@ -468,8 +485,9 @@ export default function LandingPage() {
             <span>
               <span className="font-medium text-[#1D1F22]">हिन्दी में समझाएँ</span>
               <br />
-              <span className="text-[#6B7178]">Explained in your language</span>
+              <span className="text-[#5F656C]">Explained in your language</span>
             </span>
+          </div>
           </div>
         </div>
       </section>
@@ -479,7 +497,7 @@ export default function LandingPage() {
         aria-label="Languages supported"
         className="py-2 pb-20"
       >
-        <p className="m-0 mb-6 text-center text-sm text-[#6B7178]">
+        <p className="m-0 mb-6 text-center text-sm text-[#5F656C]">
           Built for every community in Bharat — 22+ languages supported
         </p>
         <div
@@ -492,36 +510,18 @@ export default function LandingPage() {
           }}
         >
           <div
-            className="ae-marquee flex w-max gap-14 pr-14 text-[26px] text-[#8A9097] tracking-tight whitespace-nowrap"
+            className="ae-marquee flex w-max gap-14 pr-14 motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:gap-x-8 motion-reduce:gap-y-3 motion-reduce:px-6 text-[26px] text-[#747B82] tracking-tight whitespace-nowrap"
             style={{ fontFamily: "'Inter Tight', 'Noto Sans', sans-serif" }}
           >
-            <span>English</span>
-            <span>हिन्दी</span>
-            <span>বাংলা</span>
-            <span>తెలుగు</span>
-            <span>मराठी</span>
-            <span>தமிழ்</span>
-            <span>ગુજરાતી</span>
-            <span>ಕನ್ನಡ</span>
-            <span>മലയാളം</span>
-            <span>ଓଡ଼ିଆ</span>
-            <span>ਪੰਜਾਬੀ</span>
-            <span>অসমীয়া</span>
-            <span>اردو</span>
-            {/* Duplicated for seamless loop */}
-            <span>English</span>
-            <span>हिन्दी</span>
-            <span>বাংলা</span>
-            <span>తెలుగు</span>
-            <span>मराठी</span>
-            <span>தமிழ்</span>
-            <span>ગુજરાતી</span>
-            <span>ಕನ್ನಡ</span>
-            <span>മലയാളം</span>
-            <span>ଓଡ଼ିଆ</span>
-            <span>ਪੰਜਾਬੀ</span>
-            <span>অসমীয়া</span>
-            <span>اردو</span>
+            {LANGUAGES.map((language) => (
+              <span key={language}>{language}</span>
+            ))}
+            {/* Repeated so the loop has no gap; hidden from screen readers and when motion is off. */}
+            {LANGUAGES.map((language) => (
+              <span key={`repeat-${language}`} aria-hidden="true" className="motion-reduce:hidden">
+                {language}
+              </span>
+            ))}
           </div>
         </div>
       </section>
@@ -533,9 +533,30 @@ export default function LandingPage() {
         id="action-plan"
         className="ae-rv max-w-[1240px] mx-auto px-6 scroll-mt-24"
       >
-        <div className="relative rounded-[40px] overflow-hidden bg-[#E9EDF1] shadow-[0_30px_60px_rgba(29,31,34,0.06)] select-none">
+        {/* Phones: jump straight to either side; the card below can still be dragged */}
+        <div role="group" aria-label="Compare views" className="sm:hidden mb-3 grid grid-cols-2 gap-1 p-1 rounded-full bg-[#E2E7ED]">
+          {[
+            { label: "Before", value: 100 },
+            { label: "After", value: 0 },
+          ].map((view) => (
+            <button
+              key={view.label}
+              type="button"
+              aria-pressed={reveal === view.value}
+              onClick={() => setReveal(view.value)}
+              className="rounded-full text-sm font-medium text-[#545B61] aria-pressed:bg-white aria-pressed:text-[#1D1F22] aria-pressed:shadow-xs"
+            >
+              {view.label}
+            </button>
+          ))}
+        </div>
+
+        <div
+          className="relative rounded-[28px] sm:rounded-[40px] overflow-hidden bg-[#E9EDF1] shadow-[0_30px_60px_rgba(29,31,34,0.06)] select-none [--reveal:86%] sm:[--reveal:50%] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[#C8161F]"
+          style={reveal === null ? undefined : ({ "--reveal": `${reveal}%` } as React.CSSProperties)}
+        >
           {/* BEFORE Layer (Lab Report) */}
-          <div className="p-8 sm:p-12 md:p-14 font-mono text-[#545B61]">
+          <div className="p-4 sm:p-12 md:p-14 font-mono text-[#545B61]">
             <div className="flex justify-between items-center h-10">
               <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/70 font-sans text-xs tracking-wider text-[#1D1F22]">
                 <svg
@@ -556,33 +577,33 @@ export default function LandingPage() {
               </span>
             </div>
 
-            <div className="mt-6 grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-9 items-center border-b border-[#D0D7DE] text-[11px] tracking-widest text-[#6B7178]">
-              <span>TEST</span>
+            <div className="mt-4 sm:mt-6 grid grid-cols-3 sm:grid-cols-[2fr_repeat(3,1fr)] gap-2 h-9 items-center border-b border-[#D0D7DE] text-[11px] tracking-widest text-[#5F656C]">
+              <span className="max-sm:hidden">TEST</span>
               <span>RESULT</span>
               <span>REF. RANGE</span>
               <span>FLAG</span>
             </div>
 
-            <div className="grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-19 items-center border-b border-[#D0D7DE] text-[15px]">
-              <span>3-Month Average Sugar (HbA1c)</span>
+            <div className="grid grid-cols-3 sm:grid-cols-[2fr_repeat(3,1fr)] gap-2 h-28 sm:h-19 content-center items-center border-b border-[#D0D7DE] text-[13px] sm:text-[15px]">
+              <span className="max-sm:col-span-3 max-sm:font-semibold max-sm:text-[#1D1F22]">3-Month Average Sugar (HbA1c)</span>
               <span>6.1 %</span>
               <span>4.0–5.6</span>
               <span className="text-[#C8161F] font-semibold">Medium</span>
             </div>
-            <div className="grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-19 items-center border-b border-[#D0D7DE] text-[15px]">
-              <span>Vitamin D Level</span>
+            <div className="grid grid-cols-3 sm:grid-cols-[2fr_repeat(3,1fr)] gap-2 h-28 sm:h-19 content-center items-center border-b border-[#D0D7DE] text-[13px] sm:text-[15px]">
+              <span className="max-sm:col-span-3 max-sm:font-semibold max-sm:text-[#1D1F22]">Vitamin D Level</span>
               <span>18.2 ng/mL</span>
               <span>30–100</span>
               <span className="text-[#9A5A00] font-semibold">Low</span>
             </div>
-            <div className="grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-19 items-center border-b border-[#D0D7DE] text-[15px]">
-              <span>Bad Cholesterol (LDL)</span>
+            <div className="grid grid-cols-3 sm:grid-cols-[2fr_repeat(3,1fr)] gap-2 h-28 sm:h-19 content-center items-center border-b border-[#D0D7DE] text-[13px] sm:text-[15px]">
+              <span className="max-sm:col-span-3 max-sm:font-semibold max-sm:text-[#1D1F22]">Bad Cholesterol (LDL)</span>
               <span>142 mg/dL</span>
               <span>&lt;100</span>
               <span className="text-[#C8161F] font-semibold">High</span>
             </div>
-            <div className="grid grid-cols-[2fr_repeat(3,1fr)] gap-2 h-19 items-center text-[15px]">
-              <span>Thyroid Level (TSH)</span>
+            <div className="grid grid-cols-3 sm:grid-cols-[2fr_repeat(3,1fr)] gap-2 h-28 sm:h-19 content-center items-center text-[13px] sm:text-[15px]">
+              <span className="max-sm:col-span-3 max-sm:font-semibold max-sm:text-[#1D1F22]">Thyroid Level (TSH)</span>
               <span>2.1 µIU/mL</span>
               <span>0.4–4.0</span>
               <span className="text-[#1E7A4C] font-semibold">Normal</span>
@@ -591,8 +612,7 @@ export default function LandingPage() {
 
           {/* AFTER Layer (Clipped View with AETHRIZ Actions) */}
           <div
-            className="absolute inset-0 bg-white p-8 sm:p-12 md:p-14"
-            style={{ clipPath: `inset(0 0 0 ${reveal}%)` }}
+            className="absolute inset-0 bg-white p-4 sm:p-12 md:p-14 [clip-path:inset(0_0_0_var(--reveal))]"
           >
             <div className="flex justify-end items-center h-10">
               <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FFE9E7] text-xs text-[#C8161F] tracking-wider font-semibold">
@@ -614,13 +634,13 @@ export default function LandingPage() {
               </span>
             </div>
 
-            <div className="mt-6 h-9 border-b border-[#EEF1F4] flex items-center text-[11px] tracking-widest text-[#6B7178] font-semibold">
+            <div className="mt-4 sm:mt-6 h-9 border-b border-[#EEF1F4] flex items-center text-[11px] tracking-widest text-[#5F656C] font-semibold">
               WHAT IT MEANS FOR YOU
             </div>
 
             {/* Insight 1: Blood Sugar */}
-            <div className="flex items-center gap-4 h-19 border-b border-[#EEF1F4]">
-              <span className="flex-none w-10 h-10 rounded-xl bg-[#FFF1F0] text-[#C8161F] flex items-center justify-center">
+            <div className="grid grid-cols-[auto_1fr] content-center justify-items-center gap-x-3 gap-y-1.5 sm:flex items-center sm:gap-4 h-28 sm:h-19 border-b border-[#EEF1F4]">
+              <span className="flex-none w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFF1F0] text-[#C8161F] flex items-center justify-center">
                 <svg
                   aria-hidden="true"
                   width="18"
@@ -635,22 +655,22 @@ export default function LandingPage() {
                   <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
                 </svg>
               </span>
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-[#1D1F22]">
+              <div className="max-sm:row-span-2 max-sm:justify-self-start flex-1 min-w-0 max-sm:leading-snug">
+                <div className="max-sm:text-sm font-medium text-[#1D1F22]">
                   Blood sugar is slightly above ideal
                 </div>
-                <div className="text-sm text-[#545B61]">
+                <div className="text-xs sm:text-sm text-[#545B61]">
                   Small, steady meal swaps that fit how you already eat.
                 </div>
               </div>
-              <span className="flex-none px-3 py-1 rounded-full bg-[#FFF1F0] text-[#C8161F] text-xs font-semibold">
+              <span className="max-sm:row-start-2 max-sm:col-start-1 flex-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#FFF1F0] text-[#C8161F] text-xs font-semibold">
                 Medium
               </span>
             </div>
 
             {/* Insight 2: Vitamin D */}
-            <div className="flex items-center gap-4 h-19 border-b border-[#EEF1F4]">
-              <span className="flex-none w-10 h-10 rounded-xl bg-[#FFF5E6] text-[#9A5A00] flex items-center justify-center">
+            <div className="grid grid-cols-[auto_1fr] content-center justify-items-center gap-x-3 gap-y-1.5 sm:flex items-center sm:gap-4 h-28 sm:h-19 border-b border-[#EEF1F4]">
+              <span className="flex-none w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFF5E6] text-[#9A5A00] flex items-center justify-center">
                 <svg
                   aria-hidden="true"
                   width="18"
@@ -666,20 +686,20 @@ export default function LandingPage() {
                   <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
                 </svg>
               </span>
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-[#1D1F22]">Vitamin D is low</div>
-                <div className="text-sm text-[#545B61]">
+              <div className="max-sm:row-span-2 max-sm:justify-self-start flex-1 min-w-0 max-sm:leading-snug">
+                <div className="max-sm:text-sm font-medium text-[#1D1F22]">Vitamin D is low</div>
+                <div className="text-xs sm:text-sm text-[#545B61]">
                   Everyday food and routine ideas, matched to your diet.
                 </div>
               </div>
-              <span className="flex-none px-3 py-1 rounded-full bg-[#FFF5E6] text-[#9A5A00] text-xs font-semibold">
+              <span className="max-sm:row-start-2 max-sm:col-start-1 flex-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#FFF5E6] text-[#9A5A00] text-xs font-semibold">
                 Low
               </span>
             </div>
 
             {/* Insight 3: LDL */}
-            <div className="flex items-center gap-4 h-19 border-b border-[#EEF1F4]">
-              <span className="flex-none w-10 h-10 rounded-xl bg-[#FFF1F0] text-[#C8161F] flex items-center justify-center">
+            <div className="grid grid-cols-[auto_1fr] content-center justify-items-center gap-x-3 gap-y-1.5 sm:flex items-center sm:gap-4 h-28 sm:h-19 border-b border-[#EEF1F4]">
+              <span className="flex-none w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFF1F0] text-[#C8161F] flex items-center justify-center">
                 <svg
                   aria-hidden="true"
                   width="18"
@@ -694,22 +714,22 @@ export default function LandingPage() {
                   <path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z" />
                 </svg>
               </span>
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-[#1D1F22]">
+              <div className="max-sm:row-span-2 max-sm:justify-self-start flex-1 min-w-0 max-sm:leading-snug">
+                <div className="max-sm:text-sm font-medium text-[#1D1F22]">
                   LDL cholesterol is elevated
                 </div>
-                <div className="text-sm text-[#545B61]">
+                <div className="text-xs sm:text-sm text-[#545B61]">
                   Worth discussing with your doctor — lifestyle steps to start today.
                 </div>
               </div>
-              <span className="flex-none px-3 py-1 rounded-full bg-[#FFF1F0] text-[#C8161F] text-xs font-semibold">
+              <span className="max-sm:row-start-2 max-sm:col-start-1 flex-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#FFF1F0] text-[#C8161F] text-xs font-semibold">
                 High
               </span>
             </div>
 
             {/* Insight 4: Thyroid */}
-            <div className="flex items-center gap-4 h-19">
-              <span className="flex-none w-10 h-10 rounded-xl bg-[#EAF6EF] text-[#1E7A4C] flex items-center justify-center">
+            <div className="grid grid-cols-[auto_1fr] content-center justify-items-center gap-x-3 gap-y-1.5 sm:flex items-center sm:gap-4 h-28 sm:h-19">
+              <span className="flex-none w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EAF6EF] text-[#1E7A4C] flex items-center justify-center">
                 <svg
                   aria-hidden="true"
                   width="18"
@@ -724,15 +744,15 @@ export default function LandingPage() {
                   <path d="M5 12l5 5 9-10" />
                 </svg>
               </span>
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-[#1D1F22]">
+              <div className="max-sm:row-span-2 max-sm:justify-self-start flex-1 min-w-0 max-sm:leading-snug">
+                <div className="max-sm:text-sm font-medium text-[#1D1F22]">
                   Thyroid looks balanced
                 </div>
-                <div className="text-sm text-[#545B61]">
+                <div className="text-xs sm:text-sm text-[#545B61]">
                   Keep doing what you are doing.
                 </div>
               </div>
-              <span className="flex-none px-3 py-1 rounded-full bg-[#EAF6EF] text-[#1E7A4C] text-xs font-semibold">
+              <span className="max-sm:row-start-2 max-sm:col-start-1 flex-none px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#EAF6EF] text-[#1E7A4C] text-xs font-semibold">
                 Normal
               </span>
             </div>
@@ -741,10 +761,9 @@ export default function LandingPage() {
           {/* Draggable Divider Handle */}
           <div
             aria-hidden="true"
-            className="absolute top-0 bottom-0 w-0.5 -ml-px bg-white shadow-[0_0_0_1px_rgba(29,31,34,0.06)] pointer-events-none"
-            style={{ left: `${reveal}%` }}
+            className="absolute top-0 bottom-0 left-(--reveal) w-0.5 -ml-px bg-white shadow-[0_0_0_1px_rgba(29,31,34,0.06)] pointer-events-none"
           >
-            <div className="absolute top-1/2 left-1/2 w-14 h-14 -mt-7 -ml-7 rounded-full bg-white shadow-[0_10px_28px_rgba(29,31,34,0.18)] flex items-center justify-center text-[#1D1F22]">
+            <div className="absolute top-1/2 left-1/2 w-11 h-11 -mt-5.5 -ml-5.5 sm:w-14 sm:h-14 sm:-mt-7 sm:-ml-7 rounded-full bg-white shadow-[0_10px_28px_rgba(29,31,34,0.18)] flex items-center justify-center text-[#1D1F22]">
               <svg
                 className="ae-hint"
                 width="22"
@@ -759,7 +778,7 @@ export default function LandingPage() {
                 <path d="M9 6l-6 6 6 6M15 6l6 6-6 6" />
               </svg>
             </div>
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 rounded-full bg-[#1D1F22] text-white font-sans text-xs font-medium shadow-md">
+            <div className="max-sm:hidden absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 rounded-full bg-[#1D1F22] text-white font-sans text-xs font-medium shadow-md">
               Drag to reveal
             </div>
           </div>
@@ -769,11 +788,11 @@ export default function LandingPage() {
             type="range"
             min="0"
             max="100"
-            value={reveal}
+            value={reveal ?? 50}
             onChange={(e) => setReveal(Number(e.target.value))}
             aria-label="Drag to compare your lab report with the AETHRIZ view"
             suppressHydrationWarning
-            className="absolute inset-0 w-full h-full m-0 opacity-0 cursor-ew-resize z-20"
+            className="absolute inset-0 w-full h-full m-0 opacity-0 cursor-ew-resize touch-pan-y z-20"
           />
         </div>
 
@@ -803,12 +822,12 @@ export default function LandingPage() {
                 />
               </svg>
             </div>
-            <h3
+            <h2
               className="mt-5 mb-2.5 font-normal text-[22px] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
               Personalized
-            </h3>
+            </h2>
             <p className="m-0 text-[15px] text-[#545B61]">
               Recommendations built around your health data, lifestyle, dietary
               habits and individual needs.
@@ -838,12 +857,12 @@ export default function LandingPage() {
                 />
               </svg>
             </div>
-            <h3
+            <h2
               className="mt-5 mb-2.5 font-normal text-[22px] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
               Multilingual
-            </h3>
+            </h2>
             <p className="m-0 text-[15px] text-[#545B61]">
               AI-powered healthcare made accessible across Indian languages and
               diverse communities.
@@ -868,12 +887,12 @@ export default function LandingPage() {
                 <path d="M15 6h5v5" stroke="#E3202B" />
               </svg>
             </div>
-            <h3
+            <h2
               className="mt-5 mb-2.5 font-normal text-[22px] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
               Predictive
-            </h3>
+            </h2>
             <p className="m-0 text-[15px] text-[#545B61]">
               Deep-learning models read health patterns to flag potential risks and
               offer proactive insights.
@@ -898,12 +917,12 @@ export default function LandingPage() {
                 <circle cx="12" cy="12" r="2" stroke="#1D1F22" />
               </svg>
             </div>
-            <h3
+            <h2
               className="mt-5 mb-2.5 font-normal text-[22px] tracking-tight text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
               Adaptive
-            </h3>
+            </h2>
             <p className="m-0 text-[15px] text-[#545B61]">
               Guidance that evolves with your health and changing needs — never
               one-size-fits-all.
@@ -2398,7 +2417,7 @@ export default function LandingPage() {
       <div id="bookings" className="scroll-mt-28" />
       <section
         id="register"
-        className="ae-rv w-full mt-16 sm:mt-24 py-10 sm:py-12 min-h-[calc(100vh-5rem)] flex flex-col justify-center relative overflow-hidden scroll-mt-24 bg-gradient-to-b from-transparent via-white/75 to-transparent"
+        className="ae-rv w-full mt-16 sm:mt-24 py-10 sm:py-12 min-h-[calc(100svh-5rem)] flex flex-col justify-center relative overflow-clip scroll-mt-24 bg-gradient-to-b from-transparent via-white/75 to-transparent"
       >
         <div
           id="contact"
@@ -2417,7 +2436,7 @@ export default function LandingPage() {
           {/* Floating Spheres */}
           <div
             aria-hidden="true"
-            className="ae-float-b absolute left-[8%] top-[120px] w-16 h-16 rounded-full shadow-[0_24px_40px_rgba(181,17,26,0.28)]"
+            className="ae-float-b absolute left-6 md:left-[8%] top-2 md:top-[120px] w-10 h-10 md:w-16 md:h-16 rounded-full shadow-[0_24px_40px_rgba(181,17,26,0.28)]"
             style={{
               background:
                 "radial-gradient(circle at 32% 26%, #FFC2C0 0%, #F2343C 30%, #B5111A 70%, #6E0A10 100%)",
@@ -2425,7 +2444,7 @@ export default function LandingPage() {
           />
           <div
             aria-hidden="true"
-            className="ae-float-c absolute right-[9%] top-20 w-11 h-11 rounded-full shadow-[0_20px_34px_rgba(0,0,0,0.22)]"
+            className="ae-float-c absolute right-10 md:right-[9%] top-0 md:top-20 w-8 h-8 md:w-11 md:h-11 rounded-full shadow-[0_20px_34px_rgba(0,0,0,0.22)]"
             style={{
               background:
                 "radial-gradient(circle at 32% 28%, #8A8D93 0%, #2A2C30 34%, #0E0F11 80%)",
@@ -2433,7 +2452,7 @@ export default function LandingPage() {
           />
           <div
             aria-hidden="true"
-            className="ae-float absolute right-[16%] top-[230px] w-6 h-6 rounded-full shadow-[0_10px_18px_rgba(0,0,0,0.12)]"
+            className="ae-float absolute right-5 md:right-[16%] top-11 md:top-[230px] w-4 h-4 md:w-6 md:h-6 rounded-full shadow-[0_10px_18px_rgba(0,0,0,0.12)]"
             style={{
               background:
                 "radial-gradient(circle at 32% 28%, #FFFFFF 0%, #E2DDE3 50%, #B5ADB7 100%)",
@@ -2478,7 +2497,7 @@ export default function LandingPage() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -16, scale: 0.97 }}
               transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-              className="relative mt-10 max-w-[580px] mx-auto p-8 sm:p-10 rounded-[32px] bg-white/95 border border-emerald-200/90 shadow-[0_24px_60px_rgba(16,185,129,0.14)] text-center overflow-hidden"
+              className="relative mt-10 max-w-[580px] mx-auto p-8 sm:p-10 rounded-[32px] bg-white/95 border border-emerald-200/90 shadow-[0_24px_60px_rgba(16,185,129,0.14)] text-center overflow-clip"
             >
               {/* Soft ambient glow */}
               <div
@@ -2669,7 +2688,7 @@ export default function LandingPage() {
                 />
               </label>
 
-              <label className="sm:col-span-2 flex gap-3 items-start text-[13px] text-[#545B61] cursor-pointer">
+              <label className="sm:col-span-2 tap flex gap-3 items-start py-1 text-[13px] text-[#545B61] cursor-pointer">
                 <input
                   type="checkbox"
                   name="updates"
@@ -2718,7 +2737,9 @@ export default function LandingPage() {
       </section>
 
       {/* ============ FOOTER ============ */}
-      <footer className="relative overflow-hidden w-full mt-24 sm:mt-36 bg-[#F1F5F9]">
+      </main>
+
+      <footer className="relative overflow-clip w-full mt-24 sm:mt-36 bg-[#F1F5F9]">
         {/* Soft Radial Ambient */}
         <div
           aria-hidden="true"
@@ -2740,7 +2761,7 @@ export default function LandingPage() {
           <div className="mt-11 flex justify-center">
             <Link
               href="/register"
-              className="ae-btn ae-btn-dark inline-flex items-center min-h-[60px] px-9 rounded-full text-white text-lg font-medium tracking-tight shadow-[0_14px_30px_rgba(14,15,17,0.22),inset_0_1px_0_rgba(255,255,255,0.14)]"
+              className="tap ae-btn ae-btn-dark inline-flex items-center min-h-[60px] px-9 rounded-full text-white text-lg font-medium tracking-tight shadow-[0_14px_30px_rgba(14,15,17,0.22),inset_0_1px_0_rgba(255,255,255,0.14)]"
               style={{
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
                 fontFamily: "'Inter Tight', sans-serif",
@@ -2759,7 +2780,7 @@ export default function LandingPage() {
               href="https://linkedin.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
+              className="tap inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
               <svg
                 aria-hidden="true"
@@ -2783,7 +2804,7 @@ export default function LandingPage() {
               href="https://instagram.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
+              className="tap inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
               <svg
                 aria-hidden="true"
@@ -2805,7 +2826,7 @@ export default function LandingPage() {
               href="https://youtube.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
+              className="tap inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
               <svg
                 aria-hidden="true"
@@ -2824,7 +2845,7 @@ export default function LandingPage() {
             </a>
             <a
               href="mailto:aethriz.careers@gmail.com"
-              className="inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
+              className="tap inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
             >
               <svg
                 aria-hidden="true"
@@ -2843,12 +2864,12 @@ export default function LandingPage() {
             </a>
           </nav>
 
-          <div className="mt-10 flex flex-wrap justify-center gap-x-7 gap-y-2 text-[13px] text-[#6B7178]">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[13px] text-[#5F656C]">
             <span>© 2026 AETHRIZ AI Healthcare And Advanced Research Private Limited</span>
-            <Link href="#top" className="hover:text-[#1D1F22] transition-colors">
+            <Link href="#top" className="tap inline-flex items-center justify-center hover:text-[#1D1F22] transition-colors">
               Privacy
             </Link>
-            <Link href="#top" className="hover:text-[#1D1F22] transition-colors">
+            <Link href="#top" className="tap inline-flex items-center justify-center hover:text-[#1D1F22] transition-colors">
               Terms
             </Link>
             <span>Supports health awareness — does not replace qualified medical care.</span>

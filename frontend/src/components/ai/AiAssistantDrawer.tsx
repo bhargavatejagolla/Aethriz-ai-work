@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -237,13 +238,16 @@ export default function AiAssistantDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 280 }}
-            className="relative z-10 w-full max-w-md bg-[#F7F8FA] h-full shadow-2xl border-l border-slate-200/80 flex flex-col"
+            className="drawer-safe relative z-10 w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200/80 flex flex-col"
+            role="dialog"
+            aria-modal="true"
             aria-label={title}
           >
+            <DialogBehavior onClose={onClose} />
             {/* Header */}
             <div className="bg-white px-5 py-4 border-b border-slate-200/80 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-2xl bg-rose-50 text-[#E3202B] border border-rose-100 flex items-center justify-center flex-shrink-0">
+                <div className="w-9 h-9 rounded-2xl bg-rose-50 text-[#C8161F] border border-rose-100 flex items-center justify-center flex-shrink-0">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -293,7 +297,7 @@ export default function AiAssistantDrawer({
             )}
 
             {/* Messages */}
-            <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-4">
+            <div ref={scrollRef} role="log" aria-live="polite" className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#F7F8FA] p-5 space-y-4">
               {messages.length === 0 && !loading && (
                 <div className="bg-white rounded-[24px] p-5 border border-slate-200/80 text-center space-y-2">
                   <p className="text-sm font-semibold text-[#1D1F22]">
@@ -324,7 +328,7 @@ export default function AiAssistantDrawer({
                     )}
                     {m.actionTips && m.actionTips.length > 0 && (
                       <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
-                        <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#C8161F]">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#C8161F]">
                           Simple Next Steps
                         </p>
                         <ul className="space-y-1 text-xs text-[#475569]">
@@ -370,7 +374,7 @@ export default function AiAssistantDrawer({
                 <Link
                   href={`/doctor/profile?id=${encodeURIComponent(recommendedDoctor.id)}`}
                   onClick={onClose}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-50/90 to-white hover:from-rose-100/80 border border-rose-200/80 transition-colors group"
+                  className="tap flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-50/90 to-white hover:from-rose-100/80 border border-rose-200/80 transition-colors group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {recommendedDoctor.profileImage ? (
@@ -381,7 +385,7 @@ export default function AiAssistantDrawer({
                         className="w-10 h-10 rounded-xl object-cover border border-rose-200 flex-shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-xl bg-rose-100 text-[#E3202B] font-bold text-xs flex items-center justify-center flex-shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-rose-100 text-[#C8161F] font-bold text-xs flex items-center justify-center flex-shrink-0">
                         {recommendedDoctor.name
                           .replace(/^Dr\.?\s*/i, "")
                           .split(" ")
@@ -396,7 +400,7 @@ export default function AiAssistantDrawer({
                       <p className="text-xs font-bold text-[#1D1F22] truncate">
                         {recommendedDoctor.name}
                       </p>
-                      <p className="text-[11px] text-[#64748B] truncate">
+                      <p className="text-[11px] text-[#586577] truncate">
                         {recommendedDoctor.specialization}
                         {typeof recommendedDoctor.videoFee === "number"
                           ? ` · ₹${recommendedDoctor.videoFee}`
@@ -404,7 +408,7 @@ export default function AiAssistantDrawer({
                       </p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E3202B] whitespace-nowrap flex-shrink-0 group-hover:translate-x-0.5 transition-transform">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C8161F] whitespace-nowrap flex-shrink-0 group-hover:translate-x-0.5 transition-transform">
                     <span>View Profile</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
@@ -412,7 +416,7 @@ export default function AiAssistantDrawer({
               ) : (
                 <Link
                   href="/doctors"
-                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-rose-50/70 hover:bg-rose-50 border border-rose-200/70 transition-colors"
+                  className="tap flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-rose-50/70 hover:bg-rose-50 border border-rose-200/70 transition-colors"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Stethoscope className="w-4 h-4 text-[#E3202B] flex-shrink-0" />
@@ -430,7 +434,9 @@ export default function AiAssistantDrawer({
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Ask a follow-up question..."
-                  className="flex-1 rounded-full border border-slate-200 bg-[#F7F8FA] focus:bg-white px-4 py-2.5 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-200"
+                  aria-label="Ask a follow-up question"
+                  enterKeyHint="send"
+                  className="flex-1 min-w-0 rounded-full border border-slate-200 bg-[#F7F8FA] focus:bg-white px-4 py-2.5 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
                 />
                 <button
                   type="submit"

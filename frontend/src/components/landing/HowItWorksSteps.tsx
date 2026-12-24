@@ -68,7 +68,7 @@ export default function HowItWorksSteps() {
       <SubtleMolecularNetwork />
 
       <ScrollReveal className="text-center space-y-2 max-w-2xl mx-auto relative z-10">
-        <span className="text-[10px] font-mono font-bold text-[#FF243F] uppercase tracking-widest bg-red-50 border border-red-200 px-3 py-1 rounded-full">
+        <span className="text-[11px] font-mono font-bold text-[#FF243F] uppercase tracking-widest bg-red-50 border border-red-200 px-3 py-1 rounded-full">
           DIAGNOSTIC ARCHITECTURE
         </span>
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#111318] tracking-tight leading-tight">

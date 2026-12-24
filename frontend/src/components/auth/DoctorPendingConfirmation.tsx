@@ -156,19 +156,19 @@ export default function DoctorPendingConfirmation({
           <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 text-left text-xs space-y-1.5">
             {doctorName && (
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#64748B]">Applicant</span>
+                <span className="text-[#586577]">Applicant</span>
                 <span className="font-semibold text-[#1D1F22]">{doctorName}</span>
               </div>
             )}
             {specialty && (
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#64748B]">Specialization</span>
+                <span className="text-[#586577]">Specialization</span>
                 <span className="font-semibold text-[#1D1F22]">{specialty}</span>
               </div>
             )}
             {registrationNo && (
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#64748B]">Medical Reg No.</span>
+                <span className="text-[#586577]">Medical Reg No.</span>
                 <span className="font-mono font-semibold text-[#1D1F22]">
                   {registrationNo}
                 </span>
@@ -204,7 +204,7 @@ export default function DoctorPendingConfirmation({
           {mode === "created" && (
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1D1F22] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition-all"
+              className="tap inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#1D1F22] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition-all"
             >
               <span>Go to Sign In</span>
             </Link>
@@ -223,7 +223,7 @@ export default function DoctorPendingConfirmation({
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white border border-slate-200 hover:bg-slate-50 text-[#475569] text-xs font-semibold transition-colors"
+            className="tap inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white border border-slate-200 hover:bg-slate-50 text-[#475569] text-xs font-semibold transition-colors"
           >
             <Home className="w-3.5 h-3.5" />
             <span>Back to Home</span>

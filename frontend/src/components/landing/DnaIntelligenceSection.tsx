@@ -25,7 +25,7 @@ export default function DnaIntelligenceSection() {
           
           {/* Left Column: Scientific Narrative & Clinical Points */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200/80 text-[10px] font-mono font-bold text-[#FF243F] uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200/80 text-[11px] font-mono font-bold text-[#FF243F] uppercase tracking-wider">
               <Dna className="w-3.5 h-3.5" />
               <span>THE SCIENCE BEHIND AETHRIZ</span>
             </div>
@@ -64,7 +64,7 @@ export default function DnaIntelligenceSection() {
             <div className="pt-2">
               <Link
                 href="/health-analysis"
-                className="inline-flex items-center gap-2 text-xs font-bold text-[#FF243F] hover:text-[#C8161F] transition-colors group"
+                className="tap inline-flex items-center gap-2 text-xs font-bold text-[#FF243F] hover:text-[#C8161F] transition-colors group"
               >
                 <span>Explore the AI Health Risk Analysis Engine</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

@@ -331,7 +331,7 @@ export default function DoctorRegisterPage() {
           className="relative max-w-[1280px] mx-auto p-2 sm:p-2.5 pl-4 sm:pl-5 flex items-center justify-between gap-4 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
-          <Link href={brandHref} className="flex items-center gap-3 group">
+          <Link href={brandHref} className="tap flex items-center gap-3 group">
             <div className="relative w-9 h-9 rounded-[10px] overflow-hidden shadow-xs flex-shrink-0 transition-transform group-hover:scale-105">
               <Image
                 src="/brand/aethriz-hero-logo.png"
@@ -357,10 +357,10 @@ export default function DoctorRegisterPage() {
 
           {/* Right Action: Sign in */}
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline text-xs text-[#64748B] font-medium">Already verified?</span>
+            <span className="hidden sm:inline text-xs text-[#586577] font-medium">Already verified?</span>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.22)] hover:opacity-95 transition-all cursor-pointer"
+              className="tap inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.22)] hover:opacity-95 transition-all cursor-pointer"
               style={{
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
@@ -403,10 +403,10 @@ export default function DoctorRegisterPage() {
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 1 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
                       Account
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B]">Doctor credentials & contact</p>
+                    <p className="text-[11.5px] text-[#586577]">Doctor credentials & contact</p>
                   </div>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 1 ? "text-[#E3202B]" : "text-[#94A3B8]"}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 1 ? "text-[#E3202B]" : "text-[#586577]"}>
                   <path d="M9 18l6-6-6-6" />
                 </svg>
               </button>
@@ -435,10 +435,10 @@ export default function DoctorRegisterPage() {
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 2 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
                       Medical License
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B]">MCI / NMC & specialization</p>
+                    <p className="text-[11.5px] text-[#586577]">MCI / NMC & specialization</p>
                   </div>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 2 ? "text-[#E3202B]" : "text-[#94A3B8]"}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 2 ? "text-[#E3202B]" : "text-[#586577]"}>
                   <path d="M9 18l6-6-6-6" />
                 </svg>
               </button>
@@ -467,10 +467,10 @@ export default function DoctorRegisterPage() {
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 3 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
                       Telemedicine
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B]">Practice bio & compliance</p>
+                    <p className="text-[11.5px] text-[#586577]">Practice bio & compliance</p>
                   </div>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 3 ? "text-[#E3202B]" : "text-[#94A3B8]"}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 3 ? "text-[#E3202B]" : "text-[#586577]"}>
                   <path d="M9 18l6-6-6-6" />
                 </svg>
               </button>
@@ -499,10 +499,10 @@ export default function DoctorRegisterPage() {
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 4 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
                       Verification
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B]">Supabase SMS code</p>
+                    <p className="text-[11.5px] text-[#586577]">Supabase SMS code</p>
                   </div>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 4 ? "text-[#E3202B]" : "text-[#94A3B8]"}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 4 ? "text-[#E3202B]" : "text-[#586577]"}>
                   <path d="M9 18l6-6-6-6" />
                 </svg>
               </button>
@@ -525,7 +525,7 @@ export default function DoctorRegisterPage() {
 
               {/* Title */}
               <div className="relative z-10 flex items-center justify-between mb-5">
-                <span className="text-[10.5px] font-mono tracking-[0.2em] uppercase text-[#E3202B] font-bold flex items-center gap-1.5">
+                <span className="text-[11px] font-mono tracking-[0.2em] uppercase text-[#FF7A7E] font-bold flex items-center gap-1.5">
                   Clinical Credentials
                 </span>
                 <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] ae-pulse-glow" />
@@ -595,7 +595,7 @@ export default function DoctorRegisterPage() {
 
             {/* Compact Mobile Step Progress */}
             <div className="lg:hidden mb-4 pb-3 border-b border-slate-100">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B] mb-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#586577] mb-1.5">
                 <span className="font-bold text-[#E3202B]">STEP {currentStep} OF 4</span>
                 <span>{calculateProgress()}% complete</span>
               </div>
@@ -612,7 +612,7 @@ export default function DoctorRegisterPage() {
               {currentStep === 1 && (
                 <div className="space-y-6 ae-fade-in">
                   <div>
-                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 1 of 4 · Clinician Registration
                     </span>
                     <h2
@@ -621,24 +621,24 @@ export default function DoctorRegisterPage() {
                     >
                       Join the AETHRIZ Medical Network.
                     </h2>
-                    <p className="text-sm text-[#64748B]">
+                    <p className="text-sm text-[#586577]">
                       Deliver biomarker telemetry-informed care and AI diagnostic copilot support.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                      <label htmlFor="register-doctor-doctor-full-name" className="block text-xs font-medium text-[#475569] mb-1.5">
                         Doctor full name (with title)
                       </label>
-                      <input
+                      <input id="register-doctor-doctor-full-name"
                         type="text"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="e.g. Dr. Full Name"
                         required
                         suppressHydrationWarning
-                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                       />
                     </div>
                     <div>
@@ -646,7 +646,7 @@ export default function DoctorRegisterPage() {
                         Mobile number (E.164 SMS OTP)
                       </label>
                       <div className="flex rounded-2xl bg-[#F8FAFC] border border-slate-200/90 overflow-hidden focus-within:ring-2 focus-within:ring-[#E3202B]/20 focus-within:border-[#E3202B]">
-                        <span className="px-3.5 py-3 text-xs font-medium text-[#64748B] bg-slate-100/70 border-r border-slate-200 flex items-center gap-1 font-mono">
+                        <span className="px-3.5 py-3 text-xs font-medium text-[#586577] bg-slate-100/70 border-r border-slate-200 flex items-center gap-1 font-mono">
                           <span>+91</span>
                         </span>
                         <input
@@ -656,40 +656,40 @@ export default function DoctorRegisterPage() {
                           placeholder="Enter 10-digit mobile number"
                           required
                           suppressHydrationWarning
-                          className="w-full px-4 py-3 bg-transparent text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none font-mono"
+                          className="w-full px-4 py-3 bg-transparent text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none font-mono"
                         />
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                    <label htmlFor="register-doctor-professional-or-hospital" className="block text-xs font-medium text-[#475569] mb-1.5">
                       Professional or hospital email
                     </label>
-                    <input
+                    <input id="register-doctor-professional-or-hospital"
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="doctor@hospital.org"
                       required
                       suppressHydrationWarning
-                      className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                      className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                    <label htmlFor="register-doctor-portal-password" className="block text-xs font-medium text-[#475569] mb-1.5">
                       Portal password
                     </label>
                     <div className="relative">
-                      <input
+                      <input id="register-doctor-portal-password"
                         type={showPassword ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Create a strong password"
                         required
                         suppressHydrationWarning
-                        className="w-full px-4 py-3 pr-12 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                        className="w-full px-4 py-3 pr-12 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                       />
                       <button
                         type="button"
@@ -719,7 +719,7 @@ export default function DoctorRegisterPage() {
                         <div className={`rounded-full transition-all duration-300 ${strength >= 3 ? "bg-[#FCA5A5]" : "bg-slate-200"}`} />
                         <div className={`rounded-full transition-all duration-300 ${strength >= 4 ? "bg-emerald-500" : "bg-slate-200"}`} />
                       </div>
-                      <p className="text-[11px] text-[#94A3B8] mt-1.5 flex items-center justify-between">
+                      <p className="text-[11px] text-[#586577] mt-1.5 flex items-center justify-between">
                         <span>Use 8+ characters with uppercase, numbers and symbols.</span>
                         <span className="font-medium text-[#1D1F22]">
                           {strength >= 4 ? "Compliant password" : strength >= 2 ? "Moderate" : strength === 1 ? "Basic" : ""}
@@ -734,7 +734,7 @@ export default function DoctorRegisterPage() {
               {currentStep === 2 && (
                 <div className="space-y-6 ae-fade-in">
                   <div>
-                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 2 of 4 · License & Practice
                     </span>
                     <h2
@@ -743,47 +743,47 @@ export default function DoctorRegisterPage() {
                     >
                       Medical registration & specialty.
                     </h2>
-                    <p className="text-sm text-[#64748B]">
+                    <p className="text-sm text-[#586577]">
                       Verified practitioners gain instant access to patient electronic records and AI triage queues.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                      <label htmlFor="register-doctor-medical-council-reg-lice" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                         Medical Council Reg / License No.
                       </label>
-                      <input
+                      <input id="register-doctor-medical-council-reg-lice"
                         type="text"
                         value={medicalRegNo}
                         onChange={(e) => setMedicalRegNo(e.target.value)}
                         placeholder="e.g. MCI-12345 or State Council"
                         required
-                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                      <label htmlFor="register-doctor-highest-qualification" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                         Highest Qualification
                       </label>
-                      <input
+                      <input id="register-doctor-highest-qualification"
                         type="text"
                         value={qualification}
                         onChange={(e) => setQualification(e.target.value)}
                         placeholder="e.g. MBBS, MD, MS, DNB, DM"
                         required
-                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                       />
                     </div>
                   </div>
 
                   {/* Primary Specialization */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                    <label htmlFor="register-doctor-primary-clinical-special" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                       Primary Clinical Specialization
                     </label>
-                    <select
+                    <select id="register-doctor-primary-clinical-special"
                       value={specialty}
                       onChange={(e) => setSpecialty(e.target.value)}
                       className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] cursor-pointer"
@@ -802,24 +802,24 @@ export default function DoctorRegisterPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                      <label htmlFor="register-doctor-primary-hospital-clinic" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                         Primary Hospital / Clinic
                       </label>
-                      <input
+                      <input id="register-doctor-primary-hospital-clinic"
                         type="text"
                         value={hospital}
                         onChange={(e) => setHospital(e.target.value)}
                         placeholder="Hospital or clinic affiliation"
                         required
-                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                      <label htmlFor="register-doctor-clinical-experience" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                         Clinical Experience
                       </label>
-                      <select
+                      <select id="register-doctor-clinical-experience"
                         value={experience}
                         onChange={(e) => setExperience(e.target.value)}
                         className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] cursor-pointer"
@@ -839,7 +839,7 @@ export default function DoctorRegisterPage() {
               {currentStep === 3 && (
                 <div className="space-y-6 ae-fade-in">
                   <div>
-                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 3 of 4 · Telemedicine & Compliance
                     </span>
                     <h2
@@ -848,7 +848,7 @@ export default function DoctorRegisterPage() {
                     >
                       Consultation languages & bio.
                     </h2>
-                    <p className="text-sm text-[#64748B]">
+                    <p className="text-sm text-[#586577]">
                       AETHRIZ pairs you with patients communicating in your chosen languages.
                     </p>
                   </div>
@@ -895,15 +895,15 @@ export default function DoctorRegisterPage() {
 
                   {/* Clinical Focus / Bio */}
                   <div>
-                    <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                    <label htmlFor="register-doctor-clinical-focus-practice-" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                       Clinical Focus & Practice Summary
                     </label>
-                    <textarea
+                    <textarea id="register-doctor-clinical-focus-practice-"
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       rows={3}
                       placeholder="Brief overview of clinical interests and consultation style..."
-                      className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                      className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                     />
                   </div>
 
@@ -946,7 +946,7 @@ export default function DoctorRegisterPage() {
                       onChange={(e) => setAgreedClinicalTerms(e.target.checked)}
                       className="mt-0.5 w-4 h-4 rounded text-[#E3202B] focus:ring-[#E3202B] border-slate-300 cursor-pointer"
                     />
-                    <label htmlFor="docTerms" className="text-xs text-[#64748B] leading-relaxed cursor-pointer">
+                    <label htmlFor="docTerms" className="text-xs text-[#586577] leading-relaxed cursor-pointer">
                       I certify that my medical registration is active, and I agree to practice under the{" "}
                       <span className="font-semibold text-[#1D1F22]">National Medical Commission (NMC) Telemedicine Practice Guidelines</span> and
                       abide by ABDM health records privacy rules.
@@ -1048,7 +1048,7 @@ export default function DoctorRegisterPage() {
       </main>
 
       {/* Footer copyright */}
-      <footer className="text-center py-4 text-xs text-[#94A3B8]">
+      <footer className="text-center py-4 text-xs text-[#586577]">
         © 2026 AETHRIZ AI Healthcare And Advanced Research Private Limited · Clinical Provider Portal
       </footer>
     </div>

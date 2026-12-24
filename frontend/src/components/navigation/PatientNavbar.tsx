@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -10,6 +10,7 @@ import {
   fetchCurrentSession,
   UserProfile,
 } from "@/lib/auth";
+import { useDismiss } from "@/hooks/useDismiss";
 
 export type PatientNavTab =
   | "dashboard"
@@ -27,6 +28,8 @@ interface Props {
 export default function PatientNavbar({ activeTab }: Props) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  useDismiss(mobileMenuOpen, () => setMobileMenuOpen(false), headerRef);
 
   useEffect(() => {
     const syncLocal = () => {
@@ -35,7 +38,7 @@ export default function PatientNavbar({ activeTab }: Props) {
     };
     syncLocal();
 
-    fetchCurrentSession().then(({ user: serverUser }) => {
+    fetchCurrentSession({ maxAgeMs: 5000 }).then(({ user: serverUser }) => {
       if (serverUser) setUser(serverUser);
     });
 
@@ -59,7 +62,7 @@ export default function PatientNavbar({ activeTab }: Props) {
     window.location.replace("/login");
   };
 
-  const cleanName = (user?.name || "Priyadarshini Rao").replace(/^Dr\.?\s+/i, "");
+  const cleanName = (user?.name || "").replace(/^Dr\.?\s+/i, "");
   const initials =
     cleanName
       .split(" ")
@@ -67,16 +70,16 @@ export default function PatientNavbar({ activeTab }: Props) {
       .map((n) => n[0])
       .join("")
       .toUpperCase()
-      .slice(0, 2) || "PR";
+      .slice(0, 2) || "–";
 
   return (
-    <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
+    <header ref={headerRef} className="nav-sticky nav-shell z-40 w-full">
       <nav
         aria-label="Main Navigation"
-        className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3 sm:pl-5 flex items-center justify-between gap-2 sm:gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
-        <Link href={user?.role ? getRoleHomePath(user.role) : "/dashboard"} className="flex items-center gap-2.5 group flex-shrink-0">
+        <Link href={user?.role ? getRoleHomePath(user.role) : "/dashboard"} className="tap flex items-center gap-2.5 group flex-shrink-0">
           <div className="relative w-8 h-8 rounded-[9px] overflow-hidden shadow-2xs flex-shrink-0 transition-transform group-hover:scale-105">
             <Image
               src="/brand/aethriz-hero-logo.png"
@@ -113,7 +116,8 @@ export default function PatientNavbar({ activeTab }: Props) {
             <Link
               key={item.href}
               href={item.href}
-              className={`px-2.5 py-1.5 rounded-full transition-all cursor-pointer whitespace-nowrap ${
+              aria-current={activeTab === item.tab ? "page" : undefined}
+              className={`tap inline-flex items-center px-2.5 py-1.5 rounded-full transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === item.tab
                   ? "bg-white border border-slate-200/90 text-[#1D1F22] font-semibold shadow-2xs"
                   : "hover:text-[#1D1F22] hover:bg-slate-50"
@@ -130,7 +134,7 @@ export default function PatientNavbar({ activeTab }: Props) {
           {/* User Profile Pill Capsule */}
           <Link
             href={user?.role === "doctor" ? "/doctor-portal" : "/profile"}
-            className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-full bg-[#FCECEE] hover:bg-[#F9DFE2] border border-[#F6C6CC] text-xs font-semibold text-[#1D1F22] transition-all cursor-pointer shadow-2xs group"
+            className="tap flex items-center justify-center gap-2 px-2 sm:px-3 py-1.5 rounded-full bg-[#FCECEE] hover:bg-[#F9DFE2] border border-[#F6C6CC] text-xs font-semibold text-[#1D1F22] transition-all cursor-pointer shadow-2xs group"
           >
             {user?.avatar ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -140,11 +144,11 @@ export default function PatientNavbar({ activeTab }: Props) {
                 className="w-6 h-6 rounded-full object-cover transition-transform group-hover:scale-105 flex-shrink-0"
               />
             ) : (
-              <div className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[10.5px] transition-transform group-hover:scale-105">
+              <div aria-hidden="true" className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[11px] transition-transform group-hover:scale-105">
                 {initials}
               </div>
             )}
-            <span className="hidden sm:inline font-medium">
+            <span className="sr-only sm:not-sr-only font-medium">
               {user?.role === "doctor" ? "Doctor Portal" : "My Profile"}
             </span>
           </Link>
@@ -185,7 +189,10 @@ export default function PatientNavbar({ activeTab }: Props) {
 
       {/* Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden max-w-[900px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+        <nav
+          aria-label="Menu"
+          className="lg:hidden absolute inset-x-3 sm:inset-x-6 top-full max-w-[900px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain"
+        >
           {[
             { href: "/dashboard", label: "AI Health", tab: "dashboard" },
             { href: "/health-analysis", label: "Analysis", tab: "analysis" },
@@ -198,7 +205,8 @@ export default function PatientNavbar({ activeTab }: Props) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileMenuOpen(false)}
-              className={`px-4 py-2.5 rounded-2xl font-medium transition-colors flex items-center justify-between ${activeTab === item.tab
+              aria-current={activeTab === item.tab ? "page" : undefined}
+              className={`tap px-4 py-2.5 rounded-2xl font-medium transition-colors flex items-center justify-between ${activeTab === item.tab
                 ? "bg-[#1D1F22] text-white font-semibold"
                 : "bg-slate-50/80 text-[#1D1F22] hover:bg-slate-100"
                 }`}
@@ -216,7 +224,7 @@ export default function PatientNavbar({ activeTab }: Props) {
               Sign out
             </button>
           </div>
-        </div>
+        </nav>
       )}
     </header>
   );

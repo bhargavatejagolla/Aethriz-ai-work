@@ -213,7 +213,7 @@ export default function RedDnaHelixVisual({ className = "" }: { className?: stri
       />
       
       {/* Subtle scientific coordinate watermark */}
-      <div className="absolute right-4 bottom-4 font-mono text-[9px] text-slate-400 tracking-wider select-none pointer-events-none">
+      <div className="absolute right-4 bottom-4 font-mono text-[11px] text-[#586577] tracking-wider select-none pointer-events-none">
         DNA-B &bull; 34Å PITCH &bull; 10.5 BP/TURN
       </div>
     </div>

@@ -218,7 +218,7 @@ export default function SubscriptionPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-20 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-20 relative overflow-x-clip">
       <div className="ae-top-nav-glow" />
       <PatientNavbar activeTab="subscription" />
 
@@ -241,7 +241,7 @@ export default function SubscriptionPage() {
           </div>
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-[#1D1F22] hover:bg-slate-50 self-start"
+            className="tap inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-[#1D1F22] hover:bg-slate-50 self-start"
           >
             ← Back to Dashboard
           </Link>
@@ -276,7 +276,7 @@ export default function SubscriptionPage() {
                     <h2 className="text-xl font-semibold text-[#1D1F22] mt-2">
                       {credits.subscription.planName} Plan
                     </h2>
-                    <p className="text-xs text-[#64748B] mt-0.5">
+                    <p className="text-xs text-[#586577] mt-0.5">
                       {credits.subscription.monthlyCreditLimit} AI credits per billing month (unused monthly credits do not roll over)
                     </p>
                   </div>
@@ -321,14 +321,14 @@ export default function SubscriptionPage() {
                   <h2 className="text-lg font-semibold text-[#1D1F22] mt-2">
                     5 Lifetime Free AI Credits
                   </h2>
-                  <p className="text-xs text-[#64748B] mt-1">
+                  <p className="text-xs text-[#586577] mt-1">
                     Choose any plan below to unlock 100 AI credits every month and higher API rate limits.
                   </p>
                 </div>
                 {!credits && (
                   <Link
                     href="/login"
-                    className="px-5 py-2.5 rounded-full text-xs font-semibold text-white bg-[#1D1F22] hover:bg-[#32363A] self-start sm:self-center"
+                    className="tap inline-flex items-center justify-center px-5 py-2.5 rounded-full text-xs font-semibold text-white bg-[#1D1F22] hover:bg-[#32363A] self-start sm:self-center"
                   >
                     Sign in to Subscribe
                   </Link>
@@ -368,7 +368,7 @@ export default function SubscriptionPage() {
                     }`}
                   >
                     {isPopular && (
-                      <span className="absolute -top-3 left-6 px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#DC2626] text-white">
+                      <span className="absolute -top-3 left-6 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-[#DC2626] text-white">
                         Most Popular
                       </span>
                     )}
@@ -398,7 +398,7 @@ export default function SubscriptionPage() {
                         {plan.monthlyCreditLimit} AI credits / billing month
                       </div>
 
-                      <p className="text-xs text-[#64748B] mt-3 leading-relaxed">
+                      <p className="text-xs text-[#586577] mt-3 leading-relaxed">
                         {plan.description}
                       </p>
 
@@ -461,7 +461,7 @@ export default function SubscriptionPage() {
                       <div className="font-semibold text-[#1D1F22]">
                         {p.plan_name} Plan · ₹{p.amount_inr}
                       </div>
-                      <div className="text-slate-400 text-[11px]">
+                      <div className="text-[#586577] text-[11px]">
                         {new Date(p.created_at).toLocaleString()} · {p.mode.toUpperCase()}
                       </div>
                     </div>
@@ -499,7 +499,7 @@ export default function SubscriptionPage() {
                       <div className="font-semibold text-[#1D1F22] truncate">
                         {u.summary || u.feature_type}
                       </div>
-                      <div className="text-slate-400 text-[11px]">
+                      <div className="text-[#586577] text-[11px]">
                         {new Date(u.created_at).toLocaleString()}
                       </div>
                     </div>

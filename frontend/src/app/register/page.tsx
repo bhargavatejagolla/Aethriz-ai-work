@@ -264,7 +264,7 @@ export default function RegisterPage() {
           className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-4 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
-          <Link href={brandHref} className="flex items-center gap-3 group">
+          <Link href={brandHref} className="tap flex items-center gap-3 group">
             <div className="relative w-9 h-9 rounded-[10px] overflow-hidden shadow-xs flex-shrink-0 transition-transform group-hover:scale-105">
               <Image
                 src="/brand/aethriz-hero-logo.png"
@@ -290,10 +290,10 @@ export default function RegisterPage() {
 
           {/* Right Action: Sign in */}
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline text-xs text-[#64748B] font-medium">Have an account?</span>
+            <span className="hidden sm:inline text-xs text-[#586577] font-medium">Have an account?</span>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.22)] hover:opacity-95 transition-all cursor-pointer"
+              className="tap inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.22)] hover:opacity-95 transition-all cursor-pointer"
               style={{
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
@@ -336,10 +336,10 @@ export default function RegisterPage() {
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 1 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
                       Account
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B]">Name, contact and password</p>
+                    <p className="text-[11.5px] text-[#586577]">Name, contact and password</p>
                   </div>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 1 ? "text-[#E3202B]" : "text-[#94A3B8]"}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 1 ? "text-[#E3202B]" : "text-[#586577]"}>
                   <path d="M9 18l6-6-6-6" />
                 </svg>
               </button>
@@ -368,10 +368,10 @@ export default function RegisterPage() {
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 2 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
                       Health profile
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B]">Diet, goals and age</p>
+                    <p className="text-[11.5px] text-[#586577]">Diet, goals and age</p>
                   </div>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 2 ? "text-[#E3202B]" : "text-[#94A3B8]"}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 2 ? "text-[#E3202B]" : "text-[#586577]"}>
                   <path d="M9 18l6-6-6-6" />
                 </svg>
               </button>
@@ -400,10 +400,10 @@ export default function RegisterPage() {
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 3 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
                       Language
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B]">How we talk to you</p>
+                    <p className="text-[11.5px] text-[#586577]">How we talk to you</p>
                   </div>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 3 ? "text-[#E3202B]" : "text-[#94A3B8]"}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 3 ? "text-[#E3202B]" : "text-[#586577]"}>
                   <path d="M9 18l6-6-6-6" />
                 </svg>
               </button>
@@ -434,10 +434,10 @@ export default function RegisterPage() {
                     <h3 className={`text-sm font-semibold leading-tight ${currentStep === 4 ? "text-[#1D1F22]" : "text-[#475569]"}`}>
                       Verify mobile
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B]">6-digit SMS OTP check</p>
+                    <p className="text-[11.5px] text-[#586577]">6-digit SMS OTP check</p>
                   </div>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 4 ? "text-[#E3202B]" : "text-[#94A3B8]"}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={currentStep === 4 ? "text-[#E3202B]" : "text-[#586577]"}>
                   <path d="M9 18l6-6-6-6" />
                 </svg>
               </button>
@@ -461,7 +461,7 @@ export default function RegisterPage() {
 
               {/* Header */}
               <div className="relative z-10 flex items-center justify-between mb-5">
-                <span className="text-[10.5px] font-mono tracking-[0.2em] uppercase text-[#E3202B] font-bold flex items-center gap-1.5">
+                <span className="text-[11px] font-mono tracking-[0.2em] uppercase text-[#FF7A7E] font-bold flex items-center gap-1.5">
                   Live profile preview
                 </span>
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E3202B] ae-pulse-glow" />
@@ -509,7 +509,7 @@ export default function RegisterPage() {
           <div className="order-1 lg:order-2 lg:col-span-8 bg-white/85 backdrop-blur-xl rounded-[24px] sm:rounded-[32px] p-5 sm:p-10 border border-white/90 shadow-[0_24px_60px_rgba(29,31,34,0.06),0_2px_8px_rgba(29,31,34,0.03),inset_0_1px_0_rgba(255,255,255,0.9)]">
             {/* Compact Mobile Step Progress */}
             <div className="lg:hidden mb-4 pb-3 border-b border-slate-100">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B] mb-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#586577] mb-1.5">
                 <span className="font-bold text-[#E3202B]">STEP {currentStep} OF 4</span>
                 <span>{calculateProgress()}% complete</span>
               </div>
@@ -521,11 +521,11 @@ export default function RegisterPage() {
               </div>
             </div>
             <form onSubmit={handleNext}>
-              {/* STEP 1: ACCOUNT */}
+              {/* STEP 1: ACCOUNT. No fade-in: it is the first thing on the page. */}
               {currentStep === 1 && (
-                <div className="space-y-6 ae-fade-in">
+                <div className="space-y-6">
                   <div>
-                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 1 of 4
                     </span>
                     <h2
@@ -534,24 +534,24 @@ export default function RegisterPage() {
                     >
                       Create your account.
                     </h2>
-                    <p className="text-sm text-[#64748B]">
+                    <p className="text-sm text-[#586577]">
                       Early access is free. It takes under two minutes.
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                      <label htmlFor="register-full-name" className="block text-xs font-medium text-[#475569] mb-1.5">
                         Full name
                       </label>
-                      <input
+                      <input id="register-full-name"
                         type="text"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Enter your full name"
                         required
                         suppressHydrationWarning
-                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                       />
                     </div>
                     <div>
@@ -559,7 +559,7 @@ export default function RegisterPage() {
                         Mobile number
                       </label>
                       <div className="flex rounded-2xl bg-[#F8FAFC] border border-slate-200/90 overflow-hidden focus-within:ring-2 focus-within:ring-[#E3202B]/20 focus-within:border-[#E3202B]">
-                        <span className="px-3.5 py-3 text-xs font-medium text-[#64748B] bg-slate-100/70 border-r border-slate-200 flex items-center gap-1">
+                        <span className="px-3.5 py-3 text-xs font-medium text-[#586577] bg-slate-100/70 border-r border-slate-200 flex items-center gap-1">
                           <span>+91</span>
                         </span>
                         <input
@@ -569,40 +569,40 @@ export default function RegisterPage() {
                           placeholder="98765 43210"
                           maxLength={10}
                           suppressHydrationWarning
-                          className="w-full px-4 py-3 bg-transparent text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none"
+                          className="w-full px-4 py-3 bg-transparent text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none"
                         />
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                    <label htmlFor="register-email-address" className="block text-xs font-medium text-[#475569] mb-1.5">
                       Email address
                     </label>
-                    <input
+                    <input id="register-email-address"
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
                       required
                       suppressHydrationWarning
-                      className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                      className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                    <label htmlFor="register-password" className="block text-xs font-medium text-[#475569] mb-1.5">
                       Password
                     </label>
                     <div className="relative">
-                      <input
+                      <input id="register-password"
                         type={showPassword ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter a secure password"
                         required
                         suppressHydrationWarning
-                        className="w-full px-4 py-3 pr-12 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                        className="w-full px-4 py-3 pr-12 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                       />
                       <button
                         type="button"
@@ -633,7 +633,7 @@ export default function RegisterPage() {
                         <div className={`rounded-full transition-all duration-300 ${strength >= 3 ? "bg-[#FCA5A5]" : "bg-slate-200"}`} />
                         <div className={`rounded-full transition-all duration-300 ${strength >= 4 ? "bg-emerald-500" : "bg-slate-200"}`} />
                       </div>
-                      <p className="text-[11px] text-[#94A3B8] mt-1.5 flex items-center justify-between">
+                      <p className="text-[11px] text-[#586577] mt-1.5 flex items-center justify-between">
                         <span>Use 8+ characters with a number and a symbol.</span>
                         <span className="font-medium text-[#1D1F22]">
                           {strength >= 4 ? "Strong password" : strength >= 2 ? "Moderate" : strength === 1 ? "Basic" : ""}
@@ -648,7 +648,7 @@ export default function RegisterPage() {
               {currentStep === 2 && (
                 <div className="space-y-6 ae-fade-in">
                   <div>
-                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 2 of 3
                     </span>
                     <h2
@@ -657,7 +657,7 @@ export default function RegisterPage() {
                     >
                       Personalize your health.
                     </h2>
-                    <p className="text-sm text-[#64748B]">
+                    <p className="text-sm text-[#586577]">
                       Dietary habits and focus goals guide AETHRIZ’s biostatistical engine.
                     </p>
                   </div>
@@ -756,7 +756,7 @@ export default function RegisterPage() {
                       <label className="text-xs font-semibold text-[#475569] uppercase tracking-wider">
                         Average Nightly Sleep
                       </label>
-                      <span className="text-sm font-bold text-[#E3202B] font-mono">{sleepHours} h</span>
+                      <span className="text-sm font-bold text-[#C8161F] font-mono">{sleepHours} h</span>
                     </div>
                     <input
                       type="range"
@@ -767,7 +767,7 @@ export default function RegisterPage() {
                       onChange={(e) => setSleepHours(parseFloat(e.target.value))}
                       className="w-full accent-[#E3202B] cursor-pointer"
                     />
-                    <div className="flex justify-between text-[11px] text-[#94A3B8] mt-1">
+                    <div className="flex justify-between text-[11px] text-[#586577] mt-1">
                       <span>4 h</span>
                       <span>Recommended 7–9 h</span>
                       <span>10 h</span>
@@ -777,10 +777,10 @@ export default function RegisterPage() {
                   {/* Age Group & Gender */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                      <label htmlFor="register-age-cohort" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                         Age Cohort
                       </label>
-                      <select
+                      <select id="register-age-cohort"
                         value={ageGroup}
                         onChange={(e) => setAgeGroup(e.target.value)}
                         className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] cursor-pointer"
@@ -805,7 +805,7 @@ export default function RegisterPage() {
                             className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                               gender === gn
                                 ? "bg-white text-[#1D1F22] shadow-xs"
-                                : "text-[#64748B] hover:text-[#1D1F22]"
+                                : "text-[#586577] hover:text-[#1D1F22]"
                             }`}
                           >
                             {gn}
@@ -818,10 +818,10 @@ export default function RegisterPage() {
                   {/* Height & Weight */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                      <label htmlFor="register-height" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                         Height (cm)
                       </label>
-                      <input
+                      <input id="register-height"
                         type="number"
                         min={50}
                         max={250}
@@ -829,14 +829,14 @@ export default function RegisterPage() {
                         value={heightCm}
                         onChange={(e) => setHeightCm(e.target.value)}
                         placeholder="e.g. 172"
-                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
+                      <label htmlFor="register-weight" className="block text-xs font-semibold text-[#475569] mb-1.5 uppercase tracking-wider">
                         Weight (kg)
                       </label>
-                      <input
+                      <input id="register-weight"
                         type="number"
                         min={15}
                         max={300}
@@ -844,7 +844,7 @@ export default function RegisterPage() {
                         value={weightKg}
                         onChange={(e) => setWeightKg(e.target.value)}
                         placeholder="e.g. 68"
-                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                        className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                       />
                     </div>
                   </div>
@@ -855,7 +855,7 @@ export default function RegisterPage() {
               {currentStep === 3 && (
                 <div className="space-y-6 ae-fade-in">
                   <div>
-                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 3 of 3
                     </span>
                     <h2
@@ -864,7 +864,7 @@ export default function RegisterPage() {
                     >
                       Choose your language.
                     </h2>
-                    <p className="text-sm text-[#64748B]">
+                    <p className="text-sm text-[#586577]">
                       AETHRIZ communicates telemetry and clinical actions in your native tongue.
                     </p>
                   </div>
@@ -898,7 +898,7 @@ export default function RegisterPage() {
                           }`}
                         >
                           <span className="text-xs font-semibold">{lang.name}</span>
-                          <span className={`text-sm mt-0.5 ${isSelected ? "text-[#FF8A90]" : "text-[#64748B]"}`}>
+                          <span className={`text-sm mt-0.5 ${isSelected ? "text-[#FF8A90]" : "text-[#586577]"}`}>
                             {lang.script}
                           </span>
                         </button>
@@ -915,7 +915,7 @@ export default function RegisterPage() {
                       onChange={(e) => setAgreedTerms(e.target.checked)}
                       className="mt-0.5 w-4 h-4 rounded text-[#E3202B] focus:ring-[#E3202B] border-slate-300 cursor-pointer"
                     />
-                    <label htmlFor="terms" className="text-xs text-[#64748B] leading-relaxed cursor-pointer">
+                    <label htmlFor="terms" className="text-xs text-[#586577] leading-relaxed cursor-pointer">
                       I agree to the{" "}
                       <span className="font-semibold text-[#1D1F22]">AETHRIZ Bio-Algorithmic Privacy Charter</span> and
                       acknowledge that AI recommendations support health awareness and do not substitute hospital emergency care.
@@ -1012,7 +1012,7 @@ export default function RegisterPage() {
       </main>
 
       {/* Footer copyright */}
-      <footer className="text-center py-4 text-xs text-[#94A3B8]">
+      <footer className="text-center py-4 text-xs text-[#586577]">
         © 2026 AETHRIZ AI Healthcare And Advanced Research Private Limited · Privacy & Terms
       </footer>
     </div>

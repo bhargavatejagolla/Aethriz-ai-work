@@ -136,11 +136,16 @@ export function saveSession(user: UserProfile) {
     return;
   }
   localStorage.setItem("aethriz_session", serialized);
+  recentSession = null;
   window.dispatchEvent(new Event("aethriz-session-change"));
 }
 
 export function clearSession() {
   if (typeof window === "undefined") return;
+  pendingSession = null;
+  recentSession = null;
+  const hadSession =
+    localStorage.getItem("aethriz_session") !== null || localStorage.getItem("aethriz_auth_user") !== null;
   localStorage.removeItem("aethriz_session");
   localStorage.removeItem("aethriz_auth_user");
   localStorage.removeItem("aethriz_personal_suggestion");
@@ -163,7 +168,9 @@ export function clearSession() {
   } catch {
     // ignore
   }
-  window.dispatchEvent(new Event("aethriz-session-change"));
+  // AuthRouteGuard re-verifies on this event and clears again when signed out, so firing it
+  // with nothing to clear would loop forever and freeze the tab.
+  if (hadSession) window.dispatchEvent(new Event("aethriz-session-change"));
 }
 
 export async function logoutSession(): Promise<void> {
@@ -177,14 +184,50 @@ export async function logoutSession(): Promise<void> {
   }
 }
 
-export async function fetchCurrentSession(): Promise<{
+interface CurrentSession {
   user: UserProfile | null;
   credits: ClientCreditStatus | null;
-}> {
+}
+
+/** The request in progress, if any. Tied to its access token so a new sign-in never receives an older answer. */
+let pendingSession: { token: string; request: Promise<CurrentSession> } | null = null;
+/** The last finished answer, only for callers that accept one a few seconds old. */
+let recentSession: { token: string; at: number; result: CurrentSession } | null = null;
+
+/**
+ * Loads the signed-in user from the server. The route guard, navbar and page all ask for this while a page
+ * opens, so callers that overlap share one request. A finished answer is reused only when the caller
+ * passes `maxAgeMs`; that is for display, never for access checks.
+ */
+export async function fetchCurrentSession({ maxAgeMs = 0 }: { maxAgeMs?: number } = {}): Promise<CurrentSession> {
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { user: getSession(), credits: null };
   }
+
+  const token = await supabase.auth
+    .getSession()
+    .then(({ data }) => data.session?.access_token)
+    .catch(() => undefined);
+  if (!token) return { user: null, credits: null };
+  if (pendingSession?.token === token) return pendingSession.request;
+  if (recentSession?.token === token && Date.now() - recentSession.at < maxAgeMs) return recentSession.result;
+
+  const request = loadCurrentSession(supabase)
+    .then((result) => {
+      if (result.user && pendingSession?.request === request) recentSession = { token, at: Date.now(), result };
+      return result;
+    })
+    .finally(() => {
+      if (pendingSession?.request === request) pendingSession = null;
+    });
+  pendingSession = { token, request };
+  return request;
+}
+
+async function loadCurrentSession(
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>
+): Promise<CurrentSession> {
 
   try {
     const {

@@ -48,15 +48,15 @@ export default function JoinTeamPage() {
   };
 
   return (
-    <div className="relative min-h-screen bio-grid-canvas flex flex-col overflow-x-hidden">
+    <div className="relative min-h-screen bio-grid-canvas flex flex-col overflow-x-clip">
       <DnaHelixCanvas />
       <FloatingNavbar />
 
-      <main className="relative z-10 flex-grow pt-32 sm:pt-36 lg:pt-40 pb-20 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto space-y-8">
-        <div className="glass-panel p-6 sm:p-10 rounded-3xl border border-red-100 shadow-xl space-y-6">
+      <main className="relative z-10 flex-grow pt-32 sm:pt-36 lg:pt-40 pb-20 px-4 sm:px-6 lg:px-8 w-full max-w-4xl mx-auto space-y-8">
+        <div className="glass-panel p-4 min-[360px]:p-6 sm:p-10 rounded-3xl border border-red-100 shadow-xl space-y-6">
           <div className="text-center max-w-2xl mx-auto space-y-3 flex flex-col items-center">
             <AethrizLogo variant="full" size="sm" />
-            <span className="text-[10px] font-mono font-bold text-red-600 uppercase tracking-widest bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
+            <span className="text-[11px] font-mono font-bold text-red-700 uppercase tracking-widest bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
               STEP 1 &bull; JOIN THE MEDICAL FACULTY
             </span>
             <h1 className="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">
@@ -71,18 +71,18 @@ export default function JoinTeamPage() {
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-amber-900">
             <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <div className="leading-relaxed font-medium">
-              <strong>Compliance Protocol (Step 4):</strong> Submission of this form transmits your credentials to <code>aethriz.ai@gmail.com</code> for primary source verification. Submissions will not automatically create a public profile; credentials are published only upon internal committee credentialing.
+              <strong>Compliance Protocol (Step 4):</strong> Submission of this form transmits your credentials to <code className="break-all">aethriz.ai@gmail.com</code> for primary source verification. Submissions will not automatically create a public profile; credentials are published only upon internal committee credentialing.
             </div>
           </div>
 
           {submitted ? (
             <div className="py-12 text-center space-y-4">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-md">
+              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto shadow-md">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h2 className="text-2xl font-bold text-gray-900">Credentialing Packet Received</h2>
               <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto leading-relaxed font-medium">
-                Thank you, <strong>{formData.fullName}</strong>. Your credentialing dossier has been dispatched to <code>aethriz.ai@gmail.com</code> under reference <code>AAHAAR/NTC/2026-27/02</code>. Our clinical credentials committee will review your primary medical qualifications within 48 hours.
+                Thank you, <strong>{formData.fullName}</strong>. Your credentialing dossier has been dispatched to <code className="break-all">aethriz.ai@gmail.com</code> under reference <code>AAHAAR/NTC/2026-27/02</code>. Our clinical credentials committee will review your primary medical qualifications within 48 hours.
               </p>
               <button
                 onClick={() => setSubmitted(false)}
@@ -96,10 +96,10 @@ export default function JoinTeamPage() {
               {/* Row 1: Name and Email */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-gray-700 font-bold mb-1 font-mono">
+                  <label htmlFor="join-team-physician-full-name" className="block text-gray-700 font-bold mb-1 font-mono">
                     Physician Full Name (with Degrees) *
                   </label>
-                  <input
+                  <input id="join-team-physician-full-name"
                     type="text"
                     required
                     value={formData.fullName}
@@ -111,10 +111,10 @@ export default function JoinTeamPage() {
                 </div>
 
                 <div>
-                  <label className="block text-gray-700 font-bold mb-1 font-mono">
+                  <label htmlFor="join-team-professional-email-addre" className="block text-gray-700 font-bold mb-1 font-mono">
                     Professional Email Address *
                   </label>
-                  <input
+                  <input id="join-team-professional-email-addre"
                     type="email"
                     required
                     value={formData.email}
@@ -129,10 +129,10 @@ export default function JoinTeamPage() {
               {/* Row 2: Specialty & Medical License */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-gray-700 font-bold mb-1 font-mono">
+                  <label htmlFor="join-team-professional-role-medica" className="block text-gray-700 font-bold mb-1 font-mono">
                     Professional Role / Medical Department *
                   </label>
-                  <select
+                  <select id="join-team-professional-role-medica"
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     suppressHydrationWarning
@@ -148,10 +148,10 @@ export default function JoinTeamPage() {
                 </div>
 
                 <div>
-                  <label className="block text-gray-700 font-bold mb-1 font-mono">
+                  <label htmlFor="join-team-npi-mci-registration-num" className="block text-gray-700 font-bold mb-1 font-mono">
                     NPI / MCI Registration Number *
                   </label>
-                  <input
+                  <input id="join-team-npi-mci-registration-num"
                     type="text"
                     required
                     value={formData.licenseNo}
@@ -166,10 +166,10 @@ export default function JoinTeamPage() {
               {/* Row 3: Affiliation & Experience */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-gray-700 font-bold mb-1 font-mono">
+                  <label htmlFor="join-team-primary-hospital-academi" className="block text-gray-700 font-bold mb-1 font-mono">
                     Primary Hospital / Academic Affiliation *
                   </label>
-                  <input
+                  <input id="join-team-primary-hospital-academi"
                     type="text"
                     required
                     value={formData.hospitalAffiliation}
@@ -181,10 +181,10 @@ export default function JoinTeamPage() {
                 </div>
 
                 <div>
-                  <label className="block text-gray-700 font-bold mb-1 font-mono">
+                  <label htmlFor="join-team-years-of-post-residency-" className="block text-gray-700 font-bold mb-1 font-mono">
                     Years of Post-Residency Experience
                   </label>
-                  <input
+                  <input id="join-team-years-of-post-residency-"
                     type="number"
                     value={formData.yearsExperience}
                     onChange={(e) => setFormData({ ...formData, yearsExperience: e.target.value })}
@@ -196,10 +196,10 @@ export default function JoinTeamPage() {
 
               {/* Statement of Interest */}
               <div>
-                <label className="block text-gray-700 font-bold mb-1 font-mono">
+                <label htmlFor="join-team-clinical-expertise-bio-a" className="block text-gray-700 font-bold mb-1 font-mono">
                   Clinical Expertise & Bio-Algorithmic Focus *
                 </label>
-                <textarea
+                <textarea id="join-team-clinical-expertise-bio-a"
                   rows={4}
                   required
                   value={formData.statement}

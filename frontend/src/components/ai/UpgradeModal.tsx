@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -25,17 +26,18 @@ export default function UpgradeModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="dialog-overlay z-50 bg-slate-900/55 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="upgrade-modal-title"
         >
+          <DialogBehavior onClose={onClose} />
           <motion.div
             initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
-            className="bg-white rounded-[32px] max-w-md w-full p-7 sm:p-8 border border-slate-200 shadow-[0_24px_64px_rgba(29,31,34,0.18)] relative overflow-hidden"
+            className="bg-white rounded-[32px] max-w-md w-full p-7 sm:p-8 border border-slate-200 shadow-[0_24px_64px_rgba(29,31,34,0.18)] relative overflow-clip"
           >
             <div
               className="absolute -top-20 -right-20 w-48 h-48 rounded-full opacity-20 pointer-events-none"
@@ -50,7 +52,7 @@ export default function UpgradeModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[#586577] hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -78,7 +80,7 @@ export default function UpgradeModal({
                 href={appDownloadUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full text-sm font-semibold text-white shadow-[0_8px_20px_rgba(220,38,38,0.28)] hover:opacity-95 transition-all"
+                className="tap w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full text-sm font-semibold text-white shadow-[0_8px_20px_rgba(220,38,38,0.28)] hover:opacity-95 transition-all"
                 style={{ background: "linear-gradient(180deg, #E3202B 0%, #B91C1C 100%)" }}
               >
                 <Smartphone className="w-4 h-4" />
@@ -88,7 +90,7 @@ export default function UpgradeModal({
               <Link
                 href="/doctors"
                 onClick={onClose}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-semibold text-[#1D1F22] bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-all"
+                className="tap w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-semibold text-[#1D1F22] bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-all"
               >
                 <Stethoscope className="w-4 h-4 text-[#E3202B]" />
                 <span>Book a Doctor Consultation</span>

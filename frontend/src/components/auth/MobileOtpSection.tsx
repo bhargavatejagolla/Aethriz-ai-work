@@ -70,7 +70,7 @@ export default function MobileOtpSection({
     <div className="space-y-6 ae-fade-in">
       {/* Step Header */}
       <div>
-        <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+        <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
           Step {stepNumber} of {totalSteps} · SMS Verification
         </span>
         <h2
@@ -79,7 +79,7 @@ export default function MobileOtpSection({
         >
           Verify your mobile number.
         </h2>
-        <p className="text-sm text-[#64748B]">
+        <p className="text-sm text-[#586577]">
           Enter the 6-digit verification code sent to your phone number.
         </p>
       </div>
@@ -102,7 +102,7 @@ export default function MobileOtpSection({
             </svg>
           </div>
           <div>
-            <span className="text-[11px] text-[#64748B] block">Recipient Phone Number:</span>
+            <span className="text-[11px] text-[#586577] block">Recipient Phone Number:</span>
             <span className="font-mono font-semibold text-sm text-[#1D1F22]">
               {formattedE164 || "Phone not provided"}
             </span>
@@ -112,7 +112,7 @@ export default function MobileOtpSection({
         <button
           type="button"
           onClick={onEditMobile}
-          className="text-xs font-semibold text-[#E3202B] hover:underline flex items-center gap-1 cursor-pointer"
+          className="text-xs font-semibold text-[#C8161F] hover:underline flex items-center gap-1 cursor-pointer"
         >
           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -124,11 +124,11 @@ export default function MobileOtpSection({
 
       {/* OTP Input Field */}
       <div>
-        <label className="block text-xs font-medium text-[#475569] mb-2 uppercase tracking-wider">
+        <label htmlFor="auth-mobileotpsection-enter-6-digit-sms-code" className="block text-xs font-medium text-[#475569] mb-2 uppercase tracking-wider">
           Enter 6-Digit SMS Code
         </label>
         <div className="relative">
-          <input
+          <input id="auth-mobileotpsection-enter-6-digit-sms-code"
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
@@ -158,7 +158,7 @@ export default function MobileOtpSection({
       )}
 
       {/* Resend Notice or Timer */}
-      <div className="flex items-center justify-between text-xs text-[#64748B]">
+      <div className="flex items-center justify-between text-xs text-[#586577]">
         <span>Didn&apos;t receive the code?</span>
         {canResend ? (
           <button
@@ -170,7 +170,7 @@ export default function MobileOtpSection({
             {isResending ? "Dispatching SMS..." : "Resend OTP via SMS"}
           </button>
         ) : (
-          <span className="font-mono text-[#94A3B8]">
+          <span className="font-mono text-[#586577]">
             Resend in {countdown}s
           </span>
         )}

@@ -227,7 +227,7 @@ export default function HealthCheckInPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F6F8] text-[#1D1F22] flex flex-col font-sans selection:bg-[#E11D48]/15 selection:text-[#E11D48] relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F5F6F8] text-[#1D1F22] flex flex-col font-sans selection:bg-[#E11D48]/15 selection:text-[#E11D48] relative overflow-x-clip">
       
       {/* ============ STANDARD PATIENT NAVBAR ============ */}
       <PatientNavbar activeTab="analysis" />
@@ -243,7 +243,7 @@ export default function HealthCheckInPage() {
                 <span className="w-2 h-2 rounded-full bg-[#E11D48]" />
                 LIFESTYLE MODULE
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#1D1F22] text-[10px] font-bold text-white font-mono">
+              <span className="px-2 py-0.5 rounded-full bg-[#1D1F22] text-[11px] font-bold text-white font-mono">
                 v2.4 ready
               </span>
             </div>
@@ -254,14 +254,14 @@ export default function HealthCheckInPage() {
             >
               Health check-in.
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] max-w-xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#586577] max-w-xl leading-relaxed">
               Tell us a little about your day. AETHRIZ turns it into an overview of your lifestyle, sleep and nutrition — no lab report needed.
             </p>
           </div>
 
           {/* Right Private Session Badge */}
           <div className="flex items-center gap-3 p-3 px-4 rounded-2xl bg-white/85 border border-white/90 shadow-[0_12px_28px_rgba(29,31,34,0.04)] w-fit">
-            <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0 border border-emerald-100">
+            <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 border border-emerald-100">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
@@ -270,7 +270,7 @@ export default function HealthCheckInPage() {
               <span className="text-xs font-bold text-[#1D1F22] block leading-none">
                 Private session
               </span>
-              <span className="text-[11px] text-[#64748B] block mt-0.5 leading-none">
+              <span className="text-[11px] text-[#586577] block mt-0.5 leading-none">
                 Encrypted · you choose what to save
               </span>
             </div>
@@ -288,7 +288,7 @@ export default function HealthCheckInPage() {
                 <h2 className="text-base sm:text-lg font-bold text-[#1D1F22]">
                   Your health information
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-gray-100 text-[#64748B] text-[11px] font-medium">
+                <span className="px-2.5 py-0.5 rounded-full bg-gray-100 text-[#586577] text-[11px] font-medium">
                   All optional
                 </span>
               </div>
@@ -296,10 +296,10 @@ export default function HealthCheckInPage() {
               {/* Age, Height, Weight Row */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                 <div>
-                  <label className="block text-[11px] font-medium text-[#64748B] mb-1">
+                  <label htmlFor="health-check-in-age" className="block text-[11px] font-medium text-[#586577] mb-1">
                     Age
                   </label>
-                  <input
+                  <input id="health-check-in-age"
                     type="number"
                     value={age}
                     onChange={(e) => setAge(e.target.value)}
@@ -308,10 +308,10 @@ export default function HealthCheckInPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#64748B] mb-1">
+                  <label htmlFor="health-check-in-height" className="block text-[11px] font-medium text-[#586577] mb-1">
                     Height (cm)
                   </label>
-                  <input
+                  <input id="health-check-in-height"
                     type="number"
                     value={height}
                     onChange={(e) => setHeight(e.target.value)}
@@ -320,10 +320,10 @@ export default function HealthCheckInPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-[#64748B] mb-1">
+                  <label htmlFor="health-check-in-weight" className="block text-[11px] font-medium text-[#586577] mb-1">
                     Weight (kg)
                   </label>
-                  <input
+                  <input id="health-check-in-weight"
                     type="number"
                     value={weight}
                     onChange={(e) => setWeight(e.target.value)}
@@ -339,7 +339,7 @@ export default function HealthCheckInPage() {
                     <label className="text-[11px] font-semibold text-[#1D1F22]">
                       Blood pressure (mmHg)
                     </label>
-                    <span className="text-[10px] font-mono text-[#64748B]">SYS / DIA</span>
+                    <span className="text-[11px] font-mono text-[#586577]">SYS / DIA</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <input
@@ -352,7 +352,7 @@ export default function HealthCheckInPage() {
                       placeholder="120"
                       className="w-full px-3 py-2 rounded-xl bg-white border border-gray-200 focus:border-[#E11D48] text-sm font-semibold text-[#1D1F22] outline-none transition-all"
                     />
-                    <span className="text-sm font-bold text-[#94A3B8]">/</span>
+                    <span className="text-sm font-bold text-[#586577]">/</span>
                     <input
                       type="number"
                       min={40}
@@ -368,14 +368,14 @@ export default function HealthCheckInPage() {
 
                 <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-gray-200/80">
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[11px] font-semibold text-[#1D1F22]">
+                    <label htmlFor="health-check-in-sugar-level" className="text-[11px] font-semibold text-[#1D1F22]">
                       Sugar level (mg/dL)
                     </label>
-                    <select
+                    <select id="health-check-in-sugar-level"
                       aria-label="Sugar measurement context"
                       value={sugarType}
                       onChange={(e) => setSugarType(e.target.value as SugarContext)}
-                      className="text-[10px] font-semibold text-[#E11D48] bg-white border border-gray-200 rounded-lg px-2 py-0.5 outline-none cursor-pointer"
+                      className="text-[11px] font-semibold text-[#BE123C] bg-white border border-gray-200 rounded-lg px-2 py-0.5 outline-none cursor-pointer"
                     >
                       <option value="Fasting">Fasting</option>
                       <option value="Post-meal">Post-meal</option>
@@ -411,7 +411,7 @@ export default function HealthCheckInPage() {
                         className={`py-2 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer text-center ${
                           isActive
                             ? "bg-[#1D1F22] text-white shadow-xs"
-                            : "bg-[#F8FAFC] border border-gray-200/80 text-[#64748B] hover:text-[#1D1F22] hover:bg-gray-100"
+                            : "bg-[#F8FAFC] border border-gray-200/80 text-[#586577] hover:text-[#1D1F22] hover:bg-gray-100"
                         }`}
                       >
                         {level}
@@ -427,7 +427,7 @@ export default function HealthCheckInPage() {
                   <span className="text-xs font-semibold text-[#1D1F22]">
                     Average nightly sleep
                   </span>
-                  <span className="text-xs font-bold text-[#E11D48] font-mono">
+                  <span className="text-xs font-bold text-[#BE123C] font-mono">
                     {sleepHours.toFixed(1)} h
                   </span>
                 </div>
@@ -439,12 +439,13 @@ export default function HealthCheckInPage() {
                   step={0.5}
                   value={sleepHours}
                   onChange={(e) => setSleepHours(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#E11D48]"
+                  aria-label="Sleep hours per night"
+                  className="w-full h-6 pointer-coarse:h-11 cursor-pointer accent-[#E11D48]"
                 />
 
-                <div className="flex items-center justify-between text-[11px] text-[#64748B] mt-1.5 font-medium">
+                <div className="flex items-center justify-between text-[11px] text-[#586577] mt-1.5 font-medium">
                   <span>4 h</span>
-                  <span className="text-[10px] text-emerald-600 font-semibold">
+                  <span className="text-[11px] text-emerald-700 font-semibold">
                     Recommended 7–9 h
                   </span>
                   <span>10 h</span>
@@ -467,7 +468,7 @@ export default function HealthCheckInPage() {
                         className={`py-1.5 px-3.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                           isActive
                             ? "bg-[#1D1F22] text-white shadow-xs"
-                            : "bg-[#F8FAFC] border border-gray-200/80 text-[#64748B] hover:text-[#1D1F22] hover:bg-gray-100"
+                            : "bg-[#F8FAFC] border border-gray-200/80 text-[#586577] hover:text-[#1D1F22] hover:bg-gray-100"
                         }`}
                       >
                         {d}
@@ -493,7 +494,7 @@ export default function HealthCheckInPage() {
                         className={`py-1.5 px-3.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                           isActive
                             ? "bg-[#1D1F22] text-white shadow-xs"
-                            : "bg-[#F8FAFC] border border-gray-200/80 text-[#64748B] hover:text-[#1D1F22] hover:bg-gray-100"
+                            : "bg-[#F8FAFC] border border-gray-200/80 text-[#586577] hover:text-[#1D1F22] hover:bg-gray-100"
                         }`}
                       >
                         {g}
@@ -527,7 +528,7 @@ export default function HealthCheckInPage() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="px-4 py-3 rounded-full text-xs font-medium text-[#64748B] hover:text-[#1D1F22] transition-colors cursor-pointer"
+                  className="px-4 py-3 rounded-full text-xs font-medium text-[#586577] hover:text-[#1D1F22] transition-colors cursor-pointer"
                 >
                   Reset inputs
                 </button>
@@ -536,10 +537,10 @@ export default function HealthCheckInPage() {
 
             {/* Sub-callout: Upload lab report notice */}
             <div className="p-3.5 rounded-2xl bg-[#FFF1F2]/60 border border-[#FFE4E6] flex items-start gap-2.5 mt-2">
-              <span className="text-[#E11D48] text-sm mt-0.5">ⓘ</span>
-              <p className="text-xs text-[#64748B] leading-relaxed">
+              <span className="text-[#BE123C] text-sm mt-0.5">ⓘ</span>
+              <p className="text-xs text-[#586577] leading-relaxed">
                 Accurate sleep and activity details make your overview more precise. For a deeper look,{" "}
-                <Link href="/health-analysis" className="text-[#E11D48] font-semibold hover:underline">
+                <Link href="/health-analysis" className="text-[#BE123C] font-semibold underline">
                   upload a lab report
                 </Link>
                 .
@@ -559,7 +560,7 @@ export default function HealthCheckInPage() {
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                     analysisState === "completed"
                       ? "bg-emerald-100 text-emerald-800"
-                      : "bg-gray-100 text-[#64748B]"
+                      : "bg-gray-100 text-[#586577]"
                   }`}
                 >
                   {analysisState === "completed" ? "Generated" : "Pending"}
@@ -599,35 +600,35 @@ export default function HealthCheckInPage() {
                   >
                     Your personalised overview starts here.
                   </h3>
-                  <p className="text-xs sm:text-sm text-[#64748B] max-w-sm mx-auto leading-relaxed mb-8">
+                  <p className="text-xs sm:text-sm text-[#586577] max-w-sm mx-auto leading-relaxed mb-8">
                     Fill in what you know and press Analyse. You&apos;ll see vitality, rest rhythm and points to discuss with a clinician.
                   </p>
 
                   {/* 3 Summary Preview Boxes */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.04] text-left">
-                      <span className="text-[11px] font-bold text-[#E11D48] block">
+                      <span className="text-[11px] font-bold text-[#BE123C] block">
                         Vitality
                       </span>
-                      <span className="text-xs text-[#64748B] mt-0.5 block">
+                      <span className="text-xs text-[#586577] mt-0.5 block">
                         Awaiting input
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.04] text-left">
-                      <span className="text-[11px] font-bold text-[#E11D48] block">
+                      <span className="text-[11px] font-bold text-[#BE123C] block">
                         Rest rhythm
                       </span>
-                      <span className="text-xs text-[#64748B] mt-0.5 block">
+                      <span className="text-xs text-[#586577] mt-0.5 block">
                         Sleep & recovery
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.04] text-left">
-                      <span className="text-[11px] font-bold text-[#E11D48] block">
+                      <span className="text-[11px] font-bold text-[#BE123C] block">
                         Clinician prompts
                       </span>
-                      <span className="text-xs text-[#64748B] mt-0.5 block">
+                      <span className="text-xs text-[#586577] mt-0.5 block">
                         Discussion points
                       </span>
                     </div>
@@ -642,17 +643,17 @@ export default function HealthCheckInPage() {
                   {/* Top Vitality Metric Banner */}
                   <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-50/80 via-white to-amber-50/60 border border-rose-200/80 flex items-center justify-between">
                     <div>
-                      <span className="text-[11px] font-bold text-[#E11D48] uppercase tracking-wider block">
+                      <span className="text-[11px] font-bold text-[#BE123C] uppercase tracking-wider block">
                         Lifestyle Vitality Index
                       </span>
                       <h4 className="text-2xl font-bold text-[#1D1F22] mt-0.5">
-                        {generatedReport.vitalityScore} <span className="text-sm font-normal text-[#64748B]">/ 100</span>
+                        {generatedReport.vitalityScore} <span className="text-sm font-normal text-[#586577]">/ 100</span>
                       </h4>
                       <p className="text-xs text-[#475569] mt-0.5">
                         BMI: <strong className="text-[#1D1F22]">{generatedReport.bmi}</strong> · {generatedReport.activityLevel} activity · {generatedReport.generatedAt}
                       </p>
                     </div>
-                    <div className="w-14 h-14 rounded-full bg-white shadow-xs border border-rose-100 flex items-center justify-center text-[#E11D48] font-bold text-lg font-mono">
+                    <div className="w-14 h-14 rounded-full bg-white shadow-xs border border-rose-100 flex items-center justify-center text-[#BE123C] font-bold text-lg font-mono">
                       {generatedReport.vitalityScore}%
                     </div>
                   </div>
@@ -660,49 +661,49 @@ export default function HealthCheckInPage() {
                   {/* Vitals & Lifestyle Breakdown Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.04]">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#586577] block">
                         Blood Pressure
                       </span>
                       <span className="text-sm font-bold text-[#1D1F22] block mt-1">
                         {generatedReport.systolicBp}/{generatedReport.diastolicBp}
                       </span>
-                      <span className={`text-[11px] font-medium block mt-0.5 ${generatedReport.bpCategory === "Normal" ? "text-emerald-600" : "text-amber-600"}`}>
+                      <span className={`text-[11px] font-medium block mt-0.5 ${generatedReport.bpCategory === "Normal" ? "text-emerald-700" : "text-amber-600"}`}>
                         {generatedReport.bpCategory}
                       </span>
                     </div>
 
                     <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.04]">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#586577] block">
                         {generatedReport.sugarType} Sugar
                       </span>
                       <span className="text-sm font-bold text-[#1D1F22] block mt-1">
                         {generatedReport.bloodSugar} mg/dL
                       </span>
-                      <span className={`text-[11px] font-medium block mt-0.5 ${generatedReport.sugarCategory === "Normal" ? "text-emerald-600" : "text-amber-600"}`}>
+                      <span className={`text-[11px] font-medium block mt-0.5 ${generatedReport.sugarCategory === "Normal" ? "text-emerald-700" : "text-amber-600"}`}>
                         {generatedReport.sugarCategory}
                       </span>
                     </div>
 
                     <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.04]">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#586577] block">
                         Diet Preference
                       </span>
                       <span className="text-sm font-bold text-[#1D1F22] block mt-1">
                         {generatedReport.dietPreference}
                       </span>
-                      <span className="text-[11px] font-medium text-emerald-600 block mt-0.5">
+                      <span className="text-[11px] font-medium text-emerald-700 block mt-0.5">
                         {generatedReport.sleepHours} h sleep
                       </span>
                     </div>
 
                     <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.04]">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#586577] block">
                         Primary Target
                       </span>
-                      <span className="text-sm font-bold text-[#E11D48] block mt-1">
+                      <span className="text-sm font-bold text-[#BE123C] block mt-1">
                         {generatedReport.healthGoal}
                       </span>
-                      <span className="text-[11px] font-medium text-[#64748B] block mt-0.5">
+                      <span className="text-[11px] font-medium text-[#586577] block mt-0.5">
                         {generatedReport.activityLevel} activity
                       </span>
                     </div>
@@ -780,14 +781,14 @@ export default function HealthCheckInPage() {
 
                     <Link
                       href="/booking"
-                      className="py-2.5 px-4 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 text-[#1D1F22] text-xs font-semibold shadow-xs transition-all cursor-pointer text-center"
+                      className="tap inline-flex items-center justify-center py-2.5 px-4 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 text-[#1D1F22] text-xs font-semibold shadow-xs transition-all cursor-pointer text-center"
                     >
                       Share in booking →
                     </Link>
 
                     <Link
                       href="/body-explorer"
-                      className="py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100/70 border border-rose-200 text-[#E11D48] text-xs font-semibold shadow-xs transition-all cursor-pointer text-center"
+                      className="tap inline-flex items-center justify-center py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100/70 border border-rose-200 text-[#BE123C] text-xs font-semibold shadow-xs transition-all cursor-pointer text-center"
                     >
                       View in 3D Explorer →
                     </Link>
@@ -802,7 +803,7 @@ export default function HealthCheckInPage() {
         {/* ==================== BOTTOM FOOTER: MEDICAL SAFETY NOTICE ==================== */}
         <footer className="p-4 sm:p-5 rounded-2xl bg-white/85 border border-white/90 shadow-[0_12px_28px_rgba(29,31,34,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center flex-shrink-0 text-[#E11D48]">
+            <div className="w-8 h-8 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center flex-shrink-0 text-[#BE123C]">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
@@ -811,13 +812,13 @@ export default function HealthCheckInPage() {
               <span className="text-xs font-bold text-[#1D1F22] block">
                 Medical safety notice
               </span>
-              <p className="text-[11px] text-[#64748B] mt-0.5">
+              <p className="text-[11px] text-[#586577] mt-0.5">
                 This tool gives general wellness information. It does not replace a qualified doctor, diagnosis or a treatment plan.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-emerald-600 font-medium self-end sm:self-center">
+          <div className="flex items-center gap-2 text-xs text-emerald-700 font-medium self-end sm:self-center">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>Your inputs are not stored unless you save them</span>
           </div>

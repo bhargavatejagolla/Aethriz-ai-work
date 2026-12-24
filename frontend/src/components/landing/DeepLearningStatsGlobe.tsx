@@ -19,7 +19,7 @@ export default function DeepLearningStatsGlobe() {
         <div className="relative flex flex-col lg:flex-row items-center justify-between gap-12">
           {/* Left Details */}
           <div className="flex-1 min-w-0 space-y-4">
-            <p className="inline-flex items-center gap-2 text-xs font-mono font-bold text-slate-400 uppercase tracking-widest">
+            <p className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#586577] uppercase tracking-widest">
               <span className="ae-pulse w-2 h-2 rounded-full bg-red-500" />
               Precise by design
             </p>
@@ -130,7 +130,7 @@ export default function DeepLearningStatsGlobe() {
           </div>
         </div>
 
-        <p className="mt-6 text-[11px] text-slate-400 font-mono">
+        <p className="mt-6 text-[11px] text-[#586577] font-mono">
           1. Reported accuracy of up to 98.9% in applicable validated multi-modal model benchmarks (Ref: AAHAAR/NTC/2026-27/02).
         </p>
       </div>

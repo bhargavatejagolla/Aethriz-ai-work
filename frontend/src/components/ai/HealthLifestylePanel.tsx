@@ -531,7 +531,7 @@ export default function HealthLifestylePanel() {
           >
             Personalized Health & Lifestyle Analysis
           </h2>
-          <p className="text-xs text-[#64748B] mt-1">
+          <p className="text-xs text-[#586577] mt-1">
             Non-diagnostic educational lifestyle insights tailored to your diet, sleep, hydration, and activity in your selected language.
           </p>
         </div>
@@ -575,8 +575,8 @@ export default function HealthLifestylePanel() {
 
       <form onSubmit={handleAnalyze} className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Age (years) *</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-age" className="block text-xs font-semibold text-slate-600 mb-1">Age (years) *</label>
+          <input id="ai-healthlifestylepanel-age"
             type="number"
             required
             min={10}
@@ -587,8 +587,8 @@ export default function HealthLifestylePanel() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Height (cm) *</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-height" className="block text-xs font-semibold text-slate-600 mb-1">Height (cm) *</label>
+          <input id="ai-healthlifestylepanel-height"
             type="number"
             required
             min={80}
@@ -599,8 +599,8 @@ export default function HealthLifestylePanel() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Weight (kg) *</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-weight" className="block text-xs font-semibold text-slate-600 mb-1">Weight (kg) *</label>
+          <input id="ai-healthlifestylepanel-weight"
             type="number"
             required
             min={20}
@@ -612,8 +612,8 @@ export default function HealthLifestylePanel() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Activity Level *</label>
-          <select
+          <label htmlFor="ai-healthlifestylepanel-activity-level" className="block text-xs font-semibold text-slate-600 mb-1">Activity Level *</label>
+          <select id="ai-healthlifestylepanel-activity-level"
             value={activityLevel}
             onChange={(e) => setActivityLevel(e.target.value as typeof activityLevel)}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#DC2626]"
@@ -626,8 +626,8 @@ export default function HealthLifestylePanel() {
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Dietary Preference</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-dietary-preference" className="block text-xs font-semibold text-slate-600 mb-1">Dietary Preference</label>
+          <input id="ai-healthlifestylepanel-dietary-preference"
             type="text"
             value={dietaryPreferences}
             onChange={(e) => setDietaryPreferences(e.target.value)}
@@ -635,8 +635,8 @@ export default function HealthLifestylePanel() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Daily Water (Liters) *</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-daily-water" className="block text-xs font-semibold text-slate-600 mb-1">Daily Water (Liters) *</label>
+          <input id="ai-healthlifestylepanel-daily-water"
             type="number"
             required
             step="0.1"
@@ -649,8 +649,8 @@ export default function HealthLifestylePanel() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Sleep Duration (hours) *</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-sleep-duration" className="block text-xs font-semibold text-slate-600 mb-1">Sleep Duration (hours) *</label>
+          <input id="ai-healthlifestylepanel-sleep-duration"
             type="number"
             required
             step="0.5"
@@ -662,8 +662,8 @@ export default function HealthLifestylePanel() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Exercise Days / Week</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-exercise-days-week" className="block text-xs font-semibold text-slate-600 mb-1">Exercise Days / Week</label>
+          <input id="ai-healthlifestylepanel-exercise-days-week"
             type="number"
             min={0}
             max={14}
@@ -673,8 +673,8 @@ export default function HealthLifestylePanel() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Food Preferences</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-food-preferences" className="block text-xs font-semibold text-slate-600 mb-1">Food Preferences</label>
+          <input id="ai-healthlifestylepanel-food-preferences"
             type="text"
             value={foodPreferences}
             onChange={(e) => setFoodPreferences(e.target.value)}
@@ -683,8 +683,8 @@ export default function HealthLifestylePanel() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Systolic BP (mmHg) *</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-systolic-bp" className="block text-xs font-semibold text-slate-600 mb-1">Systolic BP (mmHg) *</label>
+          <input id="ai-healthlifestylepanel-systolic-bp"
             type="number"
             required
             min={70}
@@ -695,8 +695,8 @@ export default function HealthLifestylePanel() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Diastolic BP (mmHg) *</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-diastolic-bp" className="block text-xs font-semibold text-slate-600 mb-1">Diastolic BP (mmHg) *</label>
+          <input id="ai-healthlifestylepanel-diastolic-bp"
             type="number"
             required
             min={40}
@@ -707,8 +707,8 @@ export default function HealthLifestylePanel() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Resting Heart Rate (bpm) *</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-resting-heart-rate" className="block text-xs font-semibold text-slate-600 mb-1">Resting Heart Rate (bpm) *</label>
+          <input id="ai-healthlifestylepanel-resting-heart-rate"
             type="number"
             required
             min={35}
@@ -720,8 +720,8 @@ export default function HealthLifestylePanel() {
         </div>
 
         <div className="md:col-span-3">
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Lifestyle Habits</label>
-          <input
+          <label htmlFor="ai-healthlifestylepanel-lifestyle-habits" className="block text-xs font-semibold text-slate-600 mb-1">Lifestyle Habits</label>
+          <input id="ai-healthlifestylepanel-lifestyle-habits"
             type="text"
             value={lifestyleHabits}
             onChange={(e) => setLifestyleHabits(e.target.value)}
@@ -730,10 +730,10 @@ export default function HealthLifestylePanel() {
         </div>
 
         <div className="md:col-span-3">
-          <label className="block text-xs font-semibold text-slate-600 mb-1">
-            Symptoms <span className="font-normal text-slate-400">(Health issues or regular not-feeling-well signs)</span>
+          <label htmlFor="ai-healthlifestylepanel-symptoms" className="block text-xs font-semibold text-slate-600 mb-1">
+            Symptoms <span className="font-normal text-[#586577]">(Health issues or regular not-feeling-well signs)</span>
           </label>
-          <textarea
+          <textarea id="ai-healthlifestylepanel-symptoms"
             rows={2}
             value={moreHealthDetails}
             onChange={(e) => {
@@ -769,7 +769,7 @@ export default function HealthLifestylePanel() {
         </div>
 
         <div className="md:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
-          <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer max-w-xl">
+          <label className="tap flex items-start gap-2.5 py-1 text-xs text-slate-600 cursor-pointer max-w-xl">
             <input
               type="checkbox"
               checked={consentGiven}
@@ -839,7 +839,7 @@ export default function HealthLifestylePanel() {
                   <h3 className="text-base font-bold text-[#1D1F22]">
                     Generating your personalized health report…
                   </h3>
-                  <p className="text-xs text-[#64748B] mt-0.5">
+                  <p className="text-xs text-[#586577] mt-0.5">
                     Gemini AI is combining your vitals, lifestyle habits, and reported symptoms.
                   </p>
                 </div>
@@ -892,7 +892,7 @@ export default function HealthLifestylePanel() {
                 >
                   Health &amp; Wellness Report
                 </h3>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#586577]">
                   Personalized summary combining your parameters{result.symptoms ? " and reported symptoms" : ""}.
                 </p>
               </div>
@@ -908,7 +908,7 @@ export default function HealthLifestylePanel() {
                 {needsDoctorCheck && (
                   <Link
                     href="/doctors"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold transition-colors"
+                    className="tap inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold transition-colors"
                   >
                     <Stethoscope className="w-3.5 h-3.5 text-rose-400" />
                     <span>Book a Doctor</span>
@@ -921,12 +921,12 @@ export default function HealthLifestylePanel() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div className="rounded-2xl bg-white border border-slate-200/80 border-l-4 border-l-[#E3202B] p-4 shadow-[0_2px_10px_rgba(29,31,34,0.03)] space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#586577]">
                     <HeartPulse className="w-3.5 h-3.5 text-[#E3202B]" />
                     Blood Pressure &amp; HR
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                       bpCategory === "Normal"
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                         : bpCategory === "Elevated"
@@ -939,7 +939,7 @@ export default function HealthLifestylePanel() {
                 </div>
                 <p className="text-xl font-bold tracking-tight text-[#1D1F22]">
                   {systolicBp}/{diastolicBp}{" "}
-                  <span className="text-xs font-medium text-[#64748B]">
+                  <span className="text-xs font-medium text-[#586577]">
                     mmHg · {heartRate} bpm
                   </span>
                 </p>
@@ -947,33 +947,33 @@ export default function HealthLifestylePanel() {
 
               <div className="rounded-2xl bg-white border border-slate-200/80 border-l-4 border-l-sky-500 p-4 shadow-[0_2px_10px_rgba(29,31,34,0.03)] space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#586577]">
                     <Scale className="w-3.5 h-3.5 text-sky-600" />
                     BMI Score
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 border border-sky-200 text-sky-700">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 border border-sky-200 text-sky-700">
                     {result.bmiCategory}
                   </span>
                 </div>
                 <p className="text-xl font-bold tracking-tight text-[#1D1F22]">
                   {result.bmi}{" "}
-                  <span className="text-xs font-medium text-[#64748B]">kg/m²</span>
+                  <span className="text-xs font-medium text-[#586577]">kg/m²</span>
                 </p>
               </div>
 
               <div className="rounded-2xl bg-white border border-slate-200/80 border-l-4 border-l-indigo-500 p-4 shadow-[0_2px_10px_rgba(29,31,34,0.03)] space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#586577]">
                     <Moon className="w-3.5 h-3.5 text-indigo-600" />
                     Sleep Quality
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
                     {sleepHours}h / night
                   </span>
                 </div>
                 <p className="text-xl font-bold tracking-tight text-[#1D1F22]">
                   {result.pillarScores.sleep}%{" "}
-                  <span className="text-xs font-medium text-[#64748B]">score</span>
+                  <span className="text-xs font-medium text-[#586577]">score</span>
                 </p>
               </div>
             </div>
@@ -1005,12 +1005,12 @@ export default function HealthLifestylePanel() {
                       <span className="text-2xl font-bold text-[#1D1F22] leading-none">
                         {result.wellnessScore}
                       </span>
-                      <span className="text-[10px] font-medium text-[#64748B] mt-0.5">/ 100</span>
+                      <span className="text-[11px] font-medium text-[#586577] mt-0.5">/ 100</span>
                     </div>
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-widest text-[#94A3B8]">
+                      <p className="text-[11px] font-semibold uppercase tracking-widest text-[#586577]">
                         Overall Wellness Index
                       </p>
                       <p className="text-sm font-bold text-[#1D1F22] mt-0.5">
@@ -1044,10 +1044,10 @@ export default function HealthLifestylePanel() {
 
               <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-slate-50 to-white border border-slate-200/80 p-6 flex flex-col justify-center space-y-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#94A3B8]">
+                  <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#586577]">
                     Lifestyle Pillar Breakdown
                   </h4>
-                  <span className="text-[11px] text-[#64748B]">0–100 scale</span>
+                  <span className="text-[11px] text-[#586577]">0–100 scale</span>
                 </div>
                 {(
                   [
@@ -1079,7 +1079,7 @@ export default function HealthLifestylePanel() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(29,31,34,0.02)] space-y-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-rose-50 text-[#E3202B] flex items-center justify-center">
+                  <span className="w-8 h-8 rounded-xl bg-rose-50 text-[#C8161F] flex items-center justify-center">
                     <Sparkles className="w-4 h-4" />
                   </span>
                   <h4 className="text-xs font-bold text-[#1D1F22]">Key Insights</h4>
@@ -1096,7 +1096,7 @@ export default function HealthLifestylePanel() {
 
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(29,31,34,0.02)] space-y-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
                     <Utensils className="w-4 h-4" />
                   </span>
                   <h4 className="text-xs font-bold text-[#1D1F22]">Nutrition Guide</h4>
@@ -1140,7 +1140,7 @@ export default function HealthLifestylePanel() {
 
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(29,31,34,0.02)] space-y-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-rose-50 text-[#E3202B] flex items-center justify-center">
+                  <span className="w-8 h-8 rounded-xl bg-rose-50 text-[#C8161F] flex items-center justify-center">
                     <Activity className="w-4 h-4" />
                   </span>
                   <h4 className="text-xs font-bold text-[#1D1F22]">Physical Activity</h4>
@@ -1202,7 +1202,7 @@ export default function HealthLifestylePanel() {
                       className="w-14 h-14 rounded-2xl object-cover border border-rose-200 flex-shrink-0"
                     />
                   ) : (
-                    <div className="w-14 h-14 rounded-2xl bg-rose-100 text-[#E3202B] font-bold text-sm flex items-center justify-center flex-shrink-0">
+                    <div className="w-14 h-14 rounded-2xl bg-rose-100 text-[#C8161F] font-bold text-sm flex items-center justify-center flex-shrink-0">
                       {result.recommendedDoctor ? (
                         result.recommendedDoctor.name
                           .replace(/^Dr\.?\s*/i, "")
@@ -1218,14 +1218,14 @@ export default function HealthLifestylePanel() {
                     </div>
                   )}
                   <div className="min-w-0 space-y-1">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-[#C8161F]">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-[#C8161F]">
                       Recommended Specialist · {result.recommendedSpecialty || result.recommendedDoctor?.specialization}
                     </span>
                     {result.recommendedDoctor ? (
                       <>
                         <p className="text-sm font-bold text-[#1D1F22]">
                           {result.recommendedDoctor.name}{" "}
-                          <span className="font-normal text-xs text-[#64748B]">
+                          <span className="font-normal text-xs text-[#586577]">
                             · {result.recommendedDoctor.specialization} · ₹{result.recommendedDoctor.videoFee}
                           </span>
                         </p>
@@ -1249,7 +1249,7 @@ export default function HealthLifestylePanel() {
                       ? `/doctor/profile?id=${encodeURIComponent(result.recommendedDoctor.id)}`
                       : "/doctors"
                   }
-                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap flex-shrink-0"
+                  className="tap inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap flex-shrink-0"
                 >
                   <Stethoscope className="w-3.5 h-3.5" />
                   <span>

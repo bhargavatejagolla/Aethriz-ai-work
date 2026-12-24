@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -445,7 +446,7 @@ function DoctorProfileInner() {
         {isDoctorSession ? <DoctorNavbar activeTab="dashboard" /> : <PatientNavbar activeTab="doctors" />}
         <main className="max-w-[1060px] mx-auto px-4 sm:px-6 pt-16 text-center">
           <div className="w-8 h-8 rounded-full border-2 border-red-200 border-t-[#E3202B] animate-spin mx-auto mb-3" />
-          <p className="text-sm text-[#64748B]">Loading clinician profile...</p>
+          <p className="text-sm text-[#586577]">Loading clinician profile...</p>
         </main>
       </div>
     );
@@ -459,13 +460,13 @@ function DoctorProfileInner() {
         <main className="max-w-[720px] mx-auto px-4 sm:px-6 pt-16">
           <div className="bg-white rounded-[32px] p-8 sm:p-10 border border-slate-200/80 shadow-sm text-center space-y-3">
             <h1 className="text-2xl font-bold text-[#1D1F22]">Doctor Profile Not Found</h1>
-            <p className="text-sm text-[#64748B]">
+            <p className="text-sm text-[#586577]">
               The requested clinician profile could not be found or has not been verified yet.
             </p>
             <div className="pt-2">
               <Link
                 href={isDoctorSession ? "/doctor-portal" : "/doctors"}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#E3202B] text-white text-xs font-bold hover:bg-[#c81922] transition-colors"
+                className="tap inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#E3202B] text-white text-xs font-bold hover:bg-[#c81922] transition-colors"
               >
                 {isDoctorSession ? "Back to Doctor Portal →" : "Browse Verified Doctors →"}
               </Link>
@@ -490,7 +491,7 @@ function DoctorProfileInner() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-clip">
       {/* Signature Ambient Red Navbar Glow */}
       <div className="ae-top-nav-glow" />
       {/* Context-aware Navbar: Doctor portal for doctors, Patient navbar for patients/public */}
@@ -508,17 +509,17 @@ function DoctorProfileInner() {
           <div className="flex items-center gap-2">
             <Link
               href={isDoctorSession ? "/doctor-portal" : "/doctors"}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200/80 text-[#1D1F22] hover:bg-slate-50 transition-all font-semibold shadow-2xs"
+              className="tap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200/80 text-[#1D1F22] hover:bg-slate-50 transition-all font-semibold shadow-2xs"
             >
               <span>←</span>
               <span>{isDoctorSession ? "Back to Doctor Portal" : "Back to doctors"}</span>
             </Link>
-            <span className="text-[#94A3B8]">
+            <span className="text-[#586577]">
               Doctors / <span className="text-[#475569] font-medium">{doctor.name}</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-[#64748B]">
+          <div className="flex items-center gap-1.5 text-xs text-[#586577]">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span>{isDbProfile ? verificationBadge : "Sample profile · for illustration"}</span>
           </div>
@@ -566,7 +567,7 @@ function DoctorProfileInner() {
               <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-[#E3202B]" />
 
               {/* Registration Verified Bottom Pill */}
-              <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#18191E] text-white text-[10px] font-semibold whitespace-nowrap shadow-md flex items-center gap-1.5 border border-white/20">
+              <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#18191E] text-white text-[11px] font-semibold whitespace-nowrap shadow-md flex items-center gap-1.5 border border-white/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>{verificationBadge}</span>
               </div>
@@ -582,18 +583,18 @@ function DoctorProfileInner() {
                   {doctor.name}
                 </h1>
                 {doctor.isAiMatch && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[#E3202B] bg-[#FFF1F2] border border-red-200/90 shadow-2xs">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[#C8161F] bg-[#FFF1F2] border border-red-200/90 shadow-2xs">
                     AI match for your profile
                   </span>
                 )}
               </div>
 
-              <p className="text-sm font-semibold text-[#E3202B]">
+              <p className="text-sm font-semibold text-[#C8161F]">
                 {doctor.headline}
               </p>
 
-              <p className="text-xs text-[#64748B]">
-                {doctor.qualifications} · <span className="text-amber-500 font-bold">★ {doctor.rating}</span> ({doctor.reviewCount} reviews)
+              <p className="text-xs text-[#586577]">
+                {doctor.qualifications} · <span className="text-amber-700 font-bold">★ {doctor.rating}</span> ({doctor.reviewCount} reviews)
               </p>
 
               {/* 3 Information Badges */}
@@ -621,7 +622,7 @@ function DoctorProfileInner() {
 
               {/* Modality Pill */}
               <div className="pt-1">
-                <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold text-[#E3202B] bg-[#FFF1F2] border border-red-200/70">
+                <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold text-[#C8161F] bg-[#FFF1F2] border border-red-200/70">
                   {doctor.modalities}
                 </span>
               </div>
@@ -643,7 +644,7 @@ function DoctorProfileInner() {
             <div className="space-y-2">
               <Link
                 href={`/booking?doctor=${doctor.id}&type=${consultFormat}`}
-                className="w-full py-3 px-4 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-xs font-semibold shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                className="tap w-full py-3 px-4 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-xs font-semibold shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5"
               >
                 <span>Book consultation</span>
                 <span>→</span>
@@ -652,7 +653,7 @@ function DoctorProfileInner() {
               <button
                 type="button"
                 onClick={() => setShowMessageModal(true)}
-                className="w-full text-center text-xs text-[#64748B] hover:text-[#1D1F22] transition-colors py-1 cursor-pointer"
+                className="w-full text-center text-xs text-[#586577] hover:text-[#1D1F22] transition-colors py-1 cursor-pointer"
               >
                 Message care team
               </button>
@@ -669,7 +670,7 @@ function DoctorProfileInner() {
             {/* Header: About Doctor */}
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-red-50 text-[#E3202B] flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                     <polyline points="14 2 14 8 20 8" />
@@ -683,7 +684,7 @@ function DoctorProfileInner() {
                 </h3>
               </div>
 
-              <span className="text-[10px] font-mono tracking-widest text-[#94A3B8] uppercase font-bold">
+              <span className="text-[11px] font-mono tracking-widest text-[#586577] uppercase font-bold">
                 CLINICAL BIO
               </span>
             </div>
@@ -695,7 +696,7 @@ function DoctorProfileInner() {
 
             {/* Specialties & Focus Areas */}
             <div className="space-y-3 pt-2">
-              <h4 className="text-[11px] font-mono uppercase tracking-widest text-[#94A3B8] font-bold">
+              <h4 className="text-[11px] font-mono uppercase tracking-widest text-[#586577] font-bold">
                 SPECIALTIES & FOCUS AREAS
               </h4>
 
@@ -714,14 +715,14 @@ function DoctorProfileInner() {
 
             {/* Education & Registration */}
             <div className="space-y-3 pt-2">
-              <h4 className="text-[11px] font-mono uppercase tracking-widest text-[#94A3B8] font-bold">
+              <h4 className="text-[11px] font-mono uppercase tracking-widest text-[#586577] font-bold">
                 EDUCATION & REGISTRATION
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* 1. MBBS */}
                 <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#E3202B] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                       <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
                       <path d="M6 12v5c3 3 9 3 12 0v-5" />
@@ -729,7 +730,7 @@ function DoctorProfileInner() {
                   </div>
                   <div>
                     <h5 className="text-xs font-bold text-[#1D1F22]">MBBS</h5>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
+                    <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">
                       {doctor.medicalCollege}
                     </p>
                   </div>
@@ -737,7 +738,7 @@ function DoctorProfileInner() {
 
                 {/* 2. MD / Specialisation */}
                 <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#E3202B] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                       <line x1="12" y1="5" x2="12" y2="19" />
                       <line x1="5" y1="12" x2="19" y2="12" />
@@ -747,7 +748,7 @@ function DoctorProfileInner() {
                     <h5 className="text-xs font-bold text-[#1D1F22]">
                       MD / DM - {doctor.specialtyTag}
                     </h5>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
+                    <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">
                       {doctor.institute}
                     </p>
                   </div>
@@ -755,14 +756,14 @@ function DoctorProfileInner() {
 
                 {/* 3. Council Reg */}
                 <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#E3202B] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   </div>
                   <div>
                     <h5 className="text-xs font-bold text-[#1D1F22]">State Medical Council</h5>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
+                    <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">
                       {doctor.registrationNumber}
                     </p>
                   </div>
@@ -770,14 +771,14 @@ function DoctorProfileInner() {
 
                 {/* 4. Fellowship */}
                 <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#E3202B] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                     </svg>
                   </div>
                   <div>
                     <h5 className="text-xs font-bold text-[#1D1F22]">Fellowship</h5>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 leading-snug">
+                    <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">
                       {doctor.fellowship}
                     </p>
                   </div>
@@ -788,7 +789,7 @@ function DoctorProfileInner() {
             {/* Consented Patient Feedback & Reviews */}
             {doctor.reviews && doctor.reviews.length > 0 && (
               <div className="space-y-3 pt-2">
-                <h4 className="text-[11px] font-mono uppercase tracking-widest text-[#94A3B8] font-bold">
+                <h4 className="text-[11px] font-mono uppercase tracking-widest text-[#586577] font-bold">
                   PATIENT FEEDBACK ({doctor.reviewCount})
                 </h4>
                 <div className="space-y-2.5">
@@ -799,7 +800,7 @@ function DoctorProfileInner() {
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-[#1D1F22]">{rev.patientLabel}</span>
-                        <span className="text-amber-500 font-bold">
+                        <span className="text-amber-700 font-bold">
                           {"★".repeat(Math.max(1, Math.min(5, rev.rating)))} ({rev.rating}/5)
                         </span>
                       </div>
@@ -809,7 +810,7 @@ function DoctorProfileInner() {
                         </p>
                       )}
                       {rev.createdAt && (
-                        <p className="text-[10px] text-[#94A3B8]">
+                        <p className="text-[11px] text-[#586577]">
                           {new Date(rev.createdAt).toLocaleDateString("en-IN", {
                             day: "numeric",
                             month: "short",
@@ -824,7 +825,7 @@ function DoctorProfileInner() {
             )}
 
             {/* Privacy Callout */}
-            <div className="p-3.5 rounded-2xl bg-[#FFF8F8] border border-red-100 flex items-center gap-3 text-xs text-[#64748B]">
+            <div className="p-3.5 rounded-2xl bg-[#FFF8F8] border border-red-100 flex items-center gap-3 text-xs text-[#586577]">
               <span className="text-[#E3202B] flex-shrink-0">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -843,7 +844,7 @@ function DoctorProfileInner() {
             {/* Header: Consultation & Direct Booking */}
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-red-50 text-[#E3202B] flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <circle cx="12" cy="12" r="10" />
                     <polyline points="12 6 12 12 16 14" />
@@ -852,14 +853,14 @@ function DoctorProfileInner() {
                 <h3 className="font-bold text-base text-[#1D1F22]">Consultation</h3>
               </div>
 
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono tracking-wider font-bold text-emerald-700 bg-emerald-50 border border-emerald-200">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono tracking-wider font-bold text-emerald-700 bg-emerald-50 border border-emerald-200">
                 DIRECT BOOKING
               </span>
             </div>
 
             {/* Formats Selection */}
             <div className="space-y-2.5">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-[#94A3B8] font-bold block">
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#586577] font-bold block">
                 FORMAT
               </span>
 
@@ -875,7 +876,7 @@ function DoctorProfileInner() {
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                      consultFormat === "video" ? "bg-red-50 text-[#E3202B]" : "bg-slate-200 text-slate-600"
+                      consultFormat === "video" ? "bg-red-50 text-[#C8161F]" : "bg-slate-200 text-slate-600"
                     }`}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -886,11 +887,11 @@ function DoctorProfileInner() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <h5 className="text-xs font-bold text-[#1D1F22]">Video consultation</h5>
-                      <span className="px-2 py-0.2 rounded-full text-[9.5px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200">
+                      <span className="px-2 py-0.2 rounded-full text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200">
                         Recommended
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                    <p className="text-[11px] text-[#586577] mt-0.5">
                       20–30 min · encrypted · ₹{doctor.videoFee}
                     </p>
                   </div>
@@ -922,7 +923,7 @@ function DoctorProfileInner() {
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                      consultFormat === "clinic" ? "bg-red-50 text-[#E3202B]" : "bg-slate-200 text-slate-600"
+                      consultFormat === "clinic" ? "bg-red-50 text-[#C8161F]" : "bg-slate-200 text-slate-600"
                     }`}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -931,7 +932,7 @@ function DoctorProfileInner() {
                   </div>
                   <div className="min-w-0">
                     <h5 className="text-xs font-bold text-[#1D1F22]">In-clinic visit</h5>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 truncate">
+                    <p className="text-[11px] text-[#586577] mt-0.5 truncate">
                       30–45 min · {doctor.clinicAddress} · ₹{doctor.clinicFee}
                     </p>
                   </div>
@@ -954,20 +955,20 @@ function DoctorProfileInner() {
 
             {/* Before Your Visit Checklist */}
             <div className="space-y-2 pt-1 border-t border-slate-100">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-[#94A3B8] font-bold block mb-2">
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#586577] font-bold block mb-2">
                 BEFORE YOUR VISIT
               </span>
 
               <div className="flex items-center gap-2 text-xs text-[#475569]">
-                <span className="text-emerald-600 font-bold">✓</span>
+                <span className="text-emerald-700 font-bold">✓</span>
                 <span>Your AETHRIZ health summary is shared automatically</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-[#475569]">
-                <span className="text-emerald-600 font-bold">✓</span>
+                <span className="text-emerald-700 font-bold">✓</span>
                 <span>Upload reports, scans or prescriptions ahead of time</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-[#475569]">
-                <span className="text-emerald-600 font-bold">✓</span>
+                <span className="text-emerald-700 font-bold">✓</span>
                 <span>Short intake questions in your language</span>
               </div>
             </div>
@@ -978,7 +979,7 @@ function DoctorProfileInner() {
                 <span className="text-xs font-bold text-[#1D1F22] block capitalize">
                   {consultFormat === "video" ? "Video consultation" : "In-clinic visit"}
                 </span>
-                <span className="text-[10.5px] text-[#64748B] block mt-0.5">
+                <span className="text-[11px] text-[#586577] block mt-0.5">
                   Accepted: UPI · Cards · [INSURANCE PARTNERS]
                 </span>
               </div>
@@ -993,14 +994,14 @@ function DoctorProfileInner() {
             {/* Choose a slot CTA Button */}
             <Link
               href={`/booking?doctor=${doctor.id}&type=${consultFormat}`}
-              className="w-full py-3.5 rounded-full bg-[#18191E] hover:bg-black text-white text-xs font-semibold shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              className="tap w-full py-3.5 rounded-full bg-[#18191E] hover:bg-black text-white text-xs font-semibold shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <span>Choose a slot & book</span>
               <span>→</span>
             </Link>
 
             {/* Cancellation Note */}
-            <p className="text-center text-[11px] text-[#94A3B8]">
+            <p className="text-center text-[11px] text-[#586577]">
               Free cancellation up to 4 hours before
             </p>
           </div>
@@ -1008,7 +1009,7 @@ function DoctorProfileInner() {
         </div>
 
         {/* ============ FOOTER DISCLAIMER ============ */}
-        <p className="text-center text-xs text-[#94A3B8] pt-4">
+        <p className="text-center text-xs text-[#586577] pt-4">
           Profiles are shown for booking. For emergencies, go to the nearest hospital or call 112.
         </p>
 
@@ -1016,38 +1017,41 @@ function DoctorProfileInner() {
 
       {/* ============ QUICK MESSAGE CARE TEAM MODAL ============ */}
       {showMessageModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs ae-fade-in">
-          <div className="bg-white rounded-[28px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative">
+        <div className="dialog-overlay z-50 bg-black/60 backdrop-blur-xs ae-fade-in">
+          <div role="dialog" aria-modal="true" aria-label="Message care team" className="bg-white rounded-[28px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative">
+            <DialogBehavior onClose={() => setShowMessageModal(false)} />
             <button
               type="button"
               onClick={() => setShowMessageModal(false)}
-              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 p-2 cursor-pointer"
+              aria-label="Close"
+              className="tap absolute right-3 top-3 text-slate-500 hover:text-slate-700 p-2 cursor-pointer"
             >
               ✕
             </button>
 
-            <h3 className="text-lg font-bold text-[#1D1F22]">
+            <h3 className="pr-10 text-lg font-bold text-[#1D1F22]">
               Message Care Team for {doctor.name}
             </h3>
-            <p className="text-xs text-[#64748B] mt-1">
+            <p className="text-xs text-[#586577] mt-1">
               Have a pre-booking question about appointment slots or test report requirements?
             </p>
 
             <form onSubmit={handleSendMessage} className="mt-4 space-y-4">
               <textarea
                 rows={4}
+                aria-label="Your question"
                 value={messageText}
                 onChange={(e) => setMessageText(e.target.value)}
                 placeholder="Ask your question (e.g., Do I need to re-test fasting glucose before this consult?)..."
                 required
-                className="w-full p-3.5 rounded-2xl border border-slate-200 text-xs text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#E3202B]"
+                className="w-full p-3.5 rounded-2xl border border-slate-200 text-xs text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:border-[#E3202B]"
               />
 
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowMessageModal(false)}
-                  className="px-4 py-2 rounded-full text-xs font-semibold text-[#64748B] hover:bg-slate-100"
+                  className="px-4 py-2 rounded-full text-xs font-semibold text-[#586577] hover:bg-slate-100"
                 >
                   Cancel
                 </button>

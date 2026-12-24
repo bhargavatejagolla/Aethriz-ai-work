@@ -3,33 +3,75 @@
 import React, { useEffect, useRef } from 'react';
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { decodeModelResponse } from './model-download';
-import { type Atlas } from './anatomy';
 
-export default function Hero3DAtlas() {
+/** Written by scripts/build-hero-model.mjs: one simplified, quantised mesh per body system. */
+type HeroModel = {
+  bytes: number;
+  scale: number;
+  offset: [number, number, number];
+  systems: {
+    system: string;
+    vertexCount: number;
+    indexCount: number;
+    positions: number;
+    normals: number;
+    indices: number;
+  }[];
+};
+
+const MATERIALS: Record<string, T.MeshStandardMaterialParameters> = {
+  muscular: { color: 0xa85b50, roughness: 0.48 },
+  cardiac: { color: 0xdc2626, roughness: 0.35 },
+  skeletal: { color: 0xd4c5a9, roughness: 0.65 },
+  arterial: { color: 0xef4444, roughness: 0.3 }
+};
+
+async function loadBody(signal: AbortSignal): Promise<T.Group> {
+  const compressed = typeof DecompressionStream !== 'undefined';
+  if (!compressed) throw new Error('This browser cannot unpack the hero model.');
+  const [model, response] = await Promise.all([
+    fetch('/models/hero.json', { signal }).then((res) => {
+      if (!res.ok) throw new Error('Could not load hero model metadata.');
+      return res.json() as Promise<HeroModel>;
+    }),
+    fetch('/models/hero.bin.gz', { signal })
+  ]);
+  const buffer = await decodeModelResponse(response, model.bytes, true);
+
+  const body = new T.Group();
+  body.scale.setScalar(model.scale);
+  body.position.set(...model.offset);
+  for (const part of model.systems) {
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.BufferAttribute(new Uint16Array(buffer, part.positions, part.vertexCount * 3), 3));
+    geometry.setAttribute('normal', new T.BufferAttribute(new Int8Array(buffer, part.normals, part.vertexCount * 3), 3, true));
+    geometry.setIndex(new T.BufferAttribute(new Uint32Array(buffer, part.indices, part.indexCount), 1));
+    body.add(new T.Mesh(geometry, new T.MeshStandardMaterial({ metalness: 0.12, side: T.DoubleSide, ...MATERIALS[part.system] })));
+  }
+  return body;
+}
+
+export default function Hero3DAtlas({ onReady }: { onReady?: () => void }) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const onReadyRef = useRef(onReady);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return;
 
-    let disposed = false;
-    let animFrame = 0;
-    const abort = new AbortController();
-
     let renderer: T.WebGLRenderer;
     try {
-      renderer = new T.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance'
-      });
+      renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobile = el.clientWidth < 640;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
     renderer.setSize(el.clientWidth, el.clientHeight);
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = T.SRGBColorSpace;
@@ -38,7 +80,6 @@ export default function Hero3DAtlas() {
     el.appendChild(renderer.domElement);
 
     const scene = new T.Scene();
-    const isMobile = el.clientWidth < 640;
     // Perspective camera framing full body from pedestal base (Y=-0.04) to skull crown (Y=1.73)
     const camera = new T.PerspectiveCamera(34, el.clientWidth / el.clientHeight, 0.01, 50);
     camera.position.set(0, 0.82, isMobile ? 3.95 : 3.55);
@@ -53,8 +94,9 @@ export default function Hero3DAtlas() {
     // Lock vertical tilt and allow full 360° horizontal rotation
     controls.minPolarAngle = Math.PI / 2;
     controls.maxPolarAngle = Math.PI / 2;
-    controls.autoRotate = false;
     controls.update();
+    // OrbitControls sets touch-action: none, which would stop a phone from scrolling past the canvas.
+    renderer.domElement.style.touchAction = 'pan-y';
 
     // Lighting
     scene.add(new T.HemisphereLight(0xffffff, 0xb0b8c0, 1.25));
@@ -67,13 +109,10 @@ export default function Hero3DAtlas() {
     scene.add(rimLight);
 
     // 3D Scanner Platform Base at Y=0
-    const platformGeo = new T.CylinderGeometry(0.65, 0.68, 0.024, 80);
-    const platformMat = new T.MeshStandardMaterial({
-      color: 0x1f242d,
-      roughness: 0.5,
-      metalness: 0.3
-    });
-    const platform = new T.Mesh(platformGeo, platformMat);
+    const platform = new T.Mesh(
+      new T.CylinderGeometry(0.65, 0.68, 0.024, 80),
+      new T.MeshStandardMaterial({ color: 0x1f242d, roughness: 0.5, metalness: 0.3 })
+    );
     platform.position.y = -0.012;
     scene.add(platform);
 
@@ -85,164 +124,141 @@ export default function Hero3DAtlas() {
     baseRing.position.y = 0.002;
     scene.add(baseRing);
 
-    // 3D Animated Laser Scanning Torus Ring (Encircle the body in 3D space)
+    // Laser scanning ring that travels up and down the body
     const scanRingGroup = new T.Group();
-
-    // Primary Torus Laser Tube
-    const torusGeo = new T.TorusGeometry(0.52, 0.014, 16, 96);
-    const torusMat = new T.MeshStandardMaterial({
-      color: 0xe3202b,
-      emissive: 0xff1e2b,
-      emissiveIntensity: 2.8,
-      roughness: 0.15,
-      metalness: 0.85
-    });
-    const torusMesh = new T.Mesh(torusGeo, torusMat);
+    const torusMesh = new T.Mesh(
+      new T.TorusGeometry(0.52, 0.014, 16, 96),
+      new T.MeshStandardMaterial({ color: 0xe3202b, emissive: 0xff1e2b, emissiveIntensity: 2.8, roughness: 0.15, metalness: 0.85 })
+    );
     torusMesh.rotation.x = Math.PI / 2;
     scanRingGroup.add(torusMesh);
 
-    // Inner Translucent Laser Plane Disk
-    const laserDiskGeo = new T.RingGeometry(0.02, 0.52, 64);
-    const laserDiskMat = new T.MeshBasicMaterial({
-      color: 0xe3202b,
-      transparent: true,
-      opacity: 0.18,
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
-      depthWrite: false
-    });
-    const laserDisk = new T.Mesh(laserDiskGeo, laserDiskMat);
+    const laserDisk = new T.Mesh(
+      new T.RingGeometry(0.02, 0.52, 64),
+      new T.MeshBasicMaterial({
+        color: 0xe3202b,
+        transparent: true,
+        opacity: 0.18,
+        side: T.DoubleSide,
+        blending: T.AdditiveBlending,
+        depthWrite: false
+      })
+    );
     laserDisk.rotation.x = Math.PI / 2;
     scanRingGroup.add(laserDisk);
-
-    // Dynamic Scanner Light that illuminates body geometry
-    const scanLight = new T.PointLight(0xe3202b, 2.2, 1.8);
-    scanRingGroup.add(scanLight);
-
+    scanRingGroup.add(new T.PointLight(0xe3202b, 2.2, 1.8));
     scanRingGroup.position.y = 0.08;
     scene.add(scanRingGroup);
 
-    // Systems to display for the muscular human body
-    const activeSystems = new Set(['muscular', 'cardiac', 'skeletal', 'arterial']);
+    // Render continuously only while the hero is on screen and the scan ring is moving.
+    // With reduced motion the ring stays still and frames are drawn on demand.
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    let onScreen = false;
+    /** False until the shaders are compiled, so the first frame does not freeze the page. */
+    let compiled = false;
+    let elapsed = 0;
+    let lastTime = 0;
+    /** The idle scan runs at about 30fps on phones to save battery; dragging is always full speed. */
+    const idleInterval = isMobile ? 30 : 0;
+    let dragging = false;
 
-    // Load and build anatomical 3D geometry with 4 parallel concurrent workers
-    (async () => {
-      try {
-        const atlasRes = await fetch('/models/atlas.json', { signal: abort.signal });
-        if (!atlasRes.ok) throw new Error('Could not load atlas metadata.');
-        const atlas: Atlas = await atlasRes.json();
-        if (disposed) return;
-
-        // Group parts by chunk
-        const chunkIndices = Array.from(new Set(
-          atlas.parts
-            .filter(p => activeSystems.has(p.system))
-            .map(p => p.chunk)
-        ));
-
-        const loadChunk = async (ci: number) => {
-          if (disposed) return;
-          const chunk = atlas.chunks[ci];
-          const compressed = !!chunk.gzip && typeof DecompressionStream !== 'undefined';
-          const chunkRes = await fetch(compressed ? chunk.gzip! : chunk.url, { signal: abort.signal });
-          const buffer = await decodeModelResponse(chunkRes, chunk.bytes, compressed);
-          if (disposed) return;
-
-          const groups = new Map<string, T.BufferGeometry[]>();
-
-          atlas.parts.forEach(p => {
-            if (p.chunk !== ci || !activeSystems.has(p.system)) return;
-            const g = new T.BufferGeometry();
-            g.setAttribute('position', new T.BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3));
-            g.setAttribute('normal', new T.BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true));
-            g.setIndex(new T.BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1));
-            
-            const list = groups.get(p.system) || [];
-            list.push(g);
-            groups.set(p.system, list);
-          });
-
-          groups.forEach((geoms, system) => {
-            const merged = mergeGeometries(geoms, false);
-            if (!merged) return;
-
-            let colorHex = 0xa85b50; // muscular terracotta
-            let roughness = 0.48;
-            let metalness = 0.12;
-
-            if (system === 'cardiac') {
-              colorHex = 0xdc2626;
-              roughness = 0.35;
-            } else if (system === 'skeletal') {
-              colorHex = 0xd4c5a9;
-              roughness = 0.65;
-            } else if (system === 'arterial') {
-              colorHex = 0xef4444;
-              roughness = 0.3;
-            }
-
-            const mat = new T.MeshStandardMaterial({
-              color: colorHex,
-              roughness,
-              metalness,
-              side: T.DoubleSide
-            });
-
-            const mesh = new T.Mesh(merged, mat);
-            scene.add(mesh);
-          });
-        };
-
-        // 4 parallel concurrent workers stream in all chunks simultaneously
-        let cursor = 0;
-        await Promise.all(
-          Array.from({ length: 4 }, async () => {
-            while (cursor < chunkIndices.length) {
-              const idx = cursor++;
-              await loadChunk(chunkIndices[idx]);
-            }
-          })
-        );
-      } catch {
-        // Silent recovery without showing any blocking error
+    const draw = (time: number) => {
+      frame = 0;
+      if (!dragging && !reducedMotion.matches && lastTime && time - lastTime < idleInterval) {
+        requestDraw();
+        return;
       }
-    })();
+      if (reducedMotion.matches) {
+        scanRingGroup.position.y = 0.95;
+      } else {
+        elapsed += lastTime ? Math.min(time - lastTime, 100) * 0.001 : 0;
+        // Ankles (0.04) up to head (1.68)
+        scanRingGroup.position.y = T.MathUtils.lerp(0.04, 1.68, (Math.sin(elapsed * 0.95) + 1) * 0.5);
+      }
+      lastTime = time;
+      const moved = controls.update();
+      renderer.render(scene, camera);
+      if (!reducedMotion.matches || moved) requestDraw();
+    };
+    const requestDraw = () => {
+      if (compiled && !frame && onScreen && !document.hidden) frame = requestAnimationFrame(draw);
+    };
+    const resume = () => {
+      lastTime = 0;
+      requestDraw();
+    };
+    controls.addEventListener('change', requestDraw);
+    controls.addEventListener('start', () => {
+      dragging = true;
+      requestDraw();
+    });
+    controls.addEventListener('end', () => {
+      dragging = false;
+    });
+    document.addEventListener('visibilitychange', resume);
+    reducedMotion.addEventListener('change', resume);
 
-    // Resize observer
-    const handleResize = () => {
-      if (!el || !renderer || !camera) return;
+    // Fetch the body once the hero has been seen and the page has settled.
+    const abort = new AbortController();
+    let loadTimer = 0;
+    let requested = false;
+    const load = () => {
+      loadBody(abort.signal)
+        .then(async (body) => {
+          await renderer.compileAsync(body, camera, scene);
+          if (abort.signal.aborted) return;
+          scene.add(body);
+          requestDraw();
+          onReadyRef.current?.();
+        })
+        .catch(() => {
+          // The still image stays in place.
+        });
+    };
+
+    const visibility = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      if (!onScreen) return;
+      resume();
+      if (!requested) {
+        requested = true;
+        loadTimer = window.setTimeout(load, 200);
+      }
+    });
+    visibility.observe(el);
+
+    renderer.compileAsync(scene, camera).then(() => {
+      if (abort.signal.aborted) return;
+      compiled = true;
+      resume();
+    });
+
+    const resizeObs = new ResizeObserver(() => {
+      if (!el.clientWidth || !el.clientHeight) return;
       camera.aspect = el.clientWidth / el.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(el.clientWidth, el.clientHeight);
-    };
-    const resizeObs = new ResizeObserver(handleResize);
+      requestDraw();
+    });
     resizeObs.observe(el);
 
-    // Animation Loop
-    const startTime = performance.now();
-    const animate = () => {
-      if (disposed) return;
-      animFrame = requestAnimationFrame(animate);
-
-      const elapsedTime = (performance.now() - startTime) * 0.001;
-
-      // Smooth vertical travel of scanner ring from ankles (0.04) up to head (1.68)
-      const scanCycle = (Math.sin(elapsedTime * 0.95) + 1) * 0.5; // 0 to 1
-      scanRingGroup.position.y = T.MathUtils.lerp(0.04, 1.68, scanCycle);
-
-      controls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
-
     return () => {
-      disposed = true;
-      cancelAnimationFrame(animFrame);
       abort.abort();
+      window.clearTimeout(loadTimer);
+      cancelAnimationFrame(frame);
+      onScreen = false;
+      visibility.disconnect();
       resizeObs.disconnect();
-      if (renderer.domElement && renderer.domElement.parentNode) {
-        renderer.domElement.parentNode.removeChild(renderer.domElement);
-      }
+      document.removeEventListener('visibilitychange', resume);
+      reducedMotion.removeEventListener('change', resume);
+      controls.dispose();
+      scene.traverse((object) => {
+        if (!(object instanceof T.Mesh)) return;
+        object.geometry.dispose();
+        object.material.dispose();
+      });
+      renderer.domElement.remove();
       renderer.dispose();
     };
   }, []);
@@ -251,12 +267,6 @@ export default function Hero3DAtlas() {
     <div className="relative w-full h-full flex items-center justify-center">
       {/* 3D WebGL Canvas Container */}
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
-
-      {/* 3D Interaction Hint Badge */}
-      <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-xs text-[11px] text-[#545B61] pointer-events-none select-none flex items-center gap-1.5 font-medium">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B] ae-pulse" />
-        <span>Drag to rotate 360°</span>
-      </div>
     </div>
   );
 }

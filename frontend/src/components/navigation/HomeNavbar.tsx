@@ -11,6 +11,7 @@ import {
   getSession,
   type UserProfile,
 } from "@/lib/auth";
+import { useDismiss } from "@/hooks/useDismiss";
 
 const NAV_ITEMS = [
   { id: "technology", label: "Technology" },
@@ -23,6 +24,8 @@ export default function HomeNavbar() {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const headerRef = useRef<HTMLElement>(null);
+  useDismiss(mobileMenuOpen, () => setMobileMenuOpen(false), headerRef);
   const [activeSection, setActiveSection] = useState<string>("technology");
   const [sessionUser, setSessionUser] = useState<UserProfile | null>(null);
   const manualScrollLockRef = useRef<boolean>(false);
@@ -138,13 +141,13 @@ export default function HomeNavbar() {
   };
 
   return (
-    <header className="fixed top-3 sm:top-4 left-0 right-0 z-40 px-3 sm:px-6 w-full">
+    <header ref={headerRef} className="fixed nav-shell left-0 right-0 z-40 w-full">
       <nav
         aria-label="Main"
-        className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3 sm:pl-5 flex items-center justify-between gap-2 sm:gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
-        <Link href={brandHref} className="flex items-center gap-2.5 group flex-shrink-0">
+        <Link href={brandHref} className="tap flex items-center gap-2.5 group flex-shrink-0">
           <div className="relative w-8 h-8 rounded-[9px] overflow-hidden shadow-2xs flex-shrink-0 transition-transform group-hover:scale-105">
             <Image
               src="/brand/aethriz-hero-logo.png"
@@ -155,7 +158,7 @@ export default function HomeNavbar() {
               priority
             />
           </div>
-          <span className="flex flex-col leading-none">
+          <span className="flex flex-col leading-none max-[319px]:sr-only">
             <span
               className="font-bold text-[16px] tracking-[0.14em] text-[#1D1F22]"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
@@ -177,7 +180,7 @@ export default function HomeNavbar() {
                 <Link
                   key={item.id}
                   href={item.href}
-                  className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                  className={`tap inline-flex items-center px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                     isActiveRoute
                       ? "bg-[#1D1F22] text-white font-semibold shadow-2xs"
                       : "hover:text-[#1D1F22] hover:bg-slate-100"
@@ -189,7 +192,7 @@ export default function HomeNavbar() {
             }
 
             const isActiveSection = isHome && activeSection === item.id;
-            const className = `px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+            const className = `tap inline-flex items-center px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
               isActiveSection
                 ? "bg-[#1D1F22] text-white font-semibold shadow-2xs"
                 : "hover:text-[#1D1F22] hover:bg-slate-100"
@@ -226,7 +229,7 @@ export default function HomeNavbar() {
             <a
               href="#contact"
               onClick={(e) => scrollToSection(e, "contact")}
-              className="ae-btn hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-sm font-medium text-[#1D1F22] border border-black/10 shadow-[inset_0_1px_0_#FFF,0_2px_4px_rgba(29,31,34,0.04)] hover:bg-black/5 transition-all cursor-pointer"
+              className="ae-btn tap hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-sm font-medium text-[#1D1F22] border border-black/10 shadow-[inset_0_1px_0_#FFF,0_2px_4px_rgba(29,31,34,0.04)] hover:bg-black/5 transition-all cursor-pointer"
             >
               <svg
                 aria-hidden="true"
@@ -247,7 +250,7 @@ export default function HomeNavbar() {
           ) : (
             <Link
               href="/#contact"
-              className="ae-btn hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-sm font-medium text-[#1D1F22] border border-black/10 shadow-[inset_0_1px_0_#FFF,0_2px_4px_rgba(29,31,34,0.04)] hover:bg-black/5 transition-all cursor-pointer"
+              className="ae-btn tap hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-sm font-medium text-[#1D1F22] border border-black/10 shadow-[inset_0_1px_0_#FFF,0_2px_4px_rgba(29,31,34,0.04)] hover:bg-black/5 transition-all cursor-pointer"
             >
               <svg
                 aria-hidden="true"
@@ -270,7 +273,7 @@ export default function HomeNavbar() {
           {sessionUser ? (
             <Link
               href={dashboardHref}
-              className="ae-btn-dark inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] whitespace-nowrap"
+              className="ae-btn-dark tap inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] whitespace-nowrap"
               style={{
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
@@ -293,7 +296,7 @@ export default function HomeNavbar() {
           ) : (
             <Link
               href="/login"
-              className="ae-btn-dark inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] whitespace-nowrap"
+              className="ae-btn-dark tap inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium text-white shadow-[0_8px_20px_rgba(14,15,17,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] whitespace-nowrap"
               style={{
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
@@ -354,12 +357,12 @@ export default function HomeNavbar() {
 
       {/* Mobile & Tablet Dropdown Menu Panel */}
       {mobileMenuOpen && (
-        <div className="lg:hidden mt-2.5 max-w-[920px] mx-auto p-3.5 rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto">
+        <nav aria-label="Menu" className="lg:hidden mt-2.5 max-w-[920px] mx-auto p-3.5 rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain">
           {isHome ? (
             <a
               href="#technology"
               onClick={(e) => scrollToSection(e, "technology")}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
+              className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
               Technology
             </a>
@@ -367,7 +370,7 @@ export default function HomeNavbar() {
             <Link
               href="/#technology"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
+              className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
               Technology
             </Link>
@@ -389,7 +392,7 @@ export default function HomeNavbar() {
             <a
               href="#mission"
               onClick={(e) => scrollToSection(e, "mission")}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
+              className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
               Mission &amp; Vision
             </a>
@@ -397,7 +400,7 @@ export default function HomeNavbar() {
             <Link
               href="/#mission"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
+              className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
               Mission &amp; Vision
             </Link>
@@ -407,7 +410,7 @@ export default function HomeNavbar() {
             <a
               href="#faq"
               onClick={(e) => scrollToSection(e, "faq")}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
+              className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
               FAQ
             </a>
@@ -415,7 +418,7 @@ export default function HomeNavbar() {
             <Link
               href="/#faq"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
+              className="tap inline-flex items-center p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22]"
             >
               FAQ
             </Link>
@@ -425,7 +428,7 @@ export default function HomeNavbar() {
             <a
               href="#contact"
               onClick={(e) => scrollToSection(e, "contact")}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22] flex items-center justify-between"
+              className="tap p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22] flex items-center justify-between"
             >
               <span>Contact</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -437,7 +440,7 @@ export default function HomeNavbar() {
             <Link
               href="/#contact"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22] flex items-center justify-between"
+              className="tap p-3 bg-slate-50/80 rounded-2xl font-medium text-[#1D1F22] flex items-center justify-between"
             >
               <span>Contact</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -451,7 +454,7 @@ export default function HomeNavbar() {
             <Link
               href={dashboardHref}
               onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
+              className="tap p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
             >
               <span>Dashboard</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -462,7 +465,7 @@ export default function HomeNavbar() {
             <Link
               href="/login"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
+              className="tap p-3 bg-[#1D1F22] text-white rounded-2xl font-medium flex items-center justify-between mt-1 shadow-sm"
             >
               <span>Sign in</span>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -470,7 +473,7 @@ export default function HomeNavbar() {
               </svg>
             </Link>
           )}
-        </div>
+        </nav>
       )}
     </header>
   );

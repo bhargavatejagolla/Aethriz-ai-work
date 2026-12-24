@@ -22,7 +22,7 @@ export default function BeforeAfterLabSlider() {
             </span>
           </div>
 
-          <div className="mt-6 grid grid-cols-5 sm:grid-cols-5 gap-2 h-9 items-center border-b border-slate-300 text-[11px] font-bold tracking-widest text-slate-400 uppercase">
+          <div className="mt-6 grid grid-cols-5 sm:grid-cols-5 gap-2 h-9 items-center border-b border-slate-300 text-[11px] font-bold tracking-widest text-[#586577] uppercase">
             <span className="col-span-2">Test Name</span>
             <span className="text-center sm:text-left">Result</span>
             <span className="hidden sm:block">Ref. Range</span>
@@ -58,7 +58,7 @@ export default function BeforeAfterLabSlider() {
             <span className="col-span-2">TSH (3RD GEN THYROID)</span>
             <span className="text-center sm:text-left text-emerald-600 font-bold">2.1 µIU/mL</span>
             <span className="hidden sm:block text-slate-500">0.4 – 4.0</span>
-            <span className="text-right text-slate-400 font-mono text-xs">—</span>
+            <span className="text-right text-[#586577] font-mono text-xs">—</span>
           </div>
         </div>
 
@@ -76,7 +76,7 @@ export default function BeforeAfterLabSlider() {
             </span>
           </div>
 
-          <div className="mt-6 h-9 border-b border-slate-100 flex items-center text-[11px] font-bold tracking-widest text-slate-400 uppercase">
+          <div className="mt-6 h-9 border-b border-slate-100 flex items-center text-[11px] font-bold tracking-widest text-[#586577] uppercase">
             WHAT IT ACTUALLY MEANS FOR YOUR BODY
           </div>
 
@@ -89,7 +89,7 @@ export default function BeforeAfterLabSlider() {
               <div className="font-bold text-xs sm:text-sm text-slate-900">Blood sugar is slightly above ideal</div>
               <div className="text-[11px] sm:text-xs text-slate-500">Small, steady meal swaps calibrated to your daily diet.</div>
             </div>
-            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-red-50 text-red-600 text-[10px] sm:text-xs font-bold">
+            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-red-50 text-red-600 text-[11px] sm:text-xs font-bold">
               Borderline
             </span>
           </div>
@@ -103,7 +103,7 @@ export default function BeforeAfterLabSlider() {
               <div className="font-bold text-xs sm:text-sm text-slate-900">Vitamin D is critically low</div>
               <div className="text-[11px] sm:text-xs text-slate-500">Targeted nutrition & morning sunlight schedule matched to your routine.</div>
             </div>
-            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-amber-50 text-amber-600 text-[10px] sm:text-xs font-bold">
+            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-amber-50 text-amber-600 text-[11px] sm:text-xs font-bold">
               Low
             </span>
           </div>
@@ -117,21 +117,21 @@ export default function BeforeAfterLabSlider() {
               <div className="font-bold text-xs sm:text-sm text-slate-900">LDL cholesterol is elevated</div>
               <div className="text-[11px] sm:text-xs text-slate-500">Recommended for tele-cardiology review — lifestyle habits to begin now.</div>
             </div>
-            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-red-50 text-red-600 text-[10px] sm:text-xs font-bold">
+            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-red-50 text-red-600 text-[11px] sm:text-xs font-bold">
               Elevated
             </span>
           </div>
 
           {/* Insight 4 */}
           <div className="flex items-center gap-3 sm:gap-4 py-3.5 sm:py-4">
-            <div className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+            <div className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="font-bold text-xs sm:text-sm text-slate-900">Thyroid axis is well-balanced</div>
               <div className="text-[11px] sm:text-xs text-slate-500">Cellular energy and endocrine equilibrium are optimal. Keep it up.</div>
             </div>
-            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[10px] sm:text-xs font-bold">
+            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] sm:text-xs font-bold">
               Balanced
             </span>
           </div>

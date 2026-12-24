@@ -280,7 +280,7 @@ export default function DoctorPortalPage() {
         ? `Next · ${nextAppointment.patient.name} (${formatApptTime(nextAppointment.appointmentDate)})`
         : `${metrics.videoConsultsToday} video scheduled`,
       icon: Video,
-      tint: "bg-rose-50 text-[#E3202B]",
+      tint: "bg-rose-50 text-[#C8161F]",
     },
     {
       label: "Active Bookings",
@@ -318,7 +318,7 @@ export default function DoctorPortalPage() {
           className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
         >
           <div>
-            <div className="inline-flex items-center gap-2 text-[11px] font-medium text-[#64748B] mb-1.5">
+            <div className="inline-flex items-center gap-2 text-[11px] font-medium text-[#586577] mb-1.5">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-emerald-700 font-semibold shadow-2xs">
                 <span className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${isLoading ? "animate-pulse" : ""}`} />
                 {isLoading ? "Syncing…" : "Synced"}
@@ -332,14 +332,14 @@ export default function DoctorPortalPage() {
             >
               {greeting}, {displayName}
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+            <p className="text-xs sm:text-sm text-[#586577] mt-0.5">
               {doctorSpecialty} · Video &amp; in-clinic practice
             </p>
           </div>
 
           <Link
             href="/doctor/appointments"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold shadow-sm transition-all w-fit"
+            className="tap inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold shadow-sm transition-all w-fit"
           >
             <span>Open Appointments</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -371,7 +371,7 @@ export default function DoctorPortalPage() {
             </div>
             <Link
               href="/doctor/profile"
-              className="px-4 py-2 rounded-full bg-white border border-black/10 text-xs font-semibold text-[#1D1F22] hover:bg-slate-50 transition-colors flex-shrink-0 w-fit"
+              className="tap inline-flex items-center justify-center px-4 py-2 rounded-full bg-white border border-black/10 text-xs font-semibold text-[#1D1F22] hover:bg-slate-50 transition-colors flex-shrink-0 w-fit"
             >
               Review Credentials →
             </Link>
@@ -402,7 +402,7 @@ export default function DoctorPortalPage() {
                 className="p-4 sm:p-5 rounded-3xl bg-white border border-slate-200/80 shadow-[0_6px_20px_rgba(29,31,34,0.03)] flex flex-col justify-between gap-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-[#64748B]">{card.label}</span>
+                  <span className="text-xs font-medium text-[#586577]">{card.label}</span>
                   <span className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${card.tint}`}>
                     <Icon className="w-4 h-4" />
                   </span>
@@ -414,7 +414,7 @@ export default function DoctorPortalPage() {
                   >
                     {card.value}
                   </p>
-                  <p className="text-[11px] text-[#64748B] mt-0.5 truncate">{card.meta}</p>
+                  <p className="text-[11px] text-[#586577] mt-0.5 truncate">{card.meta}</p>
                 </div>
               </motion.div>
             );
@@ -432,8 +432,8 @@ export default function DoctorPortalPage() {
                   type="button"
                   suppressHydrationWarning
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    active ? "text-white" : "text-[#64748B] hover:text-[#1D1F22]"
+                  className={`relative px-4 max-[359px]:px-2 py-1.5 rounded-full text-xs max-[319px]:text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1.5 max-[319px]:gap-1 ${
+                    active ? "text-white" : "text-[#586577] hover:text-[#1D1F22]"
                   }`}
                 >
                   {active && (
@@ -446,8 +446,8 @@ export default function DoctorPortalPage() {
                   <span className="relative z-10">{tab.label}</span>
                   {typeof tab.count === "number" && (
                     <span
-                      className={`relative z-10 px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                        active ? "bg-white/20 text-white" : "bg-slate-100 text-[#64748B]"
+                      className={`relative z-10 px-1.5 py-0.2 rounded-full text-[11px] font-mono ${
+                        active ? "bg-white/20 text-white" : "bg-slate-100 text-[#586577]"
                       }`}
                     >
                       {tab.count}
@@ -458,7 +458,7 @@ export default function DoctorPortalPage() {
             })}
           </div>
 
-          <span className="hidden sm:inline text-xs text-[#64748B]">
+          <span className="hidden sm:inline text-xs text-[#586577]">
             {metrics.totalConsults} total bookings
           </span>
         </div>
@@ -484,22 +484,22 @@ export default function DoctorPortalPage() {
                     >
                       Upcoming Consultations
                     </h2>
-                    <p className="text-xs text-[#64748B]">
+                    <p className="text-xs text-[#586577]">
                       Your next scheduled video and in-clinic visits
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-[#64748B] bg-slate-100 px-2.5 py-1 rounded-full">
+                  <span className="text-xs font-semibold text-[#586577] bg-slate-100 px-2.5 py-1 rounded-full">
                     {upcomingAppointments.length} remaining
                   </span>
                 </div>
 
                 {upcomingAppointments.length === 0 ? (
                   <div className="py-12 px-6 rounded-2xl bg-[#F8FAFC] border border-dashed border-slate-200 text-center space-y-2">
-                    <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-center mx-auto text-[#94A3B8]">
+                    <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-center mx-auto text-[#586577]">
                       <Stethoscope className="w-5 h-5" />
                     </div>
                     <p className="text-sm font-semibold text-[#1D1F22]">Your queue is clear</p>
-                    <p className="text-xs text-[#64748B] max-w-sm mx-auto">
+                    <p className="text-xs text-[#586577] max-w-sm mx-auto">
                       New patient bookings will appear here automatically with their profile summary.
                     </p>
                     <button
@@ -519,7 +519,7 @@ export default function DoctorPortalPage() {
                         className="py-3.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-2xl bg-rose-50 text-[#E3202B] flex items-center justify-center font-bold text-xs flex-shrink-0">
+                          <div className="w-10 h-10 rounded-2xl bg-rose-50 text-[#C8161F] flex items-center justify-center font-bold text-xs flex-shrink-0">
                             {apt.patient.initials}
                           </div>
                           <div className="min-w-0">
@@ -531,7 +531,7 @@ export default function DoctorPortalPage() {
                                 {apt.type === "online" ? "Video" : "In-clinic"}
                               </span>
                             </div>
-                            <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                            <p className="text-xs text-[#586577] mt-0.5 truncate">
                               {formatApptDate(apt.appointmentDate)} · {formatApptTime(apt.appointmentDate)}
                               {apt.patient.age !== null ? ` · ${apt.patient.age}y` : ""}
                               {parseAppointmentNotes(apt.notes).cleanNotes
@@ -543,7 +543,7 @@ export default function DoctorPortalPage() {
 
                         <Link
                           href="/doctor/appointments"
-                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-[#1D1F22] hover:text-white text-xs font-semibold text-[#1D1F22] transition-colors flex-shrink-0"
+                          className="tap inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-[#1D1F22] hover:text-white text-xs font-semibold text-[#1D1F22] transition-colors flex-shrink-0"
                         >
                           <span>Open</span>
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -557,7 +557,7 @@ export default function DoctorPortalPage() {
               {/* Right: Priority Triage + Clean Quick Links */}
               <div className="lg:col-span-4 space-y-5">
                 {/* Refined Obsidian AI Triage Card */}
-                <div className="p-5 sm:p-6 rounded-[28px] bg-[#111318] text-white border border-white/10 shadow-[0_18px_40px_rgba(17,19,24,0.2)] relative overflow-hidden">
+                <div className="p-5 sm:p-6 rounded-[28px] bg-[#111318] text-white border border-white/10 shadow-[0_18px_40px_rgba(17,19,24,0.2)] relative overflow-clip">
                   <div
                     className="absolute -right-10 -top-10 w-40 h-40 rounded-full pointer-events-none"
                     style={{
@@ -570,7 +570,7 @@ export default function DoctorPortalPage() {
                       <Sparkles className="w-3.5 h-3.5" />
                       AI Triage
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-white/90">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-white/90">
                       {topTriagePatient ? topTriagePatient.severity : "Clear"}
                     </span>
                   </div>
@@ -603,7 +603,7 @@ export default function DoctorPortalPage() {
                         </button>
                         <Link
                           href="/doctor/patients"
-                          className="flex-1 py-2 rounded-full text-xs font-semibold border border-white/20 text-white hover:bg-white/10 text-center transition-all"
+                          className="tap inline-flex items-center justify-center flex-1 py-2 rounded-full text-xs font-semibold border border-white/20 text-white hover:bg-white/10 text-center transition-all"
                         >
                           View Record
                         </Link>
@@ -621,7 +621,7 @@ export default function DoctorPortalPage() {
 
                 {/* Clean Quick Links */}
                 <div className="bg-white rounded-[28px] border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] p-5 space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] px-1 mb-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#586577] px-1 mb-2">
                     Quick Access
                   </h3>
 
@@ -644,7 +644,7 @@ export default function DoctorPortalPage() {
                       <Link
                         key={item.href}
                         href={item.href}
-                        className="flex items-center justify-between p-3 rounded-2xl bg-[#F8FAFC] hover:bg-slate-100/80 border border-slate-100 transition-colors group"
+                        className="tap flex items-center justify-between p-3 rounded-2xl bg-[#F8FAFC] hover:bg-slate-100/80 border border-slate-100 transition-colors group"
                       >
                         <div className="flex items-center gap-3">
                           <span className="w-8 h-8 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-[#1D1F22] group-hover:text-[#E3202B] transition-colors">
@@ -652,10 +652,10 @@ export default function DoctorPortalPage() {
                           </span>
                           <div>
                             <p className="text-xs font-semibold text-[#1D1F22]">{item.title}</p>
-                            <p className="text-[11px] text-[#64748B]">{item.sub}</p>
+                            <p className="text-[11px] text-[#586577]">{item.sub}</p>
                           </div>
                         </div>
-                        <ArrowRight className="w-3.5 h-3.5 text-[#94A3B8] group-hover:text-[#1D1F22] group-hover:translate-x-0.5 transition-all" />
+                        <ArrowRight className="w-3.5 h-3.5 text-[#586577] group-hover:text-[#1D1F22] group-hover:translate-x-0.5 transition-all" />
                       </Link>
                     );
                   })}
@@ -671,12 +671,12 @@ export default function DoctorPortalPage() {
                       </span>
                       <div>
                         <p className="text-xs font-semibold text-[#1D1F22]">Schedule &amp; Fees</p>
-                        <p className="text-[11px] text-[#64748B]">
+                        <p className="text-[11px] text-[#586577]">
                           {scheduleSlots.length} active slots
                         </p>
                       </div>
                     </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#94A3B8] group-hover:text-[#1D1F22] group-hover:translate-x-0.5 transition-all" />
+                    <ArrowRight className="w-3.5 h-3.5 text-[#586577] group-hover:text-[#1D1F22] group-hover:translate-x-0.5 transition-all" />
                   </button>
                 </div>
               </div>
@@ -694,7 +694,7 @@ export default function DoctorPortalPage() {
               {consultPatients.length === 0 ? (
                 <div className="bg-white rounded-[28px] border border-slate-200/80 p-10 text-center space-y-2">
                   <p className="text-sm font-semibold text-[#1D1F22]">No patient summaries yet</p>
-                  <p className="text-xs text-[#64748B] max-w-md mx-auto">
+                  <p className="text-xs text-[#586577] max-w-md mx-auto">
                     Individual patient vitals (BP, BMI, sleep, history) appear here automatically once patients book with you.
                   </p>
                 </div>
@@ -704,21 +704,21 @@ export default function DoctorPortalPage() {
                   <div className="lg:col-span-5 bg-white rounded-[28px] border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.03)] overflow-hidden flex flex-col">
                     <div className="p-4 border-b border-slate-100 space-y-3">
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Search className="w-3.5 h-3.5 text-[#586577] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           value={patientSearch}
                           onChange={(e) => setPatientSearch(e.target.value)}
                           placeholder="Search name, ID, history…"
                           suppressHydrationWarning
-                          className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-[#1D1F22] placeholder-[#94A3B8] focus:bg-white focus:outline-none focus:border-[#E3202B] transition-colors"
+                          className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-[#1D1F22] placeholder:text-[#586577] focus:bg-white focus:outline-none focus:border-[#E3202B] transition-colors"
                         />
                         {patientSearch && (
                           <button
                             type="button"
                             onClick={() => setPatientSearch("")}
                             aria-label="Clear search"
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#1D1F22] p-0.5 cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#586577] hover:text-[#1D1F22] p-0.5 cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -736,7 +736,7 @@ export default function DoctorPortalPage() {
                               className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                                 active
                                   ? "bg-[#1D1F22] text-white"
-                                  : "bg-slate-100 text-[#64748B] hover:text-[#1D1F22]"
+                                  : "bg-slate-100 text-[#586577] hover:text-[#1D1F22]"
                               }`}
                             >
                               {lvl}
@@ -749,7 +749,7 @@ export default function DoctorPortalPage() {
                     {/* Scrollable Compact Rows */}
                     <div className="max-h-[520px] overflow-y-auto divide-y divide-slate-100">
                       {filteredPatients.length === 0 ? (
-                        <div className="p-8 text-center text-xs text-[#64748B]">
+                        <div className="p-8 text-center text-xs text-[#586577]">
                           No patients match your filter.
                         </div>
                       ) : (
@@ -792,7 +792,7 @@ export default function DoctorPortalPage() {
                                       title={p.severity}
                                     />
                                   </div>
-                                  <p className="text-[11px] text-[#64748B] truncate mt-0.5">
+                                  <p className="text-[11px] text-[#586577] truncate mt-0.5">
                                     {p.code} · {p.appointmentCount}{" "}
                                     {p.appointmentCount === 1 ? "visit" : "visits"}
                                   </p>
@@ -809,7 +809,7 @@ export default function DoctorPortalPage() {
                       )}
                     </div>
 
-                    <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-slate-100 text-[11px] text-[#64748B] flex items-center justify-between">
+                    <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-slate-100 text-[11px] text-[#586577] flex items-center justify-between">
                       <span>
                         Showing <strong className="text-[#1D1F22]">{filteredPatients.length}</strong> of{" "}
                         {consultPatients.length}
@@ -907,9 +907,9 @@ export default function DoctorPortalPage() {
                                       {p.name}
                                     </h3>
                                     <span
-                                      className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                                         p.severity === "Attention"
-                                          ? "bg-red-50 text-[#E3202B] border border-red-100"
+                                          ? "bg-red-50 text-[#C8161F] border border-red-100"
                                           : p.severity === "Watch"
                                           ? "bg-amber-50 text-amber-700 border border-amber-100"
                                           : "bg-emerald-50 text-emerald-700 border border-emerald-100"
@@ -918,7 +918,7 @@ export default function DoctorPortalPage() {
                                       {p.severity}
                                     </span>
                                   </div>
-                                  <p className="text-xs text-[#64748B] mt-0.5">
+                                  <p className="text-xs text-[#586577] mt-0.5">
                                     {[
                                       p.code,
                                       p.age !== null ? `${p.age} yrs` : null,
@@ -934,7 +934,7 @@ export default function DoctorPortalPage() {
 
                               <Link
                                 href="/doctor/patients"
-                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold transition-colors flex-shrink-0 w-fit"
+                                className="tap inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold transition-colors flex-shrink-0 w-fit"
                               >
                                 <span>Full Record</span>
                                 <ArrowRight className="w-3.5 h-3.5" />
@@ -946,13 +946,13 @@ export default function DoctorPortalPage() {
                               <div className="flex flex-wrap items-center gap-4 text-xs text-[#475569]">
                                 {p.email && (
                                   <span className="inline-flex items-center gap-1.5">
-                                    <Mail className="w-3.5 h-3.5 text-[#94A3B8]" />
+                                    <Mail className="w-3.5 h-3.5 text-[#586577]" />
                                     {p.email}
                                   </span>
                                 )}
                                 {p.phone && (
                                   <span className="inline-flex items-center gap-1.5">
-                                    <Phone className="w-3.5 h-3.5 text-[#94A3B8]" />
+                                    <Phone className="w-3.5 h-3.5 text-[#586577]" />
                                     {p.phone}
                                   </span>
                                 )}
@@ -979,7 +979,7 @@ export default function DoctorPortalPage() {
 
                             {/* Individual Vitals Bar Graphs */}
                             <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-100 space-y-3.5">
-                              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] block">
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#586577] block">
                                 Individual Vitals
                               </span>
                               {vitalsGraph.map((metric) => (
@@ -989,7 +989,7 @@ export default function DoctorPortalPage() {
                                       {metric.label}
                                     </span>
                                     <div className="flex items-center gap-2">
-                                      <span className="text-[10.5px] text-[#94A3B8] hidden sm:inline">
+                                      <span className="text-[11px] text-[#586577] hidden sm:inline">
                                         {metric.range}
                                       </span>
                                       <span className="font-semibold text-[#1D1F22]">
@@ -1028,7 +1028,7 @@ export default function DoctorPortalPage() {
                                   {p.goals?.map((g) => (
                                     <span
                                       key={g}
-                                      className="px-3 py-1 rounded-full bg-rose-50 text-[#E3202B] font-medium"
+                                      className="px-3 py-1 rounded-full bg-rose-50 text-[#C8161F] font-medium"
                                     >
                                       {g}
                                     </span>
@@ -1056,7 +1056,7 @@ export default function DoctorPortalPage() {
                           key="no-selection"
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
-                          className="bg-white rounded-[28px] border border-slate-200/80 p-10 text-center text-xs text-[#64748B]"
+                          className="bg-white rounded-[28px] border border-slate-200/80 p-10 text-center text-xs text-[#586577]"
                         >
                           Select a patient from the list to inspect their details and vitals graph.
                         </motion.div>
@@ -1087,11 +1087,11 @@ export default function DoctorPortalPage() {
                   >
                     Schedule &amp; Consultation Fees
                   </h2>
-                  <p className="text-xs text-[#64748B] mt-0.5">
+                  <p className="text-xs text-[#586577] mt-0.5">
                     Update your booking fees (₹) and available patient time slots.
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#E3202B] border border-rose-100">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#C8161F] border border-rose-100">
                   {scheduleSlots.length} active slots
                 </span>
               </div>
@@ -1105,7 +1105,7 @@ export default function DoctorPortalPage() {
                     className={`p-3 rounded-2xl text-xs font-semibold border ${
                       settingsNotice.type === "success"
                         ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                        : "bg-rose-50 border-rose-200 text-[#E3202B]"
+                        : "bg-rose-50 border-rose-200 text-[#C8161F]"
                     }`}
                   >
                     {settingsNotice.text}
@@ -1115,10 +1115,10 @@ export default function DoctorPortalPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
+                  <label htmlFor="doctor-portal-video-consultation-fee" className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
                     Video Consultation Fee (₹)
                   </label>
-                  <input
+                  <input id="doctor-portal-video-consultation-fee"
                     type="number"
                     min={0}
                     step={50}
@@ -1129,10 +1129,10 @@ export default function DoctorPortalPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
+                  <label htmlFor="doctor-portal-in-clinic-consultation-f" className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
                     In-Clinic Consultation Fee (₹)
                   </label>
-                  <input
+                  <input id="doctor-portal-in-clinic-consultation-f"
                     type="number"
                     min={0}
                     step={50}
@@ -1146,11 +1146,11 @@ export default function DoctorPortalPage() {
 
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-[#1D1F22]">
+                  <label htmlFor="doctor-portal-available-time-slots" className="text-xs font-semibold text-[#1D1F22]">
                     Available Time Slots
                   </label>
                   <div className="flex items-center gap-2">
-                    <input
+                    <input id="doctor-portal-available-time-slots"
                       type="time"
                       suppressHydrationWarning
                       value={customTimeInput}
@@ -1180,7 +1180,7 @@ export default function DoctorPortalPage() {
                         className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                           active
                             ? "bg-[#1D1F22] text-white border-[#1D1F22]"
-                            : "bg-[#F8FAFC] text-[#64748B] border-slate-200 hover:bg-slate-100"
+                            : "bg-[#F8FAFC] text-[#586577] border-slate-200 hover:bg-slate-100"
                         }`}
                       >
                         {slot}
@@ -1204,7 +1204,7 @@ export default function DoctorPortalPage() {
           )}
         </AnimatePresence>
 
-        <p className="text-center text-[11px] text-[#94A3B8] pt-2">
+        <p className="text-center text-[11px] text-[#586577] pt-2">
           AI outputs support clinical judgement and do not diagnose or prescribe without a doctor&apos;s review.
         </p>
       </main>

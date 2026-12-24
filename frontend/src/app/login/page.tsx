@@ -401,7 +401,7 @@ export default function LoginPage() {
           className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3.5 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
         >
           {/* Brand Logo & Name */}
-          <Link href={brandHref} className="flex items-center gap-2.5 group flex-shrink-0">
+          <Link href={brandHref} className="tap flex items-center gap-2.5 group flex-shrink-0">
             <div className="relative w-8 h-8 rounded-[9px] overflow-hidden shadow-xs flex-shrink-0 transition-transform group-hover:scale-105">
               <Image
                 src="/brand/aethriz-hero-logo.png"
@@ -412,7 +412,7 @@ export default function LoginPage() {
                 priority
               />
             </div>
-            <span className="flex flex-col leading-none">
+            <span className="flex flex-col leading-none max-[319px]:sr-only">
               <span
                 className="font-semibold text-[15px] sm:text-[16px] tracking-[0.14em] text-[#1D1F22]"
                 style={{ fontFamily: "'Inter Tight', sans-serif" }}
@@ -427,10 +427,10 @@ export default function LoginPage() {
 
           {/* Right Action: Create an account */}
           <div className="flex items-center gap-2.5 sm:gap-3 flex-shrink-0">
-            <span className="hidden sm:inline text-xs text-[#64748B] font-medium">New here?</span>
+            <span className="hidden sm:inline text-xs text-[#586577] font-medium">New here?</span>
             <Link
               href="/register"
-              className="inline-flex items-center gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.2)] hover:opacity-95 transition-all cursor-pointer whitespace-nowrap"
+              className="tap inline-flex items-center gap-2 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.2)] hover:opacity-95 transition-all cursor-pointer whitespace-nowrap"
               style={{
                 background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
               }}
@@ -461,12 +461,12 @@ export default function LoginPage() {
                 >
                   Welcome Back
                 </h1>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF1F2] border border-[#FFE4E6] text-[10.5px] font-semibold text-[#E11D48]">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF1F2] border border-[#FFE4E6] text-[11px] font-semibold text-[#BE123C]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] ae-pulse" />
                   <span>Secure</span>
                 </div>
               </div>
-              <p className="text-xs text-[#64748B] mb-3.5">
+              <p className="text-xs text-[#586577] mb-3.5">
                 Sign in with your email or mobile number.
               </p>
 
@@ -479,7 +479,7 @@ export default function LoginPage() {
                     onClick={() => setTab(t)}
                     suppressHydrationWarning
                     className={`relative z-10 flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                      tab === t ? "text-[#1D1F22]" : "text-[#64748B] hover:text-[#1D1F22]"
+                      tab === t ? "text-[#1D1F22]" : "text-[#586577] hover:text-[#1D1F22]"
                     }`}
                   >
                     {tab === t && (
@@ -499,49 +499,52 @@ export default function LoginPage() {
                 {tab === "email" ? (
                   <>
                     <div>
-                      <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                      <label htmlFor="login-email-address" className="block text-xs font-medium text-[#475569] mb-1.5">
                         Email address
                       </label>
-                      <input
+                      <input id="login-email-address"
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"
                         required
                         suppressHydrationWarning
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                       />
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-medium text-[#475569]">Password</label>
+                        <label htmlFor="login-password" className="block text-xs font-medium text-[#475569]">Password</label>
                         <Link
                           href="#forgot"
                           onClick={(e) => {
                             e.preventDefault();
                             alert("Password reset instructions sent to your email!");
                           }}
-                          className="text-xs font-medium text-[#E3202B] hover:underline"
+                          className="tap inline-flex items-center text-xs font-medium text-[#C8161F] hover:underline"
                         >
                           Forgot password?
                         </Link>
                       </div>
                       <div className="relative">
                         <input
+                          id="login-password"
+                          autoComplete="current-password"
                           type={showPassword ? "text" : "password"}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="••••••••"
                           required
                           suppressHydrationWarning
-                          className="w-full px-3.5 py-2.5 pr-11 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
+                          className="w-full px-3.5 py-2.5 pr-11 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] transition-all"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
                           suppressHydrationWarning
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] transition-colors cursor-pointer"
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#586577] hover:text-[#475569] transition-colors cursor-pointer"
                         >
                           {showPassword ? (
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -565,7 +568,7 @@ export default function LoginPage() {
                         Mobile number
                       </label>
                       <div className="flex rounded-2xl bg-[#F8FAFC] border border-slate-200/90 overflow-hidden focus-within:ring-2 focus-within:ring-[#E3202B]/20 focus-within:border-[#E3202B]">
-                        <span className="px-3.5 py-3 text-xs font-medium text-[#64748B] bg-slate-100/70 border-r border-slate-200 flex items-center gap-1.5">
+                        <span className="px-3.5 py-3 text-xs font-medium text-[#586577] bg-slate-100/70 border-r border-slate-200 flex items-center gap-1.5">
                           <svg className="w-4 h-3 rounded-xs overflow-hidden shadow-2xs flex-shrink-0" viewBox="0 0 30 20">
                             <rect width="30" height="6.66" fill="#FF9933" />
                             <rect y="6.66" width="30" height="6.66" fill="#FFFFFF" />
@@ -580,23 +583,23 @@ export default function LoginPage() {
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="98765 43210"
                           maxLength={10}
-                          className="w-full px-4 py-3 bg-transparent text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none"
+                          className="w-full px-4 py-3 bg-transparent text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                      <label htmlFor="login-verification-code" className="block text-xs font-medium text-[#475569] mb-1.5">
                         Verification code (OTP)
                       </label>
                       <div className="flex gap-2">
-                        <input
+                        <input id="login-verification-code"
                           type="text"
                           value={otp}
                           onChange={(e) => setOtp(e.target.value)}
                           placeholder="6-digit OTP"
                           maxLength={6}
-                          className="flex-1 px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                          className="flex-1 px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                         />
                         <button
                           type="button"
@@ -626,7 +629,7 @@ export default function LoginPage() {
                     suppressHydrationWarning
                     className="w-4 h-4 rounded text-[#E3202B] focus:ring-[#E3202B] border-slate-300 cursor-pointer"
                   />
-                  <label htmlFor="remember" className="text-xs text-[#64748B] cursor-pointer">
+                  <label htmlFor="remember" className="tap flex items-center text-xs text-[#586577] cursor-pointer">
                     Keep me signed in on this device
                   </label>
                 </div>
@@ -674,7 +677,7 @@ export default function LoginPage() {
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t border-slate-200" />
                 </div>
-                <span className="relative px-3 bg-white text-[11px] text-[#94A3B8]">
+                <span className="relative px-3 bg-white text-[11px] text-[#586577]">
                   or continue with
                 </span>
               </div>
@@ -716,7 +719,7 @@ export default function LoginPage() {
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span>End-to-end encrypted</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white/80 shadow-xs text-[11px] font-semibold text-[#E3202B]">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white/80 shadow-xs text-[11px] font-semibold text-[#C8161F]">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>24+ Languages</span>
               </div>
@@ -777,10 +780,10 @@ export default function LoginPage() {
               {/* Animated Live ECG & Biometric Telemetry Card */}
               <div className="bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-[0_16px_36px_rgba(29,31,34,0.08)] border border-white/90 w-52 text-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-semibold text-[#64748B] uppercase tracking-wider">
+                  <span className="text-[11px] font-semibold text-[#586577] uppercase tracking-wider">
                     Bio-Sync
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Active
                   </span>
@@ -826,7 +829,7 @@ export default function LoginPage() {
                 <p className="text-xs sm:text-sm font-medium text-[#1D1F22] leading-snug">
                   “Clear health insights in my own language.”
                 </p>
-                <p className="text-[11px] text-[#64748B] mt-1">
+                <p className="text-[11px] text-[#586577] mt-1">
                   Priyadarshini Mishra · Cuttack
                 </p>
               </div>

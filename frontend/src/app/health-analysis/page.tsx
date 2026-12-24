@@ -20,7 +20,7 @@ export default function HealthAnalysisPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-[#1D1F22] pb-20 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F7F8FA] text-[#1D1F22] pb-20 relative overflow-x-clip">
       <div
         className="pointer-events-none absolute top-0 left-0 right-0 h-72 opacity-50"
         style={{
@@ -61,10 +61,10 @@ export default function HealthAnalysisPage() {
         <div className="max-w-xl">
           <Link
             href="/doctors"
-            className="group bg-white rounded-3xl p-5 border border-slate-200/80 hover:border-rose-200 hover:shadow-md transition-all flex items-center justify-between gap-4"
+            className="tap group bg-white rounded-3xl p-5 border border-slate-200/80 hover:border-rose-200 hover:shadow-md transition-all flex items-center justify-between gap-4"
           >
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-[#E3202B] flex items-center justify-center flex-shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-[#C8161F] flex items-center justify-center flex-shrink-0">
                 <Stethoscope className="w-6 h-6" />
               </div>
               <div>

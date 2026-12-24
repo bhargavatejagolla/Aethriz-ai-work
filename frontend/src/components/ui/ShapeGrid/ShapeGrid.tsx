@@ -408,7 +408,8 @@ export default function ShapeGrid(rawProps: ShapeGridProps = {}) {
     if (!container || !canvas) return undefined;
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    // Touch screens get a still grid: redrawing the full screen every frame costs battery, and there is no hover to follow.
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce), (pointer: coarse)').matches ?? false;
 
     const state = {
       alive: true,
@@ -736,7 +737,7 @@ export default function ShapeGrid(rawProps: ShapeGridProps = {}) {
             state.cascades.length === 0 &&
             s.twinkle === 0 &&
             state.spotPower < 0.005 &&
-            state.time - state.startedAt > 3
+            (reduce || state.time - state.startedAt > 3)
           : false);
       if (!settled && state.visible) state.raf = requestAnimationFrame(frame);
       else state.last = 0;

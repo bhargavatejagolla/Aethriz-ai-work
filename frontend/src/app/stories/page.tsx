@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -543,7 +544,7 @@ export default function HealthStoriesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-20 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-20 relative overflow-x-clip">
       
       {/* ============ STANDARD PATIENT NAVBAR ============ */}
       <PatientNavbar activeTab="stories" />
@@ -554,10 +555,10 @@ export default function HealthStoriesPage() {
         {/* ============ HEADER & BREADCRUMBS ============ */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-[#64748B]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#586577]">
               <span>{language === "hi" ? "होम / लेख एवं अंतर्दृष्टि" : "Home / Articles & Insights"}</span>
-              <span className="text-slate-300">·</span>
-              <span className="flex items-center gap-1.5 text-rose-600 font-semibold">
+              <span aria-hidden="true" className="max-sm:hidden text-slate-300">·</span>
+              <span className="flex items-center gap-1.5 text-rose-700 font-semibold">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
                 {language === "hi" ? "डॉक्टरों द्वारा समीक्षित · समुदाय की आवाजें" : "Reviewed by doctors · community voices"}
               </span>
@@ -583,7 +584,7 @@ export default function HealthStoriesPage() {
                 </>
               )}
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5 max-w-xl">
+            <p className="text-xs sm:text-sm text-[#586577] mt-0.5 max-w-xl">
               {language === "hi"
                 ? "डॉक्टरों द्वारा जांची गई मार्गदर्शिकाएँ और वास्तविक स्वस्थ होने की कहानियाँ — सरल भाषा में।"
                 : "Doctor-reviewed guides and real recovery stories — in plain language, for everyday life in India."}
@@ -606,10 +607,10 @@ export default function HealthStoriesPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search articles, biomarkers, topics or experiences..."
-              className="w-full pl-11 pr-14 py-3 rounded-full bg-white border border-slate-200/80 shadow-2xs text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-hidden focus:border-[#E3202B] focus:ring-2 focus:ring-red-100 transition-all"
+              className="w-full pl-11 pr-14 pointer-coarse:pr-4 py-3 rounded-full bg-white border border-slate-200/80 shadow-2xs text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-hidden focus:border-[#E3202B] focus:ring-2 focus:ring-red-100 transition-all"
             />
-            <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
-              <span className="text-[10px] font-mono font-bold text-slate-400 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50">
+            <div className="absolute inset-y-0 right-0 pr-4 flex pointer-coarse:hidden items-center pointer-events-none">
+              <span className="text-[11px] font-mono font-bold text-[#586577] px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50">
                 ⌘ K
               </span>
             </div>
@@ -634,10 +635,10 @@ export default function HealthStoriesPage() {
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                  className={`tap px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                     selectedCategory === cat
                       ? "bg-[#E3202B] text-white shadow-xs"
-                      : "bg-white text-[#64748B] hover:text-[#1D1F22] border border-slate-200/80"
+                      : "bg-white text-[#586577] hover:text-[#1D1F22] border border-slate-200/80"
                   }`}
                 >
                   {cat}
@@ -645,7 +646,7 @@ export default function HealthStoriesPage() {
               ))}
             </div>
 
-            <span className="text-xs text-[#94A3B8] font-medium">
+            <span className="text-xs text-[#586577] font-medium">
               Showing {filteredArticles.length + (selectedCategory === "All" || selectedCategory === "Member stories" ? 3 : 0)} guides & stories
             </span>
           </div>
@@ -660,7 +661,7 @@ export default function HealthStoriesPage() {
               {/* Left Column: Article Spotlight Text */}
               <div className="lg:col-span-7 space-y-4">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-[#E3202B] border border-rose-200/60">
+                  <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-[#C8161F] border border-rose-200/60">
                     • CLINICAL SPOTLIGHT · {spotlight.category.toUpperCase()}
                   </span>
                   <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center gap-1">
@@ -681,15 +682,15 @@ export default function HealthStoriesPage() {
                   {spotlight.title}
                 </h2>
 
-                <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#586577] leading-relaxed">
                   {spotlight.excerpt}
                 </p>
 
                 <div className="flex items-center gap-3 pt-1">
-                  <div className="w-7 h-7 rounded-full bg-rose-100 text-[#E3202B] text-xs font-bold flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-full bg-rose-100 text-[#C8161F] text-xs font-bold flex items-center justify-center">
                     {spotlight.authorAvatar}
                   </div>
-                  <span className="text-xs text-[#64748B]">
+                  <span className="text-xs text-[#586577]">
                     <strong className="text-[#1D1F22]">{spotlight.author}</strong> · {spotlight.date} · {spotlight.readTime} read
                   </span>
                 </div>
@@ -711,7 +712,7 @@ export default function HealthStoriesPage() {
                     title="Bookmark article"
                     className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
                       bookmarks[spotlight.id]
-                        ? "bg-red-50 border-red-300 text-[#E3202B]"
+                        ? "bg-red-50 border-red-300 text-[#C8161F]"
                         : "bg-slate-50 hover:bg-slate-100 text-slate-500 border-slate-200"
                     }`}
                   >
@@ -745,7 +746,7 @@ export default function HealthStoriesPage() {
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
                 GLUCOSE AFTER DINNER
               </span>
-              <span className="text-[#94A3B8] font-mono text-[11px]">
+              <span className="text-[#586577] font-mono text-[11px]">
                 target &lt; 140 mg/dL
               </span>
             </div>
@@ -779,11 +780,11 @@ export default function HealthStoriesPage() {
 
               {/* Legend row */}
               <div className="flex items-center justify-center gap-4 text-[11px] font-semibold mt-1">
-                <span className="flex items-center gap-1.5 text-[#E3202B]">
+                <span className="flex items-center gap-1.5 text-[#C8161F]">
                   <span className="w-3.5 h-[3px] bg-[#E3202B] rounded-full inline-block" />
                   with 10-min walk
                 </span>
-                <span className="flex items-center gap-1.5 text-rose-300">
+                <span className="flex items-center gap-1.5 text-[#586577]">
                   <span className="w-3.5 h-[2px] bg-rose-300 border-dashed inline-block" />
                   without
                 </span>
@@ -793,20 +794,20 @@ export default function HealthStoriesPage() {
             {/* 3 Metric Stat Blocks */}
             <div className="grid grid-cols-3 gap-2 text-center pt-1">
               <div className="p-2.5 rounded-xl bg-white border border-slate-200/70">
-                <span className="text-[9px] font-mono text-[#94A3B8] uppercase block">PEAK</span>
+                <span className="text-[11px] font-mono text-[#586577] uppercase block">PEAK</span>
                 <span className="text-xs sm:text-sm font-bold text-[#1D1F22]">Lower</span>
               </div>
               <div className="p-2.5 rounded-xl bg-white border border-slate-200/70">
-                <span className="text-[9px] font-mono text-[#94A3B8] uppercase block">TIME</span>
-                <span className="text-xs sm:text-sm font-bold text-[#E3202B]">10 min</span>
+                <span className="text-[11px] font-mono text-[#586577] uppercase block">TIME</span>
+                <span className="text-xs sm:text-sm font-bold text-[#C8161F]">10 min</span>
               </div>
               <div className="p-2.5 rounded-xl bg-white border border-slate-200/70">
-                <span className="text-[9px] font-mono text-[#94A3B8] uppercase block">EFFORT</span>
-                <span className="text-xs sm:text-sm font-bold text-emerald-600">Easy</span>
+                <span className="text-[11px] font-mono text-[#586577] uppercase block">EFFORT</span>
+                <span className="text-xs sm:text-sm font-bold text-emerald-700">Easy</span>
               </div>
             </div>
 
-            <p className="text-[10px] text-slate-400 font-mono text-center">
+            <p className="text-[11px] text-[#586577] font-mono text-center">
               Illustrative curve.
             </p>
           </div>
@@ -823,7 +824,7 @@ export default function HealthStoriesPage() {
                 <h3 className="text-xl sm:text-2xl font-bold text-[#1D1F22]">
                   Latest stories
                 </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#586577] mt-0.5">
                   Doctor-reviewed guides &amp; real recovery insights — in plain language.
                 </p>
               </div>
@@ -832,12 +833,12 @@ export default function HealthStoriesPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedDoctorFilter(null)}
-                    className="px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-semibold text-[#E3202B] hover:bg-rose-100 cursor-pointer"
+                    className="px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-semibold text-[#C8161F] hover:bg-rose-100 cursor-pointer"
                   >
                     Clear doctor filter ✕
                   </button>
                 )}
-                <span className="text-[11px] font-mono text-[#94A3B8]">
+                <span className="text-[11px] font-mono text-[#586577]">
                   {filteredArticles.length} stories
                 </span>
               </div>
@@ -846,7 +847,7 @@ export default function HealthStoriesPage() {
             {filteredArticles.length === 0 ? (
               <div className="bg-white rounded-3xl p-8 border border-slate-200/80 text-center space-y-2">
                 <p className="text-sm font-bold text-[#1D1F22]">No matching stories found</p>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#586577]">
                   Try clearing your search or doctor filter to view all published stories.
                 </p>
               </div>
@@ -865,18 +866,18 @@ export default function HealthStoriesPage() {
                       <div className="min-w-0 space-y-2.5">
                         {/* Author Row */}
                         <div className="flex items-center gap-2.5 flex-wrap text-xs">
-                          <div className="w-6 h-6 rounded-full bg-rose-100 text-[#E3202B] font-bold text-[10px] flex items-center justify-center flex-shrink-0">
+                          <div className="w-6 h-6 rounded-full bg-rose-100 text-[#C8161F] font-bold text-[11px] flex items-center justify-center flex-shrink-0">
                             {article.authorAvatar}
                           </div>
                           <span className="font-semibold text-[#1D1F22]">
                             {article.author}
                           </span>
-                          <span className="text-[#94A3B8]">·</span>
-                          <span className="text-[#64748B] truncate">{article.authorRole}</span>
-                          <span className="text-[#94A3B8]">·</span>
-                          <span className="text-[#64748B]">{article.date}</span>
+                          <span className="text-[#586577]">·</span>
+                          <span className="text-[#586577] truncate">{article.authorRole}</span>
+                          <span className="text-[#586577]">·</span>
+                          <span className="text-[#586577]">{article.date}</span>
                           {isFollowingAuthor && (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
                               Following
                             </span>
                           )}
@@ -887,14 +888,14 @@ export default function HealthStoriesPage() {
                           <h4 className="text-lg sm:text-xl font-bold text-[#1D1F22] leading-snug group-hover:text-[#E3202B] transition-colors">
                             {article.title}
                           </h4>
-                          <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed line-clamp-2 mt-1">
+                          <p className="text-xs sm:text-sm text-[#586577] leading-relaxed line-clamp-2 mt-1">
                             {article.excerpt}
                           </p>
                         </div>
 
                         {/* Footer Metadata & Actions */}
                         <div className="flex items-center justify-between pt-1">
-                          <div className="flex items-center gap-2.5 flex-wrap text-[11px] text-[#64748B]">
+                          <div className="flex items-center gap-2.5 flex-wrap text-[11px] text-[#586577]">
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#1D1F22] font-semibold">
                               {article.category}
                             </span>
@@ -911,7 +912,7 @@ export default function HealthStoriesPage() {
                               toggleBookmark(article.id, article.title);
                             }}
                             title="Bookmark story"
-                            className="text-slate-400 hover:text-[#E3202B] transition-colors p-1.5 rounded-full hover:bg-slate-100"
+                            className="text-[#586577] hover:text-[#E3202B] transition-colors p-1.5 rounded-full hover:bg-slate-100"
                           >
                             <svg
                               width="15"
@@ -955,21 +956,21 @@ export default function HealthStoriesPage() {
             <div className="bg-white rounded-[28px] p-5 sm:p-6 border border-slate-200/80 shadow-[0_10px_30px_rgba(29,31,34,0.03)] space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#E3202B] font-bold block">
+                  <span className="text-[11px] font-mono uppercase tracking-widest text-[#C8161F] font-bold block">
                     CLINICAL AUTHORS
                   </span>
                   <h3 className="text-base font-bold text-[#1D1F22] mt-0.5">
                     Contributing Doctors
                   </h3>
                 </div>
-                <span className="text-[11px] font-mono text-[#94A3B8]">
+                <span className="text-[11px] font-mono text-[#586577]">
                   {contributingDoctors.length} specialists
                 </span>
               </div>
 
               <div className="space-y-3 max-h-[420px] overflow-y-auto overscroll-contain pr-1">
                 {contributingDoctors.length === 0 ? (
-                  <p className="text-xs text-[#64748B] py-4 text-center">
+                  <p className="text-xs text-[#586577] py-4 text-center">
                     No doctors have published stories yet.
                   </p>
                 ) : (
@@ -996,18 +997,18 @@ export default function HealthStoriesPage() {
                           }
                           className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
                         >
-                          <div className="w-9 h-9 rounded-full bg-rose-100 text-[#E3202B] font-bold text-xs flex items-center justify-center flex-shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-rose-100 text-[#C8161F] font-bold text-xs flex items-center justify-center flex-shrink-0">
                             {doc.initials}
                           </div>
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-[#1D1F22] truncate hover:text-[#E3202B] transition-colors">
                               {doc.name}
                             </p>
-                            <p className="text-[11px] text-[#64748B] truncate">
+                            <p className="text-[11px] text-[#586577] truncate">
                               {doc.specialization}
                               {doc.articleCount > 0 ? ` · ${doc.articleCount} ${doc.articleCount === 1 ? "story" : "stories"}` : ""}
                             </p>
-                            <p className="text-[10px] font-semibold text-[#E3202B] mt-0.5">
+                            <p className="text-[11px] font-semibold text-[#C8161F] mt-0.5">
                               {followerCount} {followerCount === 1 ? "follower" : "followers"}
                             </p>
                           </div>
@@ -1030,13 +1031,13 @@ export default function HealthStoriesPage() {
                         <div className="flex items-center gap-3 mt-2 pt-2 border-t border-slate-200/60 text-[11px]">
                           <Link
                             href={`/doctor/profile?id=${encodeURIComponent(doc.id)}`}
-                            className="font-semibold text-[#64748B] hover:text-[#1D1F22]"
+                            className="tap inline-flex items-center font-semibold text-[#586577] hover:text-[#1D1F22]"
                           >
                             View Profile
                           </Link>
                           <Link
                             href={`/booking?doctor=${encodeURIComponent(doc.id)}`}
-                            className="font-semibold text-[#E3202B] hover:underline ml-auto"
+                            className="tap inline-flex items-center font-semibold text-[#C8161F] hover:underline ml-auto"
                           >
                             Book Consult →
                           </Link>
@@ -1055,13 +1056,13 @@ export default function HealthStoriesPage() {
         <div className="space-y-4 pt-4">
           <div className="flex items-center justify-between">
             <div>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-[#E3202B] border border-rose-200/60 uppercase">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-[#C8161F] border border-rose-200/60 uppercase">
                 • COMMUNITY
               </span>
               <h3 className="text-xl sm:text-2xl font-bold text-[#1D1F22] mt-1">
                 Stories that bring us together
               </h3>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#586577]">
                 Real journeys shared by AETHRIZ members.
               </p>
             </div>
@@ -1072,8 +1073,8 @@ export default function HealthStoriesPage() {
           </div>
 
           {/* Medical Advice Disclaimer Callout */}
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-[#64748B] flex items-center gap-2">
-            <span className="text-amber-600 font-bold">ⓘ</span>
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-[#586577] flex items-center gap-2">
+            <span className="text-amber-700 font-bold">ⓘ</span>
             <span>Personal stories aren&apos;t medical advice. Talk to your doctor before changing treatment.</span>
           </div>
 
@@ -1088,7 +1089,7 @@ export default function HealthStoriesPage() {
               return (
                 <div className="bg-white rounded-[26px] p-8 border border-slate-200/80 text-center space-y-2">
                   <p className="text-sm font-bold text-[#1D1F22]">No community stories published yet</p>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-xs text-[#586577]">
                     Real member journeys approved by our clinical moderation team will appear here.
                   </p>
                 </div>
@@ -1107,20 +1108,20 @@ export default function HealthStoriesPage() {
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-rose-100 text-[#E3202B] font-bold text-xs flex items-center justify-center">
+                            <div className="w-8 h-8 rounded-full bg-rose-100 text-[#C8161F] font-bold text-xs flex items-center justify-center">
                               {story.authorAvatar}
                             </div>
                             <div>
                               <p className="text-xs font-bold text-[#1D1F22] flex items-center gap-1">
                                 <span>{story.author}</span>
-                                <span className="text-emerald-600 text-[10px]">✓</span>
+                                <span className="text-emerald-700 text-[11px]">✓</span>
                               </p>
-                              <p className="text-[10px] text-[#94A3B8]">
+                              <p className="text-[11px] text-[#586577]">
                                 {story.authorRole}
                               </p>
                             </div>
                           </div>
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-50 text-[#E3202B] border border-rose-200/60">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-[#C8161F] border border-rose-200/60">
                             {story.category}
                           </span>
                         </div>
@@ -1129,12 +1130,12 @@ export default function HealthStoriesPage() {
                           {story.title}
                         </h4>
 
-                        <p className="text-xs text-[#64748B] italic leading-relaxed line-clamp-3">
+                        <p className="text-xs text-[#586577] italic leading-relaxed line-clamp-3">
                           {story.excerpt}
                         </p>
                       </div>
 
-                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#94A3B8]">
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-[#586577]">
                         <span>{story.date}</span>
                         <button
                           type="button"
@@ -1159,7 +1160,7 @@ export default function HealthStoriesPage() {
         </div>
 
         {/* ============ FOOTER NOTICE ============ */}
-        <div className="pt-6 border-t border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#94A3B8]">
+        <div className="pt-6 border-t border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#586577]">
           <p className="text-center sm:text-left leading-relaxed">
             Medical information & community note: Content here is for education and support. It is not a substitute for diagnosis, prescription or emergency care.
           </p>
@@ -1175,16 +1176,18 @@ export default function HealthStoriesPage() {
 
       {/* ============ ARTICLE READER MODAL OVERLAY ============ */}
       {activeArticle && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="dialog-overlay z-50 bg-black/60 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label={activeArticle.title} className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+            <DialogBehavior onClose={() => setActiveArticle(null)} />
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#E3202B] border border-rose-200">
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#C8161F] border border-rose-200">
                 {activeArticle.subCategory}
               </span>
               <button
                 type="button"
                 onClick={() => setActiveArticle(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-[#1D1F22] flex items-center justify-center font-bold"
+                aria-label="Close"
+                className="tap flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-[#1D1F22] flex items-center justify-center font-bold"
               >
                 ✕
               </button>
@@ -1194,8 +1197,8 @@ export default function HealthStoriesPage() {
               <h2 className="text-xl sm:text-2xl font-bold text-[#1D1F22] leading-snug">
                 {activeArticle.title}
               </h2>
-              <div className="flex items-center gap-3 text-xs text-[#64748B]">
-                <div className="w-6 h-6 rounded-full bg-rose-100 text-[#E3202B] text-[10px] font-bold flex items-center justify-center">
+              <div className="flex items-center gap-3 text-xs text-[#586577]">
+                <div className="w-6 h-6 rounded-full bg-rose-100 text-[#C8161F] text-[11px] font-bold flex items-center justify-center">
                   {activeArticle.authorAvatar}
                 </div>
                 <span>
@@ -1231,7 +1234,7 @@ export default function HealthStoriesPage() {
                 onClick={() => {
                   toggleBookmark(activeArticle.id, activeArticle.title);
                 }}
-                className="text-xs font-semibold text-[#E3202B] hover:underline"
+                className="text-xs font-semibold text-[#C8161F] hover:underline"
               >
                 {bookmarks[activeArticle.id] ? "Saved in bookmarks ✓" : "+ Add to reading list"}
               </button>
@@ -1250,14 +1253,16 @@ export default function HealthStoriesPage() {
 
       {/* ============ SHARE STORY SUBMISSION MODAL ============ */}
       {isShareModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+        <div className="dialog-overlay z-50 bg-black/60 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Share your health journey" className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+            <DialogBehavior onClose={() => setIsShareModalOpen(false)} />
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="text-base font-bold text-[#1D1F22]">Share Your Health Journey</h3>
               <button
                 type="button"
                 onClick={() => setIsShareModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-[#1D1F22] flex items-center justify-center"
+                aria-label="Close"
+                className="tap flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-[#1D1F22] flex items-center justify-center"
               >
                 ✕
               </button>
@@ -1265,8 +1270,8 @@ export default function HealthStoriesPage() {
 
             <form onSubmit={handleShareStorySubmit} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#1D1F22]">Story Title</label>
-                <input
+                <label htmlFor="stories-story-title" className="text-xs font-semibold text-[#1D1F22]">Story Title</label>
+                <input id="stories-story-title"
                   type="text"
                   required
                   value={newStoryTitle}
@@ -1277,8 +1282,8 @@ export default function HealthStoriesPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#1D1F22]">Category</label>
-                <select
+                <label htmlFor="stories-category" className="text-xs font-semibold text-[#1D1F22]">Category</label>
+                <select id="stories-category"
                   value={newStoryCategory}
                   onChange={(e) => setNewStoryCategory(e.target.value as Article["category"])}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#1D1F22] focus:bg-white focus:outline-hidden focus:border-[#E3202B]"
@@ -1295,8 +1300,8 @@ export default function HealthStoriesPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#1D1F22]">Attach Photo (for Admin Review)</label>
-                <input
+                <label htmlFor="stories-attach-photo" className="text-xs font-semibold text-[#1D1F22]">Attach Photo (for Admin Review)</label>
+                <input id="stories-attach-photo"
                   type="file"
                   accept="image/*"
                   onChange={handleStoryPhotoChange}
@@ -1312,8 +1317,8 @@ export default function HealthStoriesPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#1D1F22]">Your Key Takeaway / Experience</label>
-                <textarea
+                <label htmlFor="stories-your-key-takeaway-experi" className="text-xs font-semibold text-[#1D1F22]">Your Key Takeaway / Experience</label>
+                <textarea id="stories-your-key-takeaway-experi"
                   rows={4}
                   required
                   value={newStoryQuote}
@@ -1323,7 +1328,7 @@ export default function HealthStoriesPage() {
                 />
               </div>
 
-              <p className="text-[11px] text-[#94A3B8]">
+              <p className="text-[11px] text-[#586577]">
                 All stories are reviewed by our medical board before publishing to protect member safety and privacy.
               </p>
 

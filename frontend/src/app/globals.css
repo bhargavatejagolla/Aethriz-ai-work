@@ -33,6 +33,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     letter-spacing: -0.012em;
+    overflow-wrap: break-word;
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -44,12 +45,161 @@
 
   h1, h2, h3, h4, h5, h6 {
     letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
   }
 
   code, kbd, samp, pre, .font-mono {
     font-family: "JetBrains Mono", "SF Mono", "Fira Code", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     letter-spacing: -0.02em;
   }
+}
+
+/* ==========================================================================
+   Responsive utilities. Use these instead of one-off media queries.
+   ========================================================================== */
+
+/* 44px touch target on touch screens; mouse layouts keep their compact size. */
+@utility tap {
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+/* Keeps a control's size but extends its hit area to 44px (switches, checkboxes, dense icons). */
+@utility tap-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Top offset and side gutters for floating navbars, clear of notches and rounded corners. */
+@utility nav-shell {
+  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
+  @media (width >= 40rem) {
+    top: calc(env(safe-area-inset-top, 0px) + 1rem);
+    padding-inline: max(1.5rem, env(safe-area-inset-left, 0px)) max(1.5rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+/* Sticky navbar that scrolls away on short screens (landscape phones, open keyboard). */
+@utility nav-sticky {
+  position: sticky;
+  @media (height < 30rem) {
+    position: relative;
+  }
+}
+
+/* Full-screen backdrop. Centres its dialog, and scrolls when the dialog is taller than the screen. */
+@utility dialog-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
+    max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+  & > * {
+    margin: auto;
+  }
+}
+
+/* Caps a dialog with its own scrolling body. On short screens the overlay scrolls instead. */
+@utility dialog-fit {
+  @media (height >= 30rem) {
+    max-height: calc(100dvh - 2rem);
+  }
+}
+
+[role="dialog"]:focus {
+  outline: none;
+}
+
+/* Data tables become labelled cards below 48rem. Each td needs data-label. */
+@utility table-cards {
+  @media (width < 48rem) {
+    & thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    &,
+    & tbody,
+    & tr {
+      display: block;
+    }
+    & tr {
+      padding-block: 0.75rem;
+    }
+    & td {
+      display: grid;
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+      gap: 0.75rem;
+      max-width: none;
+      padding: 0.25rem 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    & td::before {
+      content: attr(data-label);
+      color: #545b61;
+      font-size: 0.6875rem;
+    }
+    & td > * {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+}
+
+/* Side drawer body that stays clear of the notch and the home indicator. */
+@utility drawer-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@layer base {
+  /* Touch screens: every button and field is at least 44px. Opt out with data-compact. */
+  @media (pointer: coarse) {
+    button:not([role="switch"], [data-compact]),
+    select,
+    summary,
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]) {
+      min-height: 2.75rem;
+    }
+    button:not([role="switch"], [data-compact]):has(> svg:only-child) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2.75rem;
+    }
+  }
+}
+
+/* iOS Safari zooms the page when a focused field is under 16px. Unlayered so it beats text-xs/text-sm. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
+/* Visible keyboard focus everywhere. Unlayered so it beats outline-none. */
+:where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid #C8161F;
+  outline-offset: 2px;
 }
 
 /* Bio-Algorithmic Dot Grid Background */
@@ -453,23 +603,22 @@ details[open] .faq-plus { transform: rotate(45deg); background: #1D1F22; color: 
   }
 }
 
-/* Respect device reduced-motion accessibility & battery-saver settings */
+/* Respect reduced motion for every CSS animation, including ones defined in components. */
+/* Set by usePauseOffscreenAnimations. */
+[data-offscreen] *,
+[data-offscreen] *::before,
+[data-offscreen] *::after {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html, body {
     scroll-behavior: auto;
   }
-  .ae-pulse,
-  .ae-glow,
-  .ae-ring,
-  .ae-ring2,
-  .ae-float-a,
-  .ae-float-b,
-  .hero-shimmer,
-  .ae-in,
-  .ae-rv {
-    animation: none !important;
-    transition: none !important;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
-
-

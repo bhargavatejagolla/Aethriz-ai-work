@@ -7,7 +7,7 @@ export default function MissionVisionSection() {
   return (
     <section id="mission" className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
       <div className="space-y-1">
-        <span className="text-[10px] font-mono font-bold text-red-600 uppercase tracking-widest bg-red-50 border border-red-200 px-3 py-1 rounded-full">
+        <span className="text-[11px] font-mono font-bold text-red-600 uppercase tracking-widest bg-red-50 border border-red-200 px-3 py-1 rounded-full">
           PURPOSE &amp; GOVERNANCE
         </span>
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-tight">

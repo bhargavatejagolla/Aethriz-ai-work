@@ -27,7 +27,7 @@ export default function CreditBadge({
     return (
       <Link
         href="/login"
-        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition-all"
+        className="tap inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition-all"
       >
         <span className="w-2 h-2 rounded-full bg-slate-400" />
         <span>Sign in for AI Credits</span>
@@ -50,7 +50,7 @@ export default function CreditBadge({
     return (
       <Link
         href="/subscription"
-        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all ${
+        className={`tap inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all ${
           isLow
             ? "bg-red-50 border-red-200 text-[#C8161F] hover:bg-red-100"
             : "bg-white border-slate-200 text-[#1D1F22] hover:bg-slate-50"
@@ -82,12 +82,12 @@ export default function CreditBadge({
             <span className={isLow ? "text-[#DC2626]" : "text-[#1D1F22]"}>
               {credits.availableCredits}
             </span>{" "}
-            <span className="text-sm font-normal text-slate-400">/ {maxCredits}</span>
+            <span className="text-sm font-normal text-[#586577]">/ {maxCredits}</span>
           </div>
         </div>
         <Link
           href="/subscription"
-          className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-[#1D1F22] hover:bg-[#32363A] transition-colors"
+          className="tap inline-flex items-center justify-center px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-[#1D1F22] hover:bg-[#32363A] transition-colors"
         >
           {credits.accountType === "paid" ? "Manage Plan" : "Upgrade"}
         </Link>

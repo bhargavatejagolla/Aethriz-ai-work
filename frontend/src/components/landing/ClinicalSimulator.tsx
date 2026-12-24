@@ -53,7 +53,7 @@ export default function ClinicalSimulator() {
     <div className="glass-panel p-6 sm:p-10 rounded-3xl relative overflow-hidden border border-red-100 shadow-xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-4 border-b border-gray-100">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-600 text-[10px] font-mono font-bold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-600 text-[11px] font-mono font-bold uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5" />
             <span>REACT BITS CLINICAL PIPELINE & STEPPER</span>
           </div>
@@ -122,7 +122,7 @@ export default function ClinicalSimulator() {
                 <div className="grid grid-cols-3 gap-3 pt-2">
                   {Object.entries(st.metrics).map(([key, val]) => (
                     <div key={key} className="bg-gray-50 border border-gray-200 rounded-xl p-3 text-center font-mono">
-                      <span className="text-[10px] text-gray-500 block font-sans">{key}</span>
+                      <span className="text-[11px] text-gray-500 block font-sans">{key}</span>
                       <span className="text-xs font-black text-gray-900 mt-0.5 block">{val}</span>
                     </div>
                   ))}

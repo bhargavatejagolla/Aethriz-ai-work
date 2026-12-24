@@ -68,7 +68,7 @@ export default function PersonalSuggestionBox({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-rose-50 text-[#E3202B] border border-rose-100 flex items-center justify-center flex-shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-rose-50 text-[#C8161F] border border-rose-100 flex items-center justify-center flex-shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
@@ -107,7 +107,7 @@ export default function PersonalSuggestionBox({
           onValueChange?.(next);
         }}
         placeholder="Describe health issues or how you've been feeling (e.g. fatigue, headache after meals, poor sleep, body pain)..."
-        className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 focus:bg-white px-4 py-3 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-200 resize-y"
+        className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 focus:bg-white px-4 py-3 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-200 resize-y"
       />
     </section>
   );

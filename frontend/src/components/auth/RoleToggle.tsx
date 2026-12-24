@@ -10,7 +10,7 @@ interface RoleToggleProps {
 export default function RoleToggle({ activeRole }: RoleToggleProps) {
   return (
     <div className="w-full flex flex-col items-center mb-6 sm:mb-8">
-      <div className="text-[11px] font-semibold tracking-wider uppercase text-[#64748B] mb-2 flex items-center gap-1.5">
+      <div className="text-[11px] font-semibold tracking-wider uppercase text-[#586577] mb-2 flex items-center gap-1.5">
         <span>Select Account Type</span>
         <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
       </div>
@@ -18,14 +18,14 @@ export default function RoleToggle({ activeRole }: RoleToggleProps) {
       <div className="inline-flex p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 shadow-2xs max-w-full">
         <Link
           href="/register"
-          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+          className={`tap flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
             activeRole === "patient"
               ? "bg-white text-[#1D1F22] shadow-xs scale-[1.01]"
-              : "text-[#64748B] hover:text-[#1D1F22]"
+              : "text-[#586577] hover:text-[#1D1F22]"
           }`}
         >
           <svg
-            className={`w-4 h-4 ${activeRole === "patient" ? "text-[#E3202B]" : "text-[#64748B]"}`}
+            className={`w-4 h-4 ${activeRole === "patient" ? "text-[#E3202B]" : "text-[#586577]"}`}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -41,14 +41,14 @@ export default function RoleToggle({ activeRole }: RoleToggleProps) {
 
         <Link
           href="/register/doctor"
-          className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+          className={`tap flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
             activeRole === "doctor"
               ? "bg-white text-[#1D1F22] shadow-xs scale-[1.01]"
-              : "text-[#64748B] hover:text-[#1D1F22]"
+              : "text-[#586577] hover:text-[#1D1F22]"
           }`}
         >
           <svg
-            className={`w-4 h-4 ${activeRole === "doctor" ? "text-[#E3202B]" : "text-[#64748B]"}`}
+            className={`w-4 h-4 ${activeRole === "doctor" ? "text-[#E3202B]" : "text-[#586577]"}`}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

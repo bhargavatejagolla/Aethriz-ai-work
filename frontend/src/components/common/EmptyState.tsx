@@ -54,7 +54,7 @@ export default function EmptyState({
       {actionText && actionHref && (
         <Link
           href={actionHref}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.2)] hover:opacity-95 transition-all cursor-pointer active:scale-95"
+          className="tap inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-white shadow-[0_8px_20px_rgba(14,15,17,0.2)] hover:opacity-95 transition-all cursor-pointer active:scale-95"
           style={{
             background: "linear-gradient(180deg, #32363A 0%, #1D1F22 100%)",
           }}

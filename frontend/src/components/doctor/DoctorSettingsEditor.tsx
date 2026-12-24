@@ -306,20 +306,20 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
       <main className="max-w-[820px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-[#64748B]">Clinician / Settings</p>
+            <p className="text-xs font-medium text-[#586577]">Clinician / Settings</p>
             <h1
               className="text-3xl font-semibold tracking-tight text-[#1D1F22] mt-1"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
               Doctor Profile Settings
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+            <p className="text-xs sm:text-sm text-[#586577] mt-0.5">
               Update your profile details synced directly with Supabase.
             </p>
           </div>
           <Link
             href="/doctor-portal"
-            className="text-xs font-semibold text-[#E3202B] hover:underline whitespace-nowrap"
+            className="tap inline-flex items-center text-xs font-semibold text-[#C8161F] hover:underline whitespace-nowrap"
           >
             ← Back to Dashboard
           </Link>
@@ -343,7 +343,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
         )}
 
         {loading ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-12 flex flex-col items-center justify-center gap-3 text-sm text-[#64748B]">
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-12 flex flex-col items-center justify-center gap-3 text-sm text-[#586577]">
             <Loader2 className="w-6 h-6 animate-spin text-[#E3202B]" />
             <span>Loading your clinician profile…</span>
           </div>
@@ -368,12 +368,12 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                   <div className="flex items-center gap-2">
                     <h2 className="text-sm font-bold text-[#1D1F22]">Profile Photo</h2>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border capitalize ${statusBadgeClass}`}
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border capitalize ${statusBadgeClass}`}
                     >
                       {form.verificationStatus}
                     </span>
                   </div>
-                  <p className="text-xs text-[#64748B] mt-0.5">JPG, PNG, or WEBP · max 4 MB</p>
+                  <p className="text-xs text-[#586577] mt-0.5">JPG, PNG, or WEBP · max 4 MB</p>
                 </div>
               </div>
 
@@ -404,7 +404,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                     disabled={uploadingAvatar}
                     onClick={() => void handleRemoveAvatar()}
                     title="Remove photo"
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 text-[#64748B] hover:text-[#E3202B] hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 text-[#586577] hover:text-[#E3202B] hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -418,7 +418,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Full name</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Full name</span>
                   <input
                     type="text"
                     required
@@ -430,17 +430,17 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Email (read-only)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Email (read-only)</span>
                   <input
                     type="email"
                     value={form.email}
                     readOnly
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-[#64748B] cursor-not-allowed"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-[#586577] cursor-not-allowed"
                   />
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Phone</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Phone</span>
                   <input
                     type="tel"
                     value={form.phone}
@@ -451,19 +451,19 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">
+                  <span className="text-[11px] font-semibold text-[#586577]">
                     Registration no. (read-only)
                   </span>
                   <input
                     type="text"
                     value={form.registrationNo || "Pending"}
                     readOnly
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-[#64748B] cursor-not-allowed"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-[#586577] cursor-not-allowed"
                   />
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Specialization</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Specialization</span>
                   <input
                     type="text"
                     value={form.specialization}
@@ -474,7 +474,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Qualification</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Qualification</span>
                   <input
                     type="text"
                     value={form.qualification}
@@ -485,7 +485,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Experience</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Experience</span>
                   <input
                     type="text"
                     value={form.experienceLabel}
@@ -496,7 +496,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">
+                  <span className="text-[11px] font-semibold text-[#586577]">
                     Languages (comma-separated)
                   </span>
                   <input
@@ -509,7 +509,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Hospital / Clinic</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Hospital / Clinic</span>
                   <input
                     type="text"
                     value={form.hospital}
@@ -520,7 +520,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">City / Location</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">City / Location</span>
                   <input
                     type="text"
                     value={form.location}
@@ -531,7 +531,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block sm:col-span-2">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Bio</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Bio</span>
                   <textarea
                     rows={3}
                     value={form.bio}
@@ -547,11 +547,11 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
             <section className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-[0_6px_24px_rgba(29,31,34,0.03)] space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-[#1D1F22]">Consultation Fees</h2>
-                <span className="text-[11px] text-[#64748B]">Time slots managed in Dashboard</span>
+                <span className="text-[11px] text-[#586577]">Time slots managed in Dashboard</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Video fee (₹)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Video fee (₹)</span>
                   <input
                     type="number"
                     min="0"
@@ -562,7 +562,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">In-clinic fee (₹)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">In-clinic fee (₹)</span>
                   <input
                     type="number"
                     min="0"

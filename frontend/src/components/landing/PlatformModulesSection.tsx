@@ -25,7 +25,7 @@ export default function PlatformModulesSection() {
       badge: "Patient Care",
       diagram: (
         // Subtle wellness index indicator
-        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-50 border border-slate-200 text-[10px] font-mono font-bold text-slate-700">
+        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-50 border border-slate-200 text-[11px] font-mono font-bold text-slate-700">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
           <span>Wellness: 82/100</span>
         </div>
@@ -81,7 +81,7 @@ export default function PlatformModulesSection() {
       accent: "text-blue-600",
       badge: "Medical Faculty",
       diagram: (
-        <span className="text-[10px] font-mono text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+        <span className="text-[11px] font-mono text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
           Stanford &bull; AIIMS
         </span>
       )
@@ -96,7 +96,7 @@ export default function PlatformModulesSection() {
       accent: "text-teal-600",
       badge: "Telehealth Queue",
       diagram: (
-        <span className="text-[10px] font-mono text-teal-700 font-bold bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
+        <span className="text-[11px] font-mono text-teal-700 font-bold bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
           Human-in-the-Loop
         </span>
       )
@@ -107,7 +107,7 @@ export default function PlatformModulesSection() {
     <section id="modules" className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
       {/* Header */}
       <ScrollReveal className="space-y-2 max-w-2xl">
-        <span className="text-[10px] font-mono font-bold text-[#FF243F] uppercase tracking-widest bg-red-50 border border-red-200 px-3 py-1 rounded-full">
+        <span className="text-[11px] font-mono font-bold text-[#FF243F] uppercase tracking-widest bg-red-50 border border-red-200 px-3 py-1 rounded-full">
           ONE CONNECTED EXPERIENCE
         </span>
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#111318] tracking-tight leading-tight">
@@ -129,7 +129,7 @@ export default function PlatformModulesSection() {
           >
             <Link
               href={m.href}
-              className="group relative bg-white/90 backdrop-blur-md rounded-3xl p-6 sm:p-7 border border-[#E5E7EB] hover:border-[#FF243F]/50 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between h-full"
+              className="tap group relative bg-white/90 backdrop-blur-md rounded-3xl p-6 sm:p-7 border border-[#E5E7EB] hover:border-[#FF243F]/50 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between h-full"
             >
               <div className="space-y-4">
                 {/* Card Top: Icon + Diagram / Badge */}
@@ -143,7 +143,7 @@ export default function PlatformModulesSection() {
                 {/* Title & Description */}
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-mono font-bold text-slate-400">{m.id}</span>
+                    <span className="text-[11px] font-mono font-bold text-[#586577]">{m.id}</span>
                     <h3 className="text-lg font-bold text-[#111318] group-hover:text-[#FF243F] transition-colors">
                       {m.title}
                     </h3>

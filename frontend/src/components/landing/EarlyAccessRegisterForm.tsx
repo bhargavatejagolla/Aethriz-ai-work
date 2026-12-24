@@ -65,7 +65,7 @@ export default function EarlyAccessRegisterForm() {
 
         {submitted ? (
           <div className="relative mt-12 py-10 text-center max-w-md mx-auto space-y-3 bg-red-50/60 rounded-3xl border border-red-200 p-8">
-            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
+            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto shadow-sm">
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <h3 className="font-bold text-xl text-slate-900">Registration Confirmed</h3>

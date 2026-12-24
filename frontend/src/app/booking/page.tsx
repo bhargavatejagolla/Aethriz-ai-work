@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useEffect, Suspense, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -555,7 +556,7 @@ function BookingPageContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-clip">
       {/* Signature Ambient Red Navbar Glow */}
       <div className="ae-top-nav-glow" />
       {/* ============ STANDARD PATIENT NAVBAR ============ */}
@@ -568,7 +569,7 @@ function BookingPageContent() {
         <div>
           <Link
             href="/doctors"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#64748B] hover:text-[#1D1F22] transition-colors mb-2"
+            className="tap inline-flex items-center gap-1 text-xs font-semibold text-[#586577] hover:text-[#1D1F22] transition-colors mb-2"
           >
             <span>←</span>
             <span>All doctors</span>
@@ -603,7 +604,7 @@ function BookingPageContent() {
                   <h2 className="text-sm font-bold text-[#1D1F22]">
                     My booked consultations ({activeList.length})
                   </h2>
-                  <p className="text-[11.5px] text-[#64748B]">
+                  <p className="text-[11.5px] text-[#586577]">
                     Live appointments scheduled with AETHRIZ clinicians
                   </p>
                 </div>
@@ -633,18 +634,18 @@ function BookingPageContent() {
                                 <h3 className="text-sm font-bold text-[#1D1F22] truncate">
                                   {b.doctorName}
                                 </h3>
-                                <p className="text-[11px] text-[#64748B] truncate">
+                                <p className="text-[11px] text-[#586577] truncate">
                                   {b.doctorSpecialty} · {b.type === "offline" ? "In-clinic visit" : "Video consult"}
                                 </p>
                               </div>
                               <span
-                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase flex-shrink-0 ${
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase flex-shrink-0 ${
                                   b.status === "completed"
                                     ? "bg-emerald-100 text-emerald-700"
                                     : b.status === "cancelled"
                                       ? "bg-slate-200 text-slate-600"
                                       : b.status === "confirmed"
-                                        ? "bg-rose-100 text-[#E3202B]"
+                                        ? "bg-rose-100 text-[#C8161F]"
                                         : "bg-amber-100 text-amber-700"
                                 }`}
                               >
@@ -706,7 +707,7 @@ function BookingPageContent() {
                                       <span className="text-amber-600">· Feedback shared</span>
                                     </span>
                                   ) : (
-                                    <span className="text-[11px] text-[#64748B]">
+                                    <span className="text-[11px] text-[#586577]">
                                       Consultation completed
                                     </span>
                                   )}
@@ -738,7 +739,7 @@ function BookingPageContent() {
                     <button
                       type="button"
                       onClick={() => setShowPastBookings((prev) => !prev)}
-                      className="text-[11px] font-semibold text-[#64748B] hover:text-[#1D1F22] transition-colors cursor-pointer"
+                      className="text-[11px] font-semibold text-[#586577] hover:text-[#1D1F22] transition-colors cursor-pointer"
                     >
                       {showPastBookings
                         ? `Hide past & cancelled (${pastList.length})`
@@ -765,7 +766,7 @@ function BookingPageContent() {
             
             {/* DOCTOR SUMMARY CARD WITH AMBIENT GRADIENT */}
             <div
-              className="rounded-[28px] p-5 sm:p-6 border border-slate-200/80 shadow-[0_8px_30px_rgba(29,31,34,0.03)] flex items-center justify-between gap-4 relative overflow-hidden"
+              className="rounded-[28px] p-5 sm:p-6 border border-slate-200/80 shadow-[0_8px_30px_rgba(29,31,34,0.03)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-4 relative overflow-hidden"
               style={{
                 background: "linear-gradient(135deg, #FFFFFF 65%, #FFF0F2 100%)",
               }}
@@ -778,16 +779,16 @@ function BookingPageContent() {
                 </div>
 
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold text-[#1D1F22] truncate">
+                  <h3 className="text-base sm:text-lg font-bold text-[#1D1F22]">
                     {doctor.name}
                   </h3>
-                  <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                  <p className="text-xs text-[#586577] mt-0.5">
                     {doctor.specialty} · {doctor.experienceYears} yrs · {doctor.languages.join(", ")}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2 mt-1.5">
                     {doctor.isAiMatch && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold text-[#E3202B] bg-[#FFF1F2] border border-red-200/80">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[#C8161F] bg-[#FFF1F2] border border-red-200/80">
                         AI match for your profile
                       </span>
                     )}
@@ -812,7 +813,7 @@ function BookingPageContent() {
             {/* DOCTOR PICKER DRAWER / MODAL */}
             {showDoctorPicker && (
               <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-lg space-y-2 ae-fade-in">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] font-bold block mb-1">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#586577] font-bold block mb-1">
                   Select a Different Doctor
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -826,13 +827,13 @@ function BookingPageContent() {
                       }}
                       className={`text-left p-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
                         selectedDoctorId === doc.id
-                          ? "bg-red-50 border border-red-300 font-bold text-[#E3202B]"
+                          ? "bg-red-50 border border-red-300 font-bold text-[#C8161F]"
                           : "bg-slate-50 hover:bg-slate-100 text-[#1D1F22] border border-slate-100"
                       }`}
                     >
                       <div>
                         <p className="font-semibold">{doc.name}</p>
-                        <p className="text-[10.5px] text-[#64748B]">{doc.specialty}</p>
+                        <p className="text-[11px] text-[#586577]">{doc.specialty}</p>
                       </div>
                       <span className="text-xs font-bold">₹{doc.videoFee}</span>
                     </button>
@@ -859,7 +860,7 @@ function BookingPageContent() {
                 >
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                      consultType === "video" ? "bg-red-100 text-[#E3202B]" : "bg-slate-100 text-slate-600"
+                      consultType === "video" ? "bg-red-100 text-[#C8161F]" : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -869,7 +870,7 @@ function BookingPageContent() {
                   </div>
                   <div>
                     <h5 className="text-xs font-bold text-[#1D1F22]">Video consult</h5>
-                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                    <p className="text-[11px] text-[#586577] mt-0.5">
                       From home · ₹{doctor.videoFee}
                     </p>
                   </div>
@@ -886,7 +887,7 @@ function BookingPageContent() {
                 >
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                      consultType === "clinic" ? "bg-red-100 text-[#E3202B]" : "bg-slate-100 text-slate-600"
+                      consultType === "clinic" ? "bg-red-100 text-[#C8161F]" : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -895,7 +896,7 @@ function BookingPageContent() {
                   </div>
                   <div>
                     <h5 className="text-xs font-bold text-[#1D1F22]">In-clinic visit</h5>
-                    <p className="text-[11px] text-[#64748B] mt-0.5 truncate">
+                    <p className="text-[11px] text-[#586577] mt-0.5 truncate">
                       {doctor.clinicArea} · ₹{doctor.clinicFee}
                     </p>
                   </div>
@@ -912,7 +913,7 @@ function BookingPageContent() {
                   <h4 className="text-sm font-bold text-[#1D1F22]">
                     2 · Pick a date
                   </h4>
-                  <span className="text-xs font-medium text-[#64748B]">
+                  <span className="text-xs font-medium text-[#586577]">
                     {CALENDAR_DAYS[0]?.monthLabel} – {CALENDAR_DAYS[CALENDAR_DAYS.length - 1]?.monthLabel} {new Date().getFullYear()}
                   </span>
                 </div>
@@ -936,13 +937,13 @@ function BookingPageContent() {
                             : "bg-white text-[#1D1F22] border border-slate-200/80 hover:bg-slate-50"
                         }`}
                       >
-                        <span className={`text-[11px] ${isSelected ? "text-white/80" : "text-[#64748B]"}`}>
+                        <span className={`text-[11px] ${isSelected ? "text-white/80" : "text-[#586577]"}`}>
                           {day.dayLabel}
                         </span>
                         <span className="text-base sm:text-lg font-bold my-0.5">
                           {day.dayNumber}
                         </span>
-                        <span className={`text-[10px] uppercase font-mono ${isSelected ? "text-white/70" : "text-[#94A3B8]"}`}>
+                        <span className={`text-[11px] uppercase font-mono ${isSelected ? "text-white/70" : "text-[#586577]"}`}>
                           {day.monthLabel}
                         </span>
                       </button>
@@ -959,7 +960,7 @@ function BookingPageContent() {
 
                 {/* Morning Slots */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] text-[#94A3B8] font-medium block">
+                  <span className="text-[11px] text-[#586577] font-medium block">
                     Morning
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -973,7 +974,7 @@ function BookingPageContent() {
                           onClick={() => slot.available && setSelectedTime(slot.time)}
                           className={`py-2 px-1 rounded-xl text-xs font-semibold transition-all text-center ${
                             !slot.available
-                              ? "bg-slate-100/60 text-[#94A3B8] line-through cursor-not-allowed border border-slate-200/40"
+                              ? "bg-slate-100/60 text-[#586577] line-through cursor-not-allowed border border-slate-200/40"
                               : isSelected
                               ? "bg-[#E3202B] text-white shadow-sm ring-2 ring-red-200"
                               : "bg-white border border-slate-200/80 text-[#1D1F22] hover:bg-slate-50 cursor-pointer"
@@ -988,7 +989,7 @@ function BookingPageContent() {
 
                 {/* Afternoon Slots */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] text-[#94A3B8] font-medium block">
+                  <span className="text-[11px] text-[#586577] font-medium block">
                     Afternoon
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1002,7 +1003,7 @@ function BookingPageContent() {
                           onClick={() => slot.available && setSelectedTime(slot.time)}
                           className={`py-2 px-1 rounded-xl text-xs font-semibold transition-all text-center ${
                             !slot.available
-                              ? "bg-slate-100/60 text-[#94A3B8] line-through cursor-not-allowed border border-slate-200/40"
+                              ? "bg-slate-100/60 text-[#586577] line-through cursor-not-allowed border border-slate-200/40"
                               : isSelected
                               ? "bg-[#E3202B] text-white shadow-sm ring-2 ring-red-200"
                               : "bg-white border border-slate-200/80 text-[#1D1F22] hover:bg-slate-50 cursor-pointer"
@@ -1017,7 +1018,7 @@ function BookingPageContent() {
 
                 {/* Evening Slots */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] text-[#94A3B8] font-medium block">
+                  <span className="text-[11px] text-[#586577] font-medium block">
                     Evening
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1031,7 +1032,7 @@ function BookingPageContent() {
                           onClick={() => slot.available && setSelectedTime(slot.time)}
                           className={`py-2 px-1 rounded-xl text-xs font-semibold transition-all text-center ${
                             !slot.available
-                              ? "bg-slate-100/60 text-[#94A3B8] line-through cursor-not-allowed border border-slate-200/40"
+                              ? "bg-slate-100/60 text-[#586577] line-through cursor-not-allowed border border-slate-200/40"
                               : isSelected
                               ? "bg-[#E3202B] text-white shadow-sm ring-2 ring-red-200"
                               : "bg-white border border-slate-200/80 text-[#1D1F22] hover:bg-slate-50 cursor-pointer"
@@ -1053,7 +1054,7 @@ function BookingPageContent() {
                 <h4 className="text-sm font-bold text-[#1D1F22]">
                   4 · What would you like to discuss?
                 </h4>
-                <span className="text-xs text-[#94A3B8]">Optional</span>
+                <span className="text-xs text-[#586577]">Optional</span>
               </div>
 
               <textarea
@@ -1061,7 +1062,7 @@ function BookingPageContent() {
                 value={discussNotes}
                 onChange={(e) => setDiscussNotes(e.target.value)}
                 placeholder="e.g. My HbA1c is borderline — how should I change my diet?"
-                className="w-full p-4 rounded-2xl border border-slate-200/90 text-xs sm:text-sm text-[#1D1F22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#E3202B] transition-colors resize-none"
+                className="w-full p-4 rounded-2xl border border-slate-200/90 text-xs sm:text-sm text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:border-[#E3202B] transition-colors resize-none"
               />
 
               {/* Share AETHRIZ Health Summary Banner */}
@@ -1082,7 +1083,7 @@ function BookingPageContent() {
                     <h5 className="text-xs font-bold text-[#1D1F22]">
                       Share my AETHRIZ health summary
                     </h5>
-                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                    <p className="text-[11px] text-[#586577] mt-0.5">
                       The doctor sees your biomarkers and trends before the visit.
                     </p>
                   </div>
@@ -1092,9 +1093,10 @@ function BookingPageContent() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Share health summary"
                   aria-checked={shareHealthSummary}
                   onClick={() => setShareHealthSummary(!shareHealthSummary)}
-                  className={`w-11 h-6 rounded-full transition-colors cursor-pointer p-0.5 flex items-center flex-shrink-0 ${
+                  className={`tap-area w-11 h-6 rounded-full transition-colors cursor-pointer p-0.5 flex items-center flex-shrink-0 ${
                     shareHealthSummary ? "bg-[#E3202B]" : "bg-slate-300"
                   }`}
                 >
@@ -1127,7 +1129,7 @@ function BookingPageContent() {
               />
 
               <div className="relative z-10 space-y-4">
-                <span className="text-[10px] font-mono tracking-widest text-[#FF6B6F] uppercase font-bold block">
+                <span className="text-[11px] font-mono tracking-widest text-[#FF6B6F] uppercase font-bold block">
                   BOOKING SUMMARY
                 </span>
 
@@ -1274,8 +1276,9 @@ function BookingPageContent() {
 
       {/* ============ ANIMATED BOOKING SUCCESS MODAL ============ */}
       {bookingConfirmed && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm ae-fade-in">
-          <div className="bg-white rounded-[32px] max-w-lg w-full p-7 sm:p-8 shadow-2xl border border-slate-100 text-center relative overflow-hidden scale-100 transition-all">
+        <div className="dialog-overlay z-50 bg-black/70 backdrop-blur-sm ae-fade-in">
+          <div role="dialog" aria-modal="true" aria-label="Appointment confirmed" className="bg-white rounded-[32px] max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-100 text-center relative overflow-clip">
+            <DialogBehavior />
             
             {/* Ambient Success Halo */}
             <div
@@ -1287,11 +1290,11 @@ function BookingPageContent() {
             />
 
             {/* Pulsing Animated Checkmark Ring */}
-            <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 border-2 border-emerald-400 mx-auto flex items-center justify-center text-2xl font-bold shadow-lg animate-bounce">
+            <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-700 border-2 border-emerald-400 mx-auto flex items-center justify-center text-2xl font-bold shadow-lg animate-bounce">
               ✓
             </div>
 
-            <span className="text-[10px] font-mono tracking-widest uppercase text-emerald-700 font-bold block mt-4">
+            <span className="text-[11px] font-mono tracking-widest uppercase text-emerald-700 font-bold block mt-4">
               APPOINTMENT CONFIRMED · #AETH-88219
             </span>
 
@@ -1299,32 +1302,32 @@ function BookingPageContent() {
               You&apos;re all set with {doctor.name}!
             </h3>
 
-            <p className="text-xs text-[#64748B] mt-2 max-w-sm mx-auto leading-relaxed">
+            <p className="text-xs text-[#586577] mt-2 max-w-sm mx-auto leading-relaxed">
               We&apos;ve sent the calendar invite and confirmation SMS to your registered contact.
             </p>
 
             {/* Appointment Details Box */}
             <div className="bg-[#F8FAFC] rounded-2xl p-4 my-5 border border-slate-200/80 text-left text-xs space-y-2">
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Date & Time</span>
+                <span className="text-[#586577]">Date & Time</span>
                 <span className="font-bold text-[#1D1F22]">
                   {selectedDate.fullDateLabel} at {selectedTime}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">Consultation Format</span>
+                <span className="text-[#586577]">Consultation Format</span>
                 <span className="font-bold text-[#1D1F22] capitalize">
                   {consultType === "video" ? "Secure Video Room" : `In-clinic (${doctor.clinicArea})`}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#64748B]">AETHRIZ Clinical Summary</span>
+                <span className="text-[#586577]">AETHRIZ Clinical Summary</span>
                 <span className="font-bold text-emerald-600">Synced to Doctor</span>
               </div>
               {consultType === "video" && (
                 <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
-                  <span className="text-[#64748B]">Encrypted Video Link</span>
-                  <span className="font-mono text-[#E3202B] font-semibold text-[11px] truncate max-w-[200px]">
+                  <span className="text-[#586577]">Encrypted Video Link</span>
+                  <span className="font-mono text-[#C8161F] font-semibold text-[11px] truncate max-w-[200px]">
                     meet.aethriz.com/consult/88219
                   </span>
                 </div>
@@ -1335,7 +1338,7 @@ function BookingPageContent() {
             <div className="flex flex-col sm:flex-row items-center gap-3">
               <Link
                 href="/dashboard"
-                className="w-full py-3.5 rounded-full bg-[#18191E] hover:bg-black text-white text-xs font-semibold shadow-md active:scale-95 transition-all text-center"
+                className="tap inline-flex items-center justify-center w-full py-3.5 rounded-full bg-[#18191E] hover:bg-black text-white text-xs font-semibold shadow-md active:scale-95 transition-all text-center"
               >
                 Go to Dashboard
               </Link>

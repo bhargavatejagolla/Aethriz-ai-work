@@ -47,7 +47,7 @@ const PHASES = [
 ] as const;
 
 const INPUT_CLASS =
-  "w-full px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-hidden focus:border-[#E3202B] focus:ring-2 focus:ring-red-100 transition-all shadow-2xs";
+  "w-full px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-hidden focus:border-[#E3202B] focus:ring-2 focus:ring-red-100 transition-all shadow-2xs";
 
 export default function DoctorJoinPage() {
   const [step, setStep] = useState<"details" | "otp" | "documents" | "submitted">("details");
@@ -372,7 +372,7 @@ export default function DoctorJoinPage() {
   const progressPercent = ((currentPhaseIndex + 1) / PHASES.length) * 100;
 
   return (
-    <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-clip">
       <style jsx>{`
         @keyframes phaseEnter {
           from {
@@ -411,7 +411,7 @@ export default function DoctorJoinPage() {
       <HomeNavbar />
 
       <main className="max-w-[940px] mx-auto px-4 sm:px-6 pt-24 sm:pt-28 space-y-6">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#64748B]">
+        <div className="flex items-center justify-between text-xs font-semibold text-[#586577]">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-[11px] uppercase tracking-wider font-mono">AETHRIZ CLINICAL NETWORK</span>
@@ -432,7 +432,7 @@ export default function DoctorJoinPage() {
           </div>
         </div>
 
-        <div className="bg-white rounded-[32px] sm:rounded-[40px] p-6 sm:p-12 border border-slate-200/80 shadow-[0_20px_50px_rgba(29,31,34,0.06)] relative overflow-hidden">
+        <div className="bg-white rounded-[32px] sm:rounded-[40px] p-6 sm:p-12 border border-slate-200/80 shadow-[0_20px_50px_rgba(29,31,34,0.06)] relative overflow-clip">
           <div
             aria-hidden="true"
             className="absolute -top-16 left-1/2 -translate-x-1/2 w-[540px] h-48 pointer-events-none"
@@ -462,7 +462,7 @@ export default function DoctorJoinPage() {
             </div>
 
             <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#E3202B] border border-rose-200/70 shadow-2xs">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#C8161F] border border-rose-200/70 shadow-2xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B] animate-ping" />
                 <span>Applications open · Cohort 2027</span>
               </span>
@@ -475,7 +475,7 @@ export default function DoctorJoinPage() {
               >
                 Join the AETHRIZ medical team.
               </h1>
-              <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed max-w-lg mx-auto">
+              <p className="text-xs sm:text-sm text-[#586577] leading-relaxed max-w-lg mx-auto">
                 Submit your medical credentials and verify your phone number to request an AETHRIZ Doctor Portal account.
               </p>
             </div>
@@ -483,34 +483,34 @@ export default function DoctorJoinPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 my-8">
             <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 text-center space-y-1">
-              <div className="w-7 h-7 mx-auto rounded-full bg-rose-50 text-[#E3202B] flex items-center justify-center">
+              <div className="w-7 h-7 mx-auto rounded-full bg-rose-50 text-[#C8161F] flex items-center justify-center">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 2l2.5 6.5L21 11l-5 4.5L17.5 22 12 18.5 6.5 22 8 15.5 3 11l6.5-2.5z" />
                 </svg>
               </div>
               <h3 className="text-xs font-bold text-[#1D1F22]">AI clinical copilot</h3>
-              <p className="text-[11px] text-[#64748B]">Reports pre-read and summarised</p>
+              <p className="text-[11px] text-[#586577]">Reports pre-read and summarised</p>
             </div>
 
             <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 text-center space-y-1">
-              <div className="w-7 h-7 mx-auto rounded-full bg-rose-50 text-[#E3202B] flex items-center justify-center">
+              <div className="w-7 h-7 mx-auto rounded-full bg-rose-50 text-[#C8161F] flex items-center justify-center">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
                   <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
                 </svg>
               </div>
               <h3 className="text-xs font-bold text-[#1D1F22]">Publish &amp; teach</h3>
-              <p className="text-[11px] text-[#64748B]">Write for patients in their language</p>
+              <p className="text-[11px] text-[#586577]">Write for patients in their language</p>
             </div>
 
             <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 text-center space-y-1">
-              <div className="w-7 h-7 mx-auto rounded-full bg-rose-50 text-[#E3202B] flex items-center justify-center">
+              <div className="w-7 h-7 mx-auto rounded-full bg-rose-50 text-[#C8161F] flex items-center justify-center">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
                 </svg>
               </div>
               <h3 className="text-xs font-bold text-[#1D1F22]">Smart triage</h3>
-              <p className="text-[11px] text-[#64748B]">The right patients, at the right time</p>
+              <p className="text-[11px] text-[#586577]">The right patients, at the right time</p>
             </div>
           </div>
 
@@ -528,7 +528,7 @@ export default function DoctorJoinPage() {
                           ? "bg-emerald-600 text-white"
                           : isActive
                           ? "bg-[#1D1F22] text-white shadow-xs scale-105"
-                          : "bg-slate-100 text-slate-400"
+                          : "bg-slate-100 text-[#586577]"
                       }`}
                     >
                       {isCompleted ? (
@@ -540,12 +540,14 @@ export default function DoctorJoinPage() {
                       )}
                     </span>
                     <span
-                      className={`text-xs transition-colors duration-300 ${
+                      className={`text-xs max-[319px]:text-[11px] max-[319px]:leading-tight transition-colors duration-300 ${
+                        isActive ? "" : "max-[319px]:sr-only"
+                      } ${
                         isActive
                           ? "font-semibold text-[#1D1F22]"
                           : isCompleted
                           ? "font-medium text-emerald-700"
-                          : "font-medium text-slate-400"
+                          : "font-medium text-[#586577]"
                       }`}
                     >
                       {phase.label}
@@ -567,8 +569,8 @@ export default function DoctorJoinPage() {
             <form key="phase-details" onSubmit={handleDetailsSubmit} className="space-y-5 phase-enter">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#1D1F22]">Full name</label>
-                  <input
+                  <label htmlFor="doctor-join-full-name" className="block text-xs font-semibold text-[#1D1F22]">Full name</label>
+                  <input id="doctor-join-full-name"
                     type="text"
                     required
                     value={fullName}
@@ -579,10 +581,10 @@ export default function DoctorJoinPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#1D1F22]">
+                  <label htmlFor="doctor-join-professional-email" className="block text-xs font-semibold text-[#1D1F22]">
                     Professional email
                   </label>
-                  <input
+                  <input id="doctor-join-professional-email"
                     type="email"
                     required
                     value={email}
@@ -593,11 +595,11 @@ export default function DoctorJoinPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#1D1F22]">
+                  <label htmlFor="doctor-join-portal-password" className="block text-xs font-semibold text-[#1D1F22]">
                     Portal password (6+ characters)
                   </label>
                   <div className="relative">
-                    <input
+                    <input id="doctor-join-portal-password"
                       type={showPassword ? "text" : "password"}
                       required
                       minLength={6}
@@ -628,10 +630,10 @@ export default function DoctorJoinPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#1D1F22]">
+                  <label htmlFor="doctor-join-primary-specialty" className="block text-xs font-semibold text-[#1D1F22]">
                     Primary specialty
                   </label>
-                  <select
+                  <select id="doctor-join-primary-specialty"
                     value={specialty}
                     onChange={(e) => setSpecialty(e.target.value)}
                     className={`${INPUT_CLASS} cursor-pointer`}
@@ -645,10 +647,10 @@ export default function DoctorJoinPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#1D1F22]">
+                  <label htmlFor="doctor-join-highest-qualification" className="block text-xs font-semibold text-[#1D1F22]">
                     Highest qualification
                   </label>
-                  <input
+                  <input id="doctor-join-highest-qualification"
                     type="text"
                     required
                     value={qualification}
@@ -659,10 +661,10 @@ export default function DoctorJoinPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#1D1F22]">
+                  <label htmlFor="doctor-join-hospital-clinic-affiliat" className="block text-xs font-semibold text-[#1D1F22]">
                     Hospital / Clinic affiliation
                   </label>
-                  <input
+                  <input id="doctor-join-hospital-clinic-affiliat"
                     type="text"
                     required
                     value={hospital}
@@ -673,10 +675,10 @@ export default function DoctorJoinPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-[#1D1F22]">
+                  <label htmlFor="doctor-join-clinical-experience" className="block text-xs font-semibold text-[#1D1F22]">
                     Clinical experience
                   </label>
-                  <select
+                  <select id="doctor-join-clinical-experience"
                     required
                     value={experience}
                     onChange={(e) => setExperience(e.target.value)}
@@ -696,7 +698,7 @@ export default function DoctorJoinPage() {
                       NMC / State council reg. no.
                     </label>
                     {regNo.trim().length >= 5 && (
-                      <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
+                      <span className="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
@@ -752,7 +754,7 @@ export default function DoctorJoinPage() {
                 className={`w-full py-3.5 px-6 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-xs ${
                   isDetailsReady
                     ? "bg-[#E3202B] hover:bg-[#c91822] text-white shadow-[0_8px_20px_rgba(227,32,43,0.25)] active:scale-98"
-                    : "bg-[#E2E8F0] text-[#94A3B8] cursor-not-allowed"
+                    : "bg-[#E2E8F0] text-[#586577] cursor-not-allowed"
                 }`}
               >
                 {isSubmitting ? (
@@ -773,7 +775,7 @@ export default function DoctorJoinPage() {
               {!otpSent ? (
                 <form onSubmit={handleSendOtp} className="space-y-5">
                   <div>
-                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+                    <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 2 of 3 · SMS Verification
                     </span>
                     <h2
@@ -782,7 +784,7 @@ export default function DoctorJoinPage() {
                     >
                       Verify your mobile number.
                     </h2>
-                    <p className="text-sm text-[#64748B]">
+                    <p className="text-sm text-[#586577]">
                       Enter your 10-digit mobile number to receive a 6-digit SMS verification code.
                     </p>
                   </div>
@@ -792,7 +794,7 @@ export default function DoctorJoinPage() {
                       Mobile number (SMS OTP)
                     </label>
                     <div className="flex rounded-2xl bg-white border border-slate-200 overflow-hidden focus-within:border-[#E3202B] focus-within:ring-2 focus-within:ring-red-100 shadow-2xs transition-all">
-                      <span className="px-3.5 py-3 text-xs font-medium text-[#64748B] bg-slate-50 border-r border-slate-200 flex items-center font-mono">
+                      <span className="px-3.5 py-3 text-xs font-medium text-[#586577] bg-slate-50 border-r border-slate-200 flex items-center font-mono">
                         +91
                       </span>
                       <input
@@ -802,7 +804,7 @@ export default function DoctorJoinPage() {
                         onChange={(e) => setMobile(e.target.value)}
                         placeholder="10-digit mobile number"
                         maxLength={10}
-                        className="w-full px-4 py-3 bg-transparent text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none font-mono"
+                        className="w-full px-4 py-3 bg-transparent text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none font-mono"
                       />
                     </div>
                   </div>
@@ -831,7 +833,7 @@ export default function DoctorJoinPage() {
                       className={`flex-1 py-3.5 px-6 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-xs ${
                         mobile.replace(/\D/g, "").length >= 10
                           ? "bg-[#E3202B] hover:bg-[#c91822] text-white shadow-[0_8px_20px_rgba(227,32,43,0.25)] active:scale-98"
-                          : "bg-[#E2E8F0] text-[#94A3B8] cursor-not-allowed"
+                          : "bg-[#E2E8F0] text-[#586577] cursor-not-allowed"
                       }`}
                     >
                       {isSubmitting ? (
@@ -898,7 +900,7 @@ export default function DoctorJoinPage() {
           {step === "documents" && (
             <form key="phase-documents" onSubmit={handleFinalSubmit} className="space-y-5 phase-enter">
               <div>
-                <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#E3202B] uppercase">
+                <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                   Step 3 of 3 · Document Submission
                 </span>
                 <h2
@@ -907,7 +909,7 @@ export default function DoctorJoinPage() {
                 >
                   Submit your medical license.
                 </h2>
-                <p className="text-sm text-[#64748B]">
+                <p className="text-sm text-[#586577]">
                   Upload your NMC registration certificate or medical degree for admin review.
                 </p>
               </div>
@@ -944,7 +946,7 @@ export default function DoctorJoinPage() {
                     </div>
                     <div className="text-left">
                       <p className="text-xs font-bold text-[#1D1F22]">{uploadedFile.name}</p>
-                      <p className="text-[11px] text-[#64748B]">{uploadedFile.size} · Ready</p>
+                      <p className="text-[11px] text-[#586577]">{uploadedFile.size} · Ready</p>
                     </div>
                     <button
                       type="button"
@@ -956,7 +958,7 @@ export default function DoctorJoinPage() {
                   </div>
                 ) : (
                   <label htmlFor="cv-upload" className="cursor-pointer block space-y-2">
-                    <div className="w-10 h-10 rounded-full bg-rose-100 text-[#E3202B] mx-auto flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-full bg-rose-100 text-[#C8161F] mx-auto flex items-center justify-center">
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
                       </svg>
@@ -965,7 +967,7 @@ export default function DoctorJoinPage() {
                       <p className="text-xs sm:text-sm font-bold text-[#1D1F22]">
                         Upload your NMC registration certificate &amp; degree
                       </p>
-                      <p className="text-xs text-[#64748B] mt-0.5">
+                      <p className="text-xs text-[#586577] mt-0.5">
                         Drag and drop, or <span className="text-[#E3202B] underline font-semibold">browse files</span>
                       </p>
                     </div>
@@ -974,10 +976,10 @@ export default function DoctorJoinPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#1D1F22]">
+                <label htmlFor="doctor-join-clinical-background" className="block text-xs font-semibold text-[#1D1F22]">
                   Clinical background <span className="text-slate-400 font-normal">(optional)</span>
                 </label>
-                <textarea
+                <textarea id="doctor-join-clinical-background"
                   rows={3}
                   value={clinicalBio}
                   onChange={(e) => setClinicalBio(e.target.value)}
@@ -994,7 +996,7 @@ export default function DoctorJoinPage() {
                   onChange={(e) => setIsConfirmed(e.target.checked)}
                   className="mt-0.5 rounded text-[#E3202B] focus:ring-red-400 cursor-pointer"
                 />
-                <label htmlFor="consent-check" className="text-xs text-[#64748B] leading-relaxed cursor-pointer select-none">
+                <label htmlFor="consent-check" className="text-xs text-[#586577] leading-relaxed cursor-pointer select-none">
                   I confirm my medical registration is active and authorise AETHRIZ to verify it with the National Medical Commission and my State Medical Council.
                 </label>
               </div>
@@ -1023,7 +1025,7 @@ export default function DoctorJoinPage() {
                   className={`flex-1 py-3.5 px-6 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-xs ${
                     uploadedFile && isConfirmed
                       ? "bg-[#E3202B] hover:bg-[#c91822] text-white shadow-[0_8px_20px_rgba(227,32,43,0.25)] active:scale-98"
-                      : "bg-[#E2E8F0] text-[#94A3B8] cursor-not-allowed"
+                      : "bg-[#E2E8F0] text-[#586577] cursor-not-allowed"
                   }`}
                 >
                   {isSubmitting ? (
@@ -1037,7 +1039,7 @@ export default function DoctorJoinPage() {
                 </button>
               </div>
 
-              <p className="text-[11px] text-[#94A3B8] text-center">
+              <p className="text-[11px] text-[#586577] text-center">
                 Your request is sent to the AETHRIZ team for review. Submitting does not create a public profile until approved.
               </p>
             </form>

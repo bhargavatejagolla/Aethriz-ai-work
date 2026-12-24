@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { AuthContextType, UserProfile, UserRole } from "@/types/auth";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
@@ -119,18 +120,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // 1. If Supabase is active, listen to session changes
     if (supabase) {
-      supabase.auth.getSession().then(({ data: { session } }: { data: { session: any } }) => {
+      // Fires once with the stored session on subscribe, so no separate getSession() call is needed.
+      let loadedUserId: string | null = null;
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
         if (session?.user) {
+          // Token refreshes and returning to the tab repeat the event for a user who is already loaded.
+          if (session.user.id === loadedUserId && event !== "USER_UPDATED") return;
+          loadedUserId = session.user.id;
           fetchSupabaseProfile(session.user.id, session.user.email || "");
         } else {
-          syncLocalSession();
-        }
-      });
-
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
-        if (session?.user) {
-          fetchSupabaseProfile(session.user.id, session.user.email || "");
-        } else {
+          loadedUserId = null;
           syncLocalSession().then((hasLocal) => {
             if (!hasLocal) setUser(null);
           });

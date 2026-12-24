@@ -203,7 +203,7 @@ export default function HospitalEcgMonitor() {
           {activeTab === "ecg" && (
             <>
               {/* Lead Switchers */}
-              <div className="flex bg-gray-900 border border-gray-800 rounded-lg p-0.5 text-[10px] font-mono">
+              <div className="flex bg-gray-900 border border-gray-800 rounded-lg p-0.5 text-[11px] font-mono">
                 {(["II", "V1", "V5"] as const).map((l) => (
                   <button
                     key={l}
@@ -232,7 +232,7 @@ export default function HospitalEcgMonitor() {
             </>
           )}
 
-          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-950/80 border border-emerald-800 text-emerald-400 text-[10px] font-mono font-bold">
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-950/80 border border-emerald-800 text-emerald-400 text-[11px] font-mono font-bold">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
             <span>60Hz LIVE</span>
           </div>
@@ -247,14 +247,14 @@ export default function HospitalEcgMonitor() {
             <canvas ref={canvasRef} className="w-full h-full block" />
             <div className="absolute top-2.5 left-3 font-mono text-xs flex items-center gap-2.5 text-emerald-400 pointer-events-none">
               <span className="text-xl font-black">{bpm}</span>
-              <span className="text-[10px] text-gray-400">BPM &bull; SINUS</span>
+              <span className="text-[11px] text-gray-400">BPM &bull; SINUS</span>
             </div>
-            <div className="absolute top-2.5 right-3 font-mono text-[10px] text-gray-400 pointer-events-none flex items-center gap-2.5">
+            <div className="absolute top-2.5 right-3 font-mono text-[11px] text-gray-400 pointer-events-none flex items-center gap-2.5">
               <span>PR: 142ms</span>
               <span>QRS: 88ms</span>
               <span>QTc: 412ms</span>
             </div>
-            <div className="absolute bottom-2 left-3 font-mono text-[9px] text-gray-500 pointer-events-none">
+            <div className="absolute bottom-2 left-3 font-mono text-[11px] text-gray-500 pointer-events-none">
               Lead {lead} &bull; 25mm/s &bull; 10mm/mV &bull; Filter: 0.05-150Hz
             </div>
           </div>
@@ -262,19 +262,19 @@ export default function HospitalEcgMonitor() {
           {/* Vital readouts */}
           <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono">
             <div className="bg-gray-900/80 p-2.5 rounded-xl border border-gray-800 hover:border-gray-700 transition-colors">
-              <span className="text-[10px] text-gray-400 block font-sans">BLOOD PRESSURE</span>
+              <span className="text-[11px] text-gray-400 block font-sans">BLOOD PRESSURE</span>
               <span className="font-bold text-white text-sm">120/80</span>
-              <span className="text-[9px] text-emerald-400 block font-sans">Optimal Sinus</span>
+              <span className="text-[11px] text-emerald-400 block font-sans">Optimal Sinus</span>
             </div>
             <div className="bg-gray-900/80 p-2.5 rounded-xl border border-gray-800 hover:border-gray-700 transition-colors">
-              <span className="text-[10px] text-gray-400 block font-sans">SpO2 PULSE</span>
+              <span className="text-[11px] text-gray-400 block font-sans">SpO2 PULSE</span>
               <span className="font-bold text-emerald-400 text-sm">99.2%</span>
-              <span className="text-[9px] text-gray-400 block font-sans">Arterial Oxygen</span>
+              <span className="text-[11px] text-gray-400 block font-sans">Arterial Oxygen</span>
             </div>
             <div className="bg-gray-900/80 p-2.5 rounded-xl border border-gray-800 hover:border-gray-700 transition-colors">
-              <span className="text-[10px] text-gray-400 block font-sans">RESPIRATION</span>
+              <span className="text-[11px] text-gray-400 block font-sans">RESPIRATION</span>
               <span className="font-bold text-cyan-400 text-sm">14 rpm</span>
-              <span className="text-[9px] text-gray-400 block font-sans">Eupneic Rhythm</span>
+              <span className="text-[11px] text-gray-400 block font-sans">Eupneic Rhythm</span>
             </div>
           </div>
         </div>
@@ -285,11 +285,11 @@ export default function HospitalEcgMonitor() {
           {/* Bio-AI Diagnostic Tensor Stream */}
           <div className="bg-[#03060A] rounded-2xl p-4 border border-gray-800/80 space-y-3">
             <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-              <span className="text-[10px] font-mono text-red-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-[11px] font-mono text-red-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-red-500" />
                 Deep Bayesian Biomarker Inference Engine
               </span>
-              <span className="text-[10px] font-mono text-emerald-400">99.4% Model AUC-ROC</span>
+              <span className="text-[11px] font-mono text-emerald-400">99.4% Model AUC-ROC</span>
             </div>
 
             <div className="space-y-2.5 text-xs font-mono">
@@ -337,7 +337,7 @@ export default function HospitalEcgMonitor() {
 
           <div className="flex items-center justify-between text-[11px] font-mono text-gray-400 pt-1">
             <span>FDA SaMD Protocol: Certified</span>
-            <Link href="/health-analysis" className="text-red-400 hover:text-red-300 font-bold flex items-center gap-1 hover:underline">
+            <Link href="/health-analysis" className="tap text-red-400 hover:text-red-300 font-bold flex items-center gap-1 hover:underline">
               <span>Launch Full AI Profiler</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
@@ -350,40 +350,40 @@ export default function HospitalEcgMonitor() {
           {/* Cardiovascular Hemodynamic Matrix */}
           <div className="bg-[#03060A] rounded-2xl p-4 border border-gray-800/80 space-y-3">
             <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-              <span className="text-[10px] font-mono text-cyan-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-[11px] font-mono text-cyan-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
                 <Heart className="w-3.5 h-3.5 text-cyan-400" />
                 Real-Time Ventricular Hemodynamics
               </span>
-              <span className="text-[10px] font-mono text-gray-400">Echocardiographic Echo Sync</span>
+              <span className="text-[11px] font-mono text-gray-400">Echocardiographic Echo Sync</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs font-mono">
               <div className="bg-gray-900/90 p-3 rounded-xl border border-gray-800">
-                <span className="text-[10px] text-gray-400 block font-sans">LEFT VENTRICULAR EF</span>
+                <span className="text-[11px] text-gray-400 block font-sans">LEFT VENTRICULAR EF</span>
                 <span className="text-base font-black text-emerald-400 mt-0.5 block">64%</span>
-                <span className="text-[9px] text-gray-400 font-sans">Normal Range: 55-70%</span>
+                <span className="text-[11px] text-gray-400 font-sans">Normal Range: 55-70%</span>
               </div>
               <div className="bg-gray-900/90 p-3 rounded-xl border border-gray-800">
-                <span className="text-[10px] text-gray-400 block font-sans">CARDIAC OUTPUT</span>
+                <span className="text-[11px] text-gray-400 block font-sans">CARDIAC OUTPUT</span>
                 <span className="text-base font-black text-white mt-0.5 block">5.1 L/min</span>
-                <span className="text-[9px] text-gray-400 font-sans">Resting Index: 3.0 L/m²</span>
+                <span className="text-[11px] text-gray-400 font-sans">Resting Index: 3.0 L/m²</span>
               </div>
               <div className="bg-gray-900/90 p-3 rounded-xl border border-gray-800">
-                <span className="text-[10px] text-gray-400 block font-sans">STROKE VOLUME</span>
+                <span className="text-[11px] text-gray-400 block font-sans">STROKE VOLUME</span>
                 <span className="text-base font-black text-white mt-0.5 block">74 mL/beat</span>
-                <span className="text-[9px] text-gray-400 font-sans">Myocardial Compliance</span>
+                <span className="text-[11px] text-gray-400 font-sans">Myocardial Compliance</span>
               </div>
               <div className="bg-gray-900/90 p-3 rounded-xl border border-gray-800">
-                <span className="text-[10px] text-gray-400 block font-sans">PULSE WAVE VELOCITY</span>
+                <span className="text-[11px] text-gray-400 block font-sans">PULSE WAVE VELOCITY</span>
                 <span className="text-base font-black text-emerald-400 mt-0.5 block">6.2 m/s</span>
-                <span className="text-[9px] text-gray-400 font-sans">Arterial Flexibility High</span>
+                <span className="text-[11px] text-gray-400 font-sans">Arterial Flexibility High</span>
               </div>
             </div>
           </div>
 
           <div className="flex items-center justify-between text-[11px] font-mono text-gray-400 pt-1">
             <span>Ref: AAHAAR/NTC/2026-27/02</span>
-            <Link href="/body-explorer" className="text-red-400 hover:text-red-300 font-bold flex items-center gap-1 hover:underline">
+            <Link href="/body-explorer" className="tap text-red-400 hover:text-red-300 font-bold flex items-center gap-1 hover:underline">
               <span>Inspect in 3D Anatomy Atlas</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>

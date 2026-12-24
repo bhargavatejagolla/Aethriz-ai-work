@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
@@ -1186,18 +1187,20 @@ export default function ConsultationVideoRoom({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[9999] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-5"
+      className="fixed inset-0 z-[9999] bg-slate-950/90 backdrop-blur-md flex items-center justify-center drawer-safe sm:p-5"
       role="dialog"
       aria-modal="true"
+      aria-label="Video consultation"
     >
+      <DialogBehavior />
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="w-full max-w-5xl h-[88vh] bg-[#0F1115] text-white rounded-[28px] border border-white/10 shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-5xl h-full sm:max-h-[56rem] bg-[#0F1115] text-white sm:rounded-[28px] sm:border border-white/10 shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Top Bar */}
-        <div className="px-5 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="px-4 sm:px-5 py-2.5 sm:py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusBadge.cls}`}
             >
@@ -1212,7 +1215,7 @@ export default function ConsultationVideoRoom({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {effectiveRole === "doctor" && isWaitingForApproval && (
               <button
                 type="button"
@@ -1232,7 +1235,7 @@ export default function ConsultationVideoRoom({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Reconnect</span>
+                <span className="sr-only sm:not-sr-only">Reconnect</span>
               </button>
             )}
 
@@ -1269,9 +1272,10 @@ export default function ConsultationVideoRoom({
         </div>
 
         {/* Video Canvas */}
-        <div className="flex-1 w-full bg-[#090B0E] relative overflow-hidden flex items-center justify-center">
+        <div className="flex-1 min-h-0 w-full bg-[#090B0E] relative overflow-hidden flex items-center justify-center">
           {showFeedback ? (
-            <div className="w-full max-w-md mx-auto p-6 bg-white/5 border border-white/10 rounded-[24px] backdrop-blur-md">
+            <div className="w-full h-full overflow-y-auto overscroll-contain p-4 flex">
+              <div className="w-full max-w-md m-auto p-5 sm:p-6 bg-white/5 border border-white/10 rounded-[24px] backdrop-blur-md">
               <DoctorFeedbackForm
                 appointmentId={appointmentId}
                 doctorName={displayRemoteName}
@@ -1281,6 +1285,7 @@ export default function ConsultationVideoRoom({
                 }}
                 onCancel={onClose}
               />
+              </div>
             </div>
           ) : callStatus === "error" ? (
             <div className="max-w-md mx-auto p-6 text-center space-y-4">
@@ -1321,8 +1326,8 @@ export default function ConsultationVideoRoom({
 
               {/* Waiting / Lobby / Audio-Only Remote Placeholder */}
               {(!remoteConnected || !remoteHasVideo) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-                  <div className="w-20 h-20 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-2xl font-bold text-white mb-4">
+                <div className="absolute inset-0 overflow-y-auto flex flex-col items-center justify-center-safe text-center px-6 pt-6 pb-44 sm:pb-24 [@media(max-height:30rem)]:pb-20 [@media(max-height:30rem)]:pr-44">
+                  <div className="w-20 h-20 [@media(max-height:30rem)]:w-12 [@media(max-height:30rem)]:h-12 flex-shrink-0 rounded-full bg-white/5 border border-white/15 flex items-center justify-center text-2xl font-bold text-white mb-4">
                     {(displayRemoteName || "A")
                       .replace(/^Dr\.\s*/i, "")
                       .charAt(0)
@@ -1386,7 +1391,7 @@ export default function ConsultationVideoRoom({
               )}
 
               {/* Local Picture-in-Picture Stream */}
-              <div className="absolute bottom-20 right-4 w-36 sm:w-52 aspect-video rounded-2xl overflow-hidden bg-[#151821] border border-white/15 shadow-2xl">
+              <div className="absolute bottom-20 right-4 w-32 sm:w-52 [@media(max-height:30rem)]:w-36 aspect-video rounded-2xl overflow-hidden bg-[#151821] border border-white/15 shadow-2xl">
                 <video
                   ref={localVideoRef}
                   autoPlay
@@ -1398,10 +1403,10 @@ export default function ConsultationVideoRoom({
                 {camOff && !screenSharing && (
                   <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
                     <VideoOff className="w-5 h-5" />
-                    <span className="text-[10px] font-medium">Camera Off</span>
+                    <span className="text-[11px] font-medium">Camera Off</span>
                   </div>
                 )}
-                <div className="absolute bottom-1.5 left-2 px-2 py-0.5 rounded-md bg-black/60 text-[10px] font-medium text-white">
+                <div className="absolute bottom-1.5 left-2 px-2 py-0.5 rounded-md bg-black/60 max-w-[calc(100%-1rem)] truncate text-[11px] font-medium text-white">
                   {screenSharing
                     ? "Your Screen"
                     : `${sessionConfig?.localDisplayName || localName} (You)`}
@@ -1409,12 +1414,12 @@ export default function ConsultationVideoRoom({
               </div>
 
               {/* Bottom In-Call Controls */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-4 py-2 rounded-full bg-black/70 border border-white/15 backdrop-blur-md shadow-xl">
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-3 sm:px-4 py-2 rounded-full bg-black/70 border border-white/15 backdrop-blur-md shadow-xl">
                 <button
                   type="button"
                   onClick={() => void toggleMic()}
                   title={micMuted ? "Unmute microphone" : "Mute microphone"}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${micMuted
+                  className={`tap w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${micMuted
                     ? "bg-rose-500/90 hover:bg-rose-500 text-white"
                     : "bg-white/10 hover:bg-white/20 text-white"
                     }`}
@@ -1426,7 +1431,7 @@ export default function ConsultationVideoRoom({
                   type="button"
                   onClick={() => void toggleCamera()}
                   title={camOff ? "Turn camera on" : "Turn camera off"}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${camOff
+                  className={`tap w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${camOff
                     ? "bg-rose-500/90 hover:bg-rose-500 text-white"
                     : "bg-white/10 hover:bg-white/20 text-white"
                     }`}
@@ -1440,7 +1445,7 @@ export default function ConsultationVideoRoom({
                       type="button"
                       onClick={() => void toggleScreenShare()}
                       title={screenSharing ? "Stop sharing screen" : "Share screen"}
-                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${screenSharing
+                      className={`tap w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${screenSharing
                         ? "bg-emerald-500/90 hover:bg-emerald-500 text-white"
                         : "bg-white/10 hover:bg-white/20 text-white"
                         }`}
@@ -1457,6 +1462,7 @@ export default function ConsultationVideoRoom({
                       disabled={ending}
                       onClick={() => void handleEndCall(false)}
                       title="End call"
+                      aria-label="End call"
                       className="h-10 px-4 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <PhoneOff className="w-4 h-4" />

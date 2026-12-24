@@ -90,7 +90,7 @@ export default function NurseQueuePage() {
   };
 
   return (
-    <div className="relative min-h-screen bio-grid-canvas flex flex-col overflow-x-hidden">
+    <div className="relative min-h-screen bio-grid-canvas flex flex-col overflow-x-clip">
       <CardiacPulseCanvas />
       <FloatingNavbar />
       <main className="relative z-10 flex-grow pt-32 sm:pt-36 lg:pt-40 pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
@@ -122,7 +122,7 @@ export default function NurseQueuePage() {
             </button>
             <button
               onClick={logout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-slate-500 hover:text-red-600 text-xs font-medium hover:bg-red-50 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[#586577] hover:text-red-600 text-xs font-medium hover:bg-red-50 transition-colors"
             >
               <LogOut className="w-4 h-4" />
               Log Out
@@ -137,7 +137,7 @@ export default function NurseQueuePage() {
               <Activity className="w-5 h-5 text-red-600" />
               Live Ward Telemetry (4 Active In-Patients)
             </h2>
-            <span className="text-xs font-mono text-emerald-600 flex items-center gap-1">
+            <span className="text-xs font-mono text-emerald-700 flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
               Continuous 60Hz Telemetry Link
             </span>
@@ -162,7 +162,7 @@ export default function NurseQueuePage() {
                     </span>
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">{b.patientName}</h3>
-                      <span className="text-[11px] text-slate-500">Age: {b.age} yrs</span>
+                      <span className="text-[11px] text-[#586577]">Age: {b.age} yrs</span>
                     </div>
                   </div>
 
@@ -170,7 +170,7 @@ export default function NurseQueuePage() {
                     b.status === "Alert"
                       ? "bg-red-600 text-white animate-pulse"
                       : b.status === "Warning"
-                      ? "bg-amber-500 text-white"
+                      ? "bg-amber-700 text-white"
                       : "bg-emerald-100 text-emerald-700"
                   }`}>
                     {b.status}
@@ -187,32 +187,32 @@ export default function NurseQueuePage() {
                 {/* Live Vitals HUD */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#0B0E14] text-white p-4 rounded-2xl">
                   <div>
-                    <span className="text-[10px] font-mono text-slate-400 block">HR</span>
+                    <span className="text-[11px] font-mono text-[#94A3B8] block">HR</span>
                     <span className="text-xl font-mono font-bold text-red-400">{b.heartRate}</span>
-                    <span className="text-[9px] text-slate-400 block">BPM</span>
+                    <span className="text-[11px] text-[#94A3B8] block">BPM</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono text-slate-400 block">SpO2</span>
+                    <span className="text-[11px] font-mono text-[#94A3B8] block">SpO2</span>
                     <span className="text-xl font-mono font-bold text-sky-400">{b.spO2}%</span>
-                    <span className="text-[9px] text-slate-400 block">Pulse Ox</span>
+                    <span className="text-[11px] text-[#94A3B8] block">Pulse Ox</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono text-slate-400 block">RESP</span>
+                    <span className="text-[11px] font-mono text-[#94A3B8] block">RESP</span>
                     <span className="text-xl font-mono font-bold text-emerald-400">{b.respirationRate}</span>
-                    <span className="text-[9px] text-slate-400 block">/min</span>
+                    <span className="text-[11px] text-[#94A3B8] block">/min</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono text-slate-400 block">NIBP</span>
+                    <span className="text-[11px] font-mono text-[#94A3B8] block">NIBP</span>
                     <span className="text-base font-mono font-bold text-amber-400">{b.bp}</span>
-                    <span className="text-[9px] text-slate-400 block">mmHg</span>
+                    <span className="text-[11px] text-[#94A3B8] block">mmHg</span>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-slate-500">Last Vitals sync: 1 min ago</span>
+                  <span className="text-[#586577]">Last Vitals sync: 1 min ago</span>
                   <button
                     onClick={() => alert(`Opening full 12-lead ECG strip for ${b.patientName}...`)}
-                    className="font-semibold text-red-600 hover:text-red-700"
+                    className="font-semibold text-red-700 hover:underline"
                   >
                     View 12-Lead ECG Strip &rarr;
                   </button>
@@ -230,9 +230,9 @@ export default function NurseQueuePage() {
                 <Pill className="w-4 h-4 text-red-600" />
                 Medication Administration Record (MAR)
               </h2>
-              <p className="text-xs text-slate-500">Barcoded 5-Rights electronic verification</p>
+              <p className="text-xs text-[#586577]">Barcoded 5-Rights electronic verification</p>
             </div>
-            <span className="text-xs text-slate-400 font-mono">Shift 08:00 - 16:00</span>
+            <span className="text-xs text-[#586577] font-mono">Shift 08:00 - 16:00</span>
           </div>
 
           <div className="space-y-3">
@@ -247,7 +247,7 @@ export default function NurseQueuePage() {
                   </span>
                   <div>
                     <p className="text-sm font-bold text-slate-900">{m.med}</p>
-                    <span className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                    <span className="text-xs text-[#586577] flex items-center gap-1 mt-0.5">
                       <Clock className="w-3 h-3" />
                       Scheduled: {m.time}
                     </span>

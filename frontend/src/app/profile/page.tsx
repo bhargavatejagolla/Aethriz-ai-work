@@ -325,20 +325,20 @@ export default function PatientSettingsPage() {
       <main className="max-w-[820px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-[#64748B]">Account / Settings</p>
+            <p className="text-xs font-medium text-[#586577]">Account / Settings</p>
             <h1
               className="text-3xl font-semibold tracking-tight text-[#1D1F22] mt-1"
               style={{ fontFamily: "'Inter Tight', sans-serif" }}
             >
               Profile Settings
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+            <p className="text-xs sm:text-sm text-[#586577] mt-0.5">
               Synced directly with your AETHRIZ database record.
             </p>
           </div>
           <Link
             href="/booking"
-            className="text-xs font-semibold text-[#E3202B] hover:underline whitespace-nowrap"
+            className="tap inline-flex items-center text-xs font-semibold text-[#C8161F] hover:underline whitespace-nowrap"
           >
             View my bookings →
           </Link>
@@ -364,7 +364,7 @@ export default function PatientSettingsPage() {
         )}
 
         {loading ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-12 flex flex-col items-center justify-center gap-3 text-sm text-[#64748B]">
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-12 flex flex-col items-center justify-center gap-3 text-sm text-[#586577]">
             <Loader2 className="w-6 h-6 animate-spin text-[#E3202B]" />
             <span>Loading your settings…</span>
           </div>
@@ -387,7 +387,7 @@ export default function PatientSettingsPage() {
                 </div>
                 <div>
                   <h2 className="text-sm font-bold text-[#1D1F22]">Profile Photo</h2>
-                  <p className="text-xs text-[#64748B] mt-0.5">JPG, PNG, or WEBP · max 4 MB</p>
+                  <p className="text-xs text-[#586577] mt-0.5">JPG, PNG, or WEBP · max 4 MB</p>
                 </div>
               </div>
 
@@ -418,7 +418,7 @@ export default function PatientSettingsPage() {
                     disabled={uploadingAvatar}
                     onClick={() => void handleRemoveAvatar()}
                     title="Remove photo"
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 text-[#64748B] hover:text-[#E3202B] hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-200 text-[#586577] hover:text-[#E3202B] hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -432,7 +432,7 @@ export default function PatientSettingsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Full name</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Full name</span>
                   <input
                     type="text"
                     required
@@ -444,17 +444,17 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Email (read-only)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Email (read-only)</span>
                   <input
                     type="email"
                     value={email}
                     readOnly
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-[#64748B] cursor-not-allowed"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-[#586577] cursor-not-allowed"
                   />
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Phone</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Phone</span>
                   <input
                     type="tel"
                     value={phone}
@@ -465,7 +465,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Date of birth</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Date of birth</span>
                   <input
                     type="date"
                     max={new Date().toISOString().split("T")[0]}
@@ -476,7 +476,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">
+                  <span className="text-[11px] font-semibold text-[#586577]">
                     Gender (3D Anatomy Profile)
                   </span>
                   <select
@@ -492,7 +492,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Preferred language</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Preferred language</span>
                   <select
                     value={preferredLang}
                     onChange={(e) => setPreferredLang(e.target.value)}
@@ -507,7 +507,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block sm:col-span-2">
-                  <span className="text-[11px] font-semibold text-[#64748B]">City / Address</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">City / Address</span>
                   <input
                     type="text"
                     value={address}
@@ -525,7 +525,7 @@ export default function PatientSettingsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Height (cm)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Height (cm)</span>
                   <input
                     type="number"
                     min="0"
@@ -538,7 +538,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Weight (kg)</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Weight (kg)</span>
                   <input
                     type="number"
                     min="0"
@@ -551,7 +551,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Blood pressure</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Blood pressure</span>
                   <input
                     type="text"
                     value={bp}
@@ -562,7 +562,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">
+                  <span className="text-[11px] font-semibold text-[#586577]">
                     Sleep hours / night
                   </span>
                   <input
@@ -578,7 +578,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Diet</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Diet</span>
                   <input
                     type="text"
                     value={diet}
@@ -589,7 +589,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Allergies</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Allergies</span>
                   <input
                     type="text"
                     value={allergies}
@@ -600,7 +600,7 @@ export default function PatientSettingsPage() {
                 </label>
 
                 <label className="space-y-1.5 block sm:col-span-2">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Medical history</span>
+                  <span className="text-[11px] font-semibold text-[#586577]">Medical history</span>
                   <textarea
                     rows={2}
                     value={medicalHistory}
@@ -612,7 +612,7 @@ export default function PatientSettingsPage() {
               </div>
 
               <div className="space-y-2 pt-1">
-                <span className="text-[11px] font-semibold text-[#64748B] block">Health goals</span>
+                <span className="text-[11px] font-semibold text-[#586577] block">Health goals</span>
                 <div className="flex flex-wrap gap-2">
                   {GOALS_LIST.map((goal) => {
                     const selected = selectedGoals.includes(goal);
@@ -623,8 +623,8 @@ export default function PatientSettingsPage() {
                         onClick={() => toggleGoal(goal)}
                         className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
                           selected
-                            ? "bg-rose-50 border-rose-300 text-[#E3202B] font-semibold"
-                            : "bg-white border-slate-200 text-[#64748B] hover:bg-slate-50"
+                            ? "bg-rose-50 border-rose-300 text-[#C8161F] font-semibold"
+                            : "bg-white border-slate-200 text-[#586577] hover:bg-slate-50"
                         }`}
                       >
                         {selected ? `✓ ${goal}` : `+ ${goal}`}

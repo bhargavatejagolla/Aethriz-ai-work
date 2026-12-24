@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { fetchDoctorById, fetchAppointments, DoctorRecord, AppointmentRecord } f
 import { supabase } from "@backend/lib/supabase";
 import DoctorPendingConfirmation from "@/components/auth/DoctorPendingConfirmation";
 import AethrizLoader from "@/components/common/AethrizLoader";
+import { useDismiss } from "@/hooks/useDismiss";
 
 const DOCTOR_CACHE_TTL_MS = 120_000;
 const DOCTOR_CACHE_KEY = "aethriz_verified_doctor_v1";
@@ -72,6 +73,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
   const router = useRouter();
   // Deterministic initial state for SSR/CSR hydration parity; cache is read in checkVerification effect
   const [showNotifications, setShowNotifications] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  useDismiss(showNotifications, () => setShowNotifications(false), notificationsRef);
   const [session, setSession] = useState<UserProfile | null>(null);
   const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(null);
   const [alerts, setAlerts] = useState<AppointmentRecord[]>([]);
@@ -302,14 +305,14 @@ export default function DoctorNavbar({ activeTab }: Props) {
   ];
 
   return (
-    <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
+    <header className="nav-sticky nav-shell z-40 w-full">
       <nav
         aria-label="Doctor Navigation"
-        className="relative max-w-[960px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex items-center justify-between gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[960px] mx-auto p-1.5 sm:p-2 pl-3 sm:pl-5 flex items-center justify-between gap-2 sm:gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Left: Brand Logo */}
         <div className="flex items-center gap-2.5 flex-shrink-0">
-          <Link href="/" className="flex items-center gap-2.5 group">
+          <Link href="/" className="tap flex items-center gap-2.5 group">
             <div className="relative w-8 h-8 rounded-[9px] overflow-hidden shadow-xs flex-shrink-0 transition-transform group-hover:scale-105">
               <Image
                 src="/brand/aethriz-hero-logo.png"
@@ -320,7 +323,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
                 priority
               />
             </div>
-            <span className="flex flex-col leading-none">
+            <span className="flex flex-col leading-none max-[359px]:sr-only">
               <span
                 className="font-bold text-[16px] tracking-[0.14em] text-[#1D1F22]"
                 style={{ fontFamily: "'Inter Tight', sans-serif" }}
@@ -342,7 +345,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
+                aria-current={isActive ? "page" : undefined}
+                className={`tap inline-flex items-center px-3.5 py-1.5 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                   isActive
                     ? "bg-slate-100/90 text-[#1D1F22] font-semibold"
                     : "hover:text-[#1D1F22] hover:bg-slate-50"
@@ -355,40 +359,42 @@ export default function DoctorNavbar({ activeTab }: Props) {
         </div>
 
         {/* Right Action: Status Pill, Notifications & Doctor Profile with Logout */}
-        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-          {/* Green Status Pill */}
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
+        <div className="flex items-center gap-1 sm:gap-3 flex-shrink-0">
+          {/* Status pill; on phones the dot on the avatar shows the same status */}
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="hidden sm:inline">Available</span>
+            <span>Available</span>
           </span>
 
           {/* Notification Bell */}
-          <div className="relative">
+          <div ref={notificationsRef} className="sm:relative">
             <button
               type="button"
               onClick={() => setShowNotifications(!showNotifications)}
               title="Notifications"
-              className="relative p-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+              aria-label={alerts.length > 0 ? `Notifications, ${alerts.length} pending` : "Notifications"}
+              aria-expanded={showNotifications}
+              className="tap relative inline-flex items-center justify-center p-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
             >
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {alerts.length > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E3202B] animate-pulse" />
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#E3202B] animate-pulse" />
               )}
             </button>
 
             {/* Dropdown Notification Menu */}
             {showNotifications && (
-              <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-80 max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 z-50 animate-fade-in text-xs">
+              <div className="absolute inset-x-0 sm:left-auto top-full mt-2 sm:w-80 rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 z-50 animate-fade-in text-xs">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100 font-bold text-[#1D1F22]">
                   <span>Clinical Alerts</span>
-                  <span className={`text-[10px] ${alerts.length > 0 ? "text-[#E3202B] font-semibold" : "text-slate-400"}`}>
+                  <span className={`text-[11px] ${alerts.length > 0 ? "text-[#C8161F] font-semibold" : "text-[#586577]"}`}>
                     {alerts.length > 0 ? `${alerts.length} Pending` : "Queue Clear"}
                   </span>
                 </div>
-                <div className="py-2 space-y-2 max-h-72 overflow-y-auto">
+                <div className="py-2 space-y-2 max-h-[min(18rem,50dvh)] overflow-y-auto">
                   {alerts.length > 0 ? (
                     alerts.slice(0, 5).map((apt) => (
                       <Link
@@ -397,9 +403,9 @@ export default function DoctorNavbar({ activeTab }: Props) {
                         onClick={() => setShowNotifications(false)}
                         className="block p-2.5 rounded-xl bg-rose-50/60 hover:bg-rose-100/70 border border-rose-100 transition-colors"
                       >
-                        <div className="flex items-center justify-between">
-                          <strong className="block text-[#1D1F22]">{apt.patientName}</strong>
-                          <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-rose-100 text-[#E3202B] font-bold">
+                        <div className="flex items-center justify-between gap-2">
+                          <strong className="block min-w-0 text-[#1D1F22]">{apt.patientName}</strong>
+                          <span className="text-[11px] uppercase font-mono px-1.5 py-0.5 rounded bg-rose-100 text-[#C8161F] font-bold">
                             {apt.type}
                           </span>
                         </div>
@@ -411,9 +417,9 @@ export default function DoctorNavbar({ activeTab }: Props) {
                       </Link>
                     ))
                   ) : (
-                    <div className="py-5 text-center text-[#64748B]">
+                    <div className="py-5 text-center text-[#586577]">
                       <p className="text-xs font-semibold text-[#1D1F22]">No pending clinical alerts</p>
-                      <p className="text-[11px] text-[#94A3B8] mt-1">
+                      <p className="text-[11px] text-[#586577] mt-1">
                         Upcoming consultations booked by patients will appear here in real-time.
                       </p>
                     </div>
@@ -424,7 +430,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
                     <Link
                       href="/doctor/appointments"
                       onClick={() => setShowNotifications(false)}
-                      className="text-[11px] font-bold text-[#E3202B] hover:underline"
+                      className="tap inline-flex items-center text-[11px] font-bold text-[#C8161F] hover:underline"
                     >
                       View all consultations in calendar →
                     </Link>
@@ -438,7 +444,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
           <Link
             href={profileHref}
             title={`${docDisplayName} · ${specialty}`}
-            className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200/70 transition-colors cursor-pointer flex-shrink-0"
+            className="tap relative inline-flex items-center justify-center gap-1.5 px-1 sm:pr-2.5 py-1 rounded-full bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200/70 transition-colors cursor-pointer flex-shrink-0"
           >
             {navAvatar ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -448,11 +454,12 @@ export default function DoctorNavbar({ activeTab }: Props) {
                 className="w-6 h-6 rounded-full object-cover shadow-2xs flex-shrink-0"
               />
             ) : (
-              <span className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[10px] shadow-2xs">
+              <span aria-hidden="true" className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[11px] shadow-2xs">
                 {initials}
               </span>
             )}
-            <span className="hidden sm:inline text-xs font-semibold text-[#1D1F22]">
+            <span aria-hidden="true" className="sm:hidden absolute bottom-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
+            <span className="sr-only sm:not-sr-only text-xs font-semibold text-[#1D1F22]">
               Profile
             </span>
           </Link>
@@ -462,7 +469,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
             type="button"
             onClick={handleLogout}
             title="Sign out of doctor portal"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-xs font-semibold text-[#C8161F] shadow-2xs transition-all cursor-pointer flex-shrink-0"
+            aria-label="Sign out"
+            className="tap inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-xs font-semibold text-[#C8161F] shadow-2xs transition-all cursor-pointer flex-shrink-0"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
@@ -473,8 +481,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
       </nav>
 
       {/* Mobile & Tablet Horizontal Scrollable Navigation Strip */}
-      <div className="lg:hidden max-w-[900px] mx-auto mt-2 overflow-x-auto no-scrollbar">
-        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/95 border border-slate-200/80 shadow-xs text-xs font-medium text-[#545B61] whitespace-nowrap">
+      <nav aria-label="Doctor sections" className="lg:hidden max-w-[900px] mx-auto mt-2 overflow-x-auto no-scrollbar rounded-full">
+        <div className="flex w-max min-w-full sm:min-w-0 items-center gap-1 p-1 rounded-full bg-white/95 border border-slate-200/80 shadow-xs text-xs font-medium text-[#545B61] whitespace-nowrap">
           {(
             [
               { tab: "dashboard", href: "/doctor-portal", label: "Dashboard" },
@@ -486,7 +494,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
             <Link
               key={item.tab}
               href={item.href}
-              className={`px-3 py-1.5 rounded-full transition-all ${activeTab === item.tab
+              aria-current={activeTab === item.tab ? "page" : undefined}
+              className={`tap flex-1 inline-flex items-center justify-center px-1.5 min-[360px]:px-2.5 sm:px-3 max-[359px]:text-[11px] py-1.5 rounded-full transition-all ${activeTab === item.tab
                   ? "bg-[#1D1F22] text-white font-semibold"
                   : "hover:text-[#1D1F22] hover:bg-slate-100"
                 }`}
@@ -495,7 +504,7 @@ export default function DoctorNavbar({ activeTab }: Props) {
             </Link>
           ))}
         </div>
-      </div>
+      </nav>
     </header>
   );
 }

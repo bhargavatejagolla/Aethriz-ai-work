@@ -29,7 +29,7 @@ export default function FaqAccordionSection() {
   return (
     <section id="faq" className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
       <ScrollReveal className="text-center space-y-2">
-        <span className="text-[10px] font-mono font-bold text-[#FF243F] uppercase tracking-widest bg-red-50 border border-red-200 px-3 py-1 rounded-full">
+        <span className="text-[11px] font-mono font-bold text-[#FF243F] uppercase tracking-widest bg-red-50 border border-red-200 px-3 py-1 rounded-full">
           COMMON QUESTIONS
         </span>
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#111318] tracking-tight">

@@ -8,7 +8,7 @@ import ShapeGrid from "@/components/ui/ShapeGrid";
 
 export default function ContactPage() {
   return (
-    <div className="relative min-h-screen bg-[#FDF4F5] flex flex-col overflow-x-hidden selection:bg-red-500 selection:text-white">
+    <div className="relative min-h-screen bg-[#FDF4F5] flex flex-col overflow-x-clip selection:bg-red-500 selection:text-white">
       {/* Background Architectural Clinic Tile Grid */}
       <div className="fixed inset-0 pointer-events-none z-0 opacity-40">
         <ShapeGrid

@@ -95,7 +95,7 @@ export default function AethrizLoader({
               AETHRIZ
             </span>
             <span className="w-1 h-1 rounded-full bg-slate-300" />
-            <span className="text-[9px] font-mono tracking-[0.2em] text-[#E3202B] font-bold">
+            <span className="text-[11px] font-mono tracking-[0.2em] text-[#E3202B] font-bold">
               BIO-HEALTH AI
             </span>
           </div>

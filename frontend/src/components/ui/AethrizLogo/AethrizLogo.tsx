@@ -250,7 +250,7 @@ export default function AethrizLogo({
   // Wrap in Link if href is provided
   if (href) {
     return (
-      <Link href={href} className={`group inline-flex items-center flex-shrink-0 ${className}`}>
+      <Link href={href} className={`tap group inline-flex items-center flex-shrink-0 ${className}`}>
         {content}
       </Link>
     );

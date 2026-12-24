@@ -11,7 +11,7 @@ export default function ClearInsightsCards() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-2">
-            <span className="text-[10px] font-mono font-bold text-red-600 uppercase tracking-widest bg-white/80 border border-red-200 px-3 py-1 rounded-full">
+            <span className="text-[11px] font-mono font-bold text-red-600 uppercase tracking-widest bg-white/80 border border-red-200 px-3 py-1 rounded-full">
               CLINICAL CLARITY ENGINE
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-tight">

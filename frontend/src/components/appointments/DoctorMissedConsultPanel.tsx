@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -154,7 +155,7 @@ export default function DoctorMissedConsultPanel({
           <button
             type="button"
             onClick={() => handleDoctorJoin(appt)}
-            className="px-4 py-2 rounded-full bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors cursor-pointer flex-shrink-0"
+            className="px-4 py-2 rounded-full bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold transition-colors cursor-pointer flex-shrink-0"
           >
             Start Video Call
           </button>
@@ -178,7 +179,7 @@ export default function DoctorMissedConsultPanel({
                 className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
                   isDoctorFault
                     ? "bg-amber-100 text-amber-700"
-                    : "bg-rose-100 text-[#E3202B]"
+                    : "bg-rose-100 text-[#C8161F]"
                 }`}
               >
                 <AlertTriangle className="w-5 h-5" />
@@ -192,7 +193,7 @@ export default function DoctorMissedConsultPanel({
                       : `Patient No-Show — ${appt.patient.name}`}
                   </span>
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                       isDoctorFault
                         ? "bg-amber-200 text-amber-900"
                         : "bg-[#E3202B] text-white"
@@ -247,10 +248,12 @@ export default function DoctorMissedConsultPanel({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+            className="dialog-overlay z-50 bg-slate-900/50 backdrop-blur-xs"
             role="dialog"
             aria-modal="true"
+            aria-label="Notify patient"
           >
+            <DialogBehavior onClose={() => setReasonTarget(null)} />
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -269,7 +272,8 @@ export default function DoctorMissedConsultPanel({
                 <button
                   type="button"
                   onClick={() => setReasonTarget(null)}
-                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+                  aria-label="Close"
+                  className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -301,10 +305,10 @@ export default function DoctorMissedConsultPanel({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
+                <label htmlFor="appointments-doctormissedconsultpanel-or-write-a-custom-messag" className="block text-xs font-semibold text-[#1D1F22] mb-1.5">
                   Or write a custom message
                 </label>
-                <textarea
+                <textarea id="appointments-doctormissedconsultpanel-or-write-a-custom-messag"
                   rows={3}
                   value={customReason}
                   onChange={(e) => setCustomReason(e.target.value)}

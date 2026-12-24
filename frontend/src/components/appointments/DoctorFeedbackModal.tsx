@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, Star, X } from "lucide-react";
@@ -180,7 +181,7 @@ export function DoctorFeedbackForm({
           className={`w-full rounded-2xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#E3202B]/30 border resize-y ${
             dark
               ? "bg-white/5 border-white/15 text-white placeholder:text-slate-500"
-              : "bg-[#F8FAFC] border-slate-200 text-[#1D1F22] placeholder:text-slate-400"
+              : "bg-[#F8FAFC] border-slate-200 text-[#1D1F22] placeholder:text-slate-500"
           }`}
         />
       </div>
@@ -262,10 +263,12 @@ export default function DoctorFeedbackModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+      className="dialog-overlay z-50 bg-slate-950/70 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
+      aria-label="Consultation feedback"
     >
+      <DialogBehavior onClose={onClose} />
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

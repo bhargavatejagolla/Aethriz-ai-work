@@ -17,7 +17,7 @@ export default function Footer() {
           {/* Column 1 & 2: Corporate Identity & Address */}
           <div className="lg:col-span-2 space-y-4">
             {/* Official Corporate Logo */}
-            <Link href={brandHref} className="inline-flex items-center gap-2.5 group">
+            <Link href={brandHref} className="tap inline-flex items-center gap-2.5 group">
               <div className="relative w-9 h-9 rounded-[10px] overflow-hidden shadow-2xs flex-shrink-0 transition-transform group-hover:scale-105">
                 <Image
                   src="/brand/aethriz-hero-logo.png"
@@ -55,13 +55,13 @@ export default function Footer() {
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-red-500 flex-shrink-0" />
-                <a href="tel:+917852982003" className="hover:text-white transition-colors">
+                <a href="tel:+917852982003" className="tap inline-flex items-center py-1.5 hover:text-white transition-colors">
                   +91 7852982003
                 </a>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-red-500 flex-shrink-0" />
-                <a href="mailto:aethriz.ai@gmail.com" className="hover:text-white transition-colors">
+                <a href="mailto:aethriz.ai@gmail.com" className="tap inline-flex items-center py-1.5 hover:text-white transition-colors">
                   aethriz.ai@gmail.com
                 </a>
               </div>
@@ -70,30 +70,30 @@ export default function Footer() {
 
           {/* Column 3: Platform */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-mono">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white font-mono">
               Platform
-            </h4>
-            <ul className="space-y-2 text-xs">
+            </h3>
+            <ul className="text-xs">
               <li>
-                <Link href="#top" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <Link href="/#top" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>Overview</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </Link>
               </li>
               <li>
-                <Link href="#how" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <Link href="/#how-it-works" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>How It Works</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </Link>
               </li>
               <li>
-                <Link href="#modules" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <Link href="/#services" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>Platform Modules</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </Link>
               </li>
               <li>
-                <Link href="#faq" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <Link href="/#faq" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>FAQs</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </Link>
@@ -103,24 +103,24 @@ export default function Footer() {
 
           {/* Column 4: Get Started */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-mono">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white font-mono">
               Get Started
-            </h4>
-            <ul className="space-y-2 text-xs">
+            </h3>
+            <ul className="text-xs">
               <li>
-                <Link href="/signup" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <Link href="/signup" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>Register as Patient</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <Link href="/login" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>Login</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </Link>
               </li>
               <li>
-                <Link href="#contact-section" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <Link href="/#contact" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>Contact Us</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </Link>
@@ -130,24 +130,24 @@ export default function Footer() {
 
           {/* Column 5: Legal */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-white font-mono">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white font-mono">
               Legal
-            </h4>
-            <ul className="space-y-2 text-xs">
+            </h3>
+            <ul className="text-xs">
               <li>
-                <a href="#top" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <a href="#top" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>Medical Disclaimer</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </a>
               </li>
               <li>
-                <a href="#top" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <a href="#top" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>Privacy Policy</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </a>
               </li>
               <li>
-                <a href="#top" className="hover:text-red-400 transition-colors flex items-center justify-between">
+                <a href="#top" className="tap py-1.5 hover:text-red-400 transition-colors flex items-center justify-between">
                   <span>Terms of Service</span>
                   <ArrowUpRight className="w-3 h-3 opacity-50" />
                 </a>
@@ -157,14 +157,14 @@ export default function Footer() {
         </div>
 
         {/* Bottom bar with Disclaimer & Copyright */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-gray-500 gap-4">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-gray-400 gap-4">
           <div className="max-w-xl text-left">
             <p className="text-[11px] text-gray-400">
               <strong>Disclaimer:</strong> AETHRIZ supports health awareness and informed decisions. It does not replace qualified medical professionals, diagnosis, or emergency care.
             </p>
-            <p className="mt-1 text-gray-500">&copy; 2026 AETHRIZ. All rights reserved.</p>
+            <p className="mt-1 text-gray-400">&copy; 2026 AETHRIZ. All rights reserved.</p>
           </div>
-          <div className="flex items-center gap-5 font-mono text-[10px]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px]">
             <span className="flex items-center gap-1 text-emerald-400 font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               HIPAA Safe Harbor Certified

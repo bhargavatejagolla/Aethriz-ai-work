@@ -169,7 +169,7 @@ export default function BioResonanceRadar() {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
-            <span className="text-[10px] font-mono font-bold text-red-400 uppercase tracking-widest">
+            <span className="text-[11px] font-mono font-bold text-red-400 uppercase tracking-widest">
               Bio-Resonance & Organ Frequency Spectrogram
             </span>
           </div>
@@ -186,15 +186,15 @@ export default function BioResonanceRadar() {
             className={`p-2 rounded-xl border text-xs transition-colors cursor-pointer flex items-center gap-1.5 font-mono ${
               soundEnabled
                 ? "bg-amber-950/80 border-amber-600 text-amber-400"
-                : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
+                : "bg-slate-900 border-slate-800 text-[#586577] hover:text-white"
             }`}
             title="Toggle bio-acoustic resonance chime"
           >
             {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span className="text-[10px] hidden sm:inline">{soundEnabled ? "Audio On" : "Audio Mute"}</span>
+            <span className="text-[11px] hidden sm:inline">{soundEnabled ? "Audio On" : "Audio Mute"}</span>
           </button>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[10px] font-mono text-emerald-400">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-mono text-emerald-400">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Stanford & AIIMS Protocol</span>
           </div>
@@ -214,18 +214,18 @@ export default function BioResonanceRadar() {
               className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                 isSelected
                   ? "bg-gradient-to-br from-red-950/90 to-slate-900 border-red-500/80 shadow-lg shadow-red-600/20"
-                  : "bg-slate-900/60 hover:bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
+                  : "bg-slate-900/60 hover:bg-slate-900 border-slate-800 text-[#586577] hover:text-white"
               }`}
             >
               <div className="flex items-center justify-between mb-2">
                 <Icon className={`w-4 h-4 ${isSelected ? "text-red-400" : "text-slate-500"}`} />
-                <span className="text-[9px] font-mono font-bold text-slate-500">{item.code}</span>
+                <span className="text-[11px] font-mono font-bold text-slate-500">{item.code}</span>
               </div>
               <div>
                 <span className={`text-xs font-bold block ${isSelected ? "text-white" : "text-slate-300"}`}>
                   {item.name.split(" ")[0]}
                 </span>
-                <span className="text-[9px] font-mono text-slate-500 block truncate">
+                <span className="text-[11px] font-mono text-slate-500 block truncate">
                   {item.baseFreq}
                 </span>
               </div>
@@ -313,7 +313,7 @@ export default function BioResonanceRadar() {
             <div className="absolute w-2 h-2 rounded-full bg-red-500 animate-ping pointer-events-none" />
           </div>
 
-          <div className="w-full flex items-center justify-between text-[10px] font-mono text-slate-400 mt-2 px-2">
+          <div className="w-full flex items-center justify-between text-[11px] font-mono text-[#586577] mt-2 px-2">
             <span>Harmonic: {currentOrgan.harmonic}</span>
             <span className="text-emerald-400 font-bold">Resonance Sync 99.1%</span>
           </div>
@@ -324,19 +324,19 @@ export default function BioResonanceRadar() {
           {/* Organ Vital Matrix Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800">
-              <span className="text-[10px] text-slate-400 font-sans block">{currentOrgan.primaryMetric.label}</span>
+              <span className="text-[11px] text-[#586577] font-sans block">{currentOrgan.primaryMetric.label}</span>
               <span className="text-lg font-black text-white mt-1 block">{currentOrgan.primaryMetric.value}</span>
-              <span className="text-[9px] text-emerald-400 font-mono mt-0.5 block">{currentOrgan.primaryMetric.status}</span>
+              <span className="text-[11px] text-emerald-400 font-mono mt-0.5 block">{currentOrgan.primaryMetric.status}</span>
             </div>
             <div className="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800">
-              <span className="text-[10px] text-slate-400 font-sans block">{currentOrgan.secondaryMetric.label}</span>
+              <span className="text-[11px] text-[#586577] font-sans block">{currentOrgan.secondaryMetric.label}</span>
               <span className="text-lg font-black text-cyan-400 mt-1 block">{currentOrgan.secondaryMetric.value}</span>
-              <span className="text-[9px] text-slate-400 font-mono mt-0.5 block">{currentOrgan.secondaryMetric.status}</span>
+              <span className="text-[11px] text-[#586577] font-mono mt-0.5 block">{currentOrgan.secondaryMetric.status}</span>
             </div>
             <div className="bg-slate-900/80 p-3.5 rounded-2xl border border-slate-800">
-              <span className="text-[10px] text-slate-400 font-sans block">{currentOrgan.tertiaryMetric.label}</span>
+              <span className="text-[11px] text-[#586577] font-sans block">{currentOrgan.tertiaryMetric.label}</span>
               <span className="text-lg font-black text-amber-400 mt-1 block">{currentOrgan.tertiaryMetric.value}</span>
-              <span className="text-[9px] text-slate-400 font-mono mt-0.5 block">{currentOrgan.tertiaryMetric.status}</span>
+              <span className="text-[11px] text-[#586577] font-mono mt-0.5 block">{currentOrgan.tertiaryMetric.status}</span>
             </div>
           </div>
 
@@ -357,7 +357,7 @@ export default function BioResonanceRadar() {
               onChange={(e) => setStressFactor(Number(e.target.value))}
               className="w-full accent-red-600 bg-slate-800 h-2 rounded-lg cursor-pointer"
             />
-            <div className="flex justify-between text-[9px] font-mono text-slate-500">
+            <div className="flex justify-between text-[11px] font-mono text-slate-500">
               <span>Resting Baseline (0%)</span>
               <span>Moderate VO2 (50%)</span>
               <span>Peak Anaerobic (100%)</span>
@@ -371,7 +371,7 @@ export default function BioResonanceRadar() {
             </p>
             <Link
               href="/body-explorer"
-              className="shrink-0 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-mono font-bold text-xs flex items-center gap-1.5 shadow-md shadow-red-600/20 transition-all"
+              className="tap shrink-0 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-mono font-bold text-xs flex items-center gap-1.5 shadow-md shadow-red-600/20 transition-all"
             >
               <span>Explore in 3D Atlas</span>
               <ArrowUpRight className="w-3.5 h-3.5" />

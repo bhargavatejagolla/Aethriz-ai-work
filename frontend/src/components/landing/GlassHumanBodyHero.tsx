@@ -281,7 +281,7 @@ export default function GlassHumanBodyHero() {
         <div className="text-xs leading-tight">
           <div className="font-bold text-gray-900">Health Score</div>
           <div className="text-[11px] text-gray-500">Updated today</div>
-          <div className="mt-1 inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+          <div className="mt-1 inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">
             +4 this month
           </div>
         </div>
@@ -305,7 +305,7 @@ export default function GlassHumanBodyHero() {
             </span>
             Heart Rate
           </span>
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-600 font-mono">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 font-mono">
             <span className="ae-pulse w-1.5 h-1.5 rounded-full bg-red-600" />
             LIVE
           </span>
@@ -340,7 +340,7 @@ export default function GlassHumanBodyHero() {
       >
         <div className="flex justify-between items-center gap-2">
           <span className="font-bold text-xs text-gray-900 whitespace-nowrap">Post-Meal Glucose</span>
-          <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-600 text-[10px] font-bold">
+          <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-600 text-[11px] font-bold">
             Borderline
           </span>
         </div>
@@ -364,7 +364,7 @@ export default function GlassHumanBodyHero() {
           />
           <circle cx="180" cy="8.4" r="3.6" fill="#FFFFFF" stroke="#DC2626" strokeWidth="2" />
         </svg>
-        <div className="mt-1 flex items-center gap-1.5 text-gray-500 text-[10px]">
+        <div className="mt-1 flex items-center gap-1.5 text-gray-500 text-[11px]">
           <Activity className="w-3 h-3 text-red-600" />
           <span>Pattern detected after meals</span>
         </div>

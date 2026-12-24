@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useDismiss } from "@/hooks/useDismiss";
 import AethrizLogo from "@/components/ui/AethrizLogo/AethrizLogo";
 import { 
   Heart, 
@@ -27,13 +28,15 @@ export default function FloatingNavbar() {
   const pathname = usePathname();
   const { user, isAuthenticated, logout, getRoleRedirectPath } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  useDismiss(mobileOpen, () => setMobileOpen(false), headerRef);
 
   const navLinks = [
-    { href: "#top", label: "Overview", icon: Activity },
-    { href: "#how", label: "How It Works", icon: Sparkles },
-    { href: "#modules", label: "Modules", icon: Heart },
-    { href: "#faq", label: "FAQs", icon: BookOpen },
-    { href: "#contact-section", label: "Contact", icon: PhoneCall },
+    { href: "/#top", label: "Overview", icon: Activity },
+    { href: "/#how-it-works", label: "How It Works", icon: Sparkles },
+    { href: "/#services", label: "Modules", icon: Heart },
+    { href: "/#faq", label: "FAQs", icon: BookOpen },
+    { href: "/#contact", label: "Contact", icon: PhoneCall },
   ];
 
   const getRoleBadgeStyle = (role: string) => {
@@ -51,7 +54,7 @@ export default function FloatingNavbar() {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-none">
+    <header ref={headerRef} className="fixed nav-shell left-0 right-0 z-50 pointer-events-none">
       <div className="max-w-[900px] mx-auto pointer-events-auto">
         <nav className="glass-floating-nav rounded-2xl sm:rounded-full px-4 sm:px-6 py-2.5 flex items-center justify-between border border-white/80 shadow-lg shadow-red-500/5">
           {/* Official AETHRIZ Logo & Brand (Emblem + ∧ ≡ T H R I Z Wordmark) */}
@@ -89,7 +92,7 @@ export default function FloatingNavbar() {
           <div className="hidden sm:flex items-center gap-2">
             <Link
               href="/health-analysis"
-              className="px-3.5 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-[#FF243F] font-bold text-xs border border-red-200/80 transition-all flex items-center gap-1.5"
+              className="tap px-3.5 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-[#FF243F] font-bold text-xs border border-red-200/80 transition-all flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Free AI Scan</span>
@@ -99,9 +102,9 @@ export default function FloatingNavbar() {
               <div className="flex items-center gap-2">
                 <Link
                   href={getRoleRedirectPath(user.role)}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-gray-200 shadow-sm hover:border-red-300 transition-all text-xs"
+                  className="tap flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-gray-200 shadow-sm hover:border-red-300 transition-all text-xs"
                 >
-                  <div className="w-6 h-6 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold text-[10px]">
+                  <div className="w-6 h-6 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold text-[11px]">
                     <User className="w-3.5 h-3.5" />
                   </div>
                   <div className="text-left font-sans">
@@ -113,6 +116,7 @@ export default function FloatingNavbar() {
                 <button
                   onClick={logout}
                   title="Sign Out"
+                  aria-label="Sign out"
                   className="p-1.5 rounded-full text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
@@ -121,7 +125,7 @@ export default function FloatingNavbar() {
             ) : (
               <Link
                 href="/login"
-                className="px-4 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                className="tap px-4 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Log In</span>
@@ -134,6 +138,7 @@ export default function FloatingNavbar() {
             onClick={() => setMobileOpen(!mobileOpen)}
             className="lg:hidden p-2 rounded-xl text-gray-700 hover:text-red-600 hover:bg-red-50 transition-colors"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -141,12 +146,12 @@ export default function FloatingNavbar() {
 
         {/* Mobile Dropdown Drawer */}
         {mobileOpen && (
-          <div className="lg:hidden mt-2 glass-floating-nav rounded-2xl p-4 sm:p-5 border border-white/80 shadow-2xl space-y-4 pointer-events-auto animate-fadeIn max-h-[85vh] overflow-y-auto">
+          <div className="lg:hidden mt-2 glass-floating-nav rounded-2xl p-4 sm:p-5 border border-white/80 shadow-2xl space-y-4 pointer-events-auto animate-fadeIn max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-red-600">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-red-600">
                 AETHRIZ Navigation Deck
               </span>
-              <span className="text-[10px] font-mono text-gray-500">
+              <span className="text-[11px] font-mono text-gray-500">
                 Clinical Health Portal
               </span>
             </div>
@@ -179,14 +184,14 @@ export default function FloatingNavbar() {
                   <Link
                     href={getRoleRedirectPath(user.role)}
                     onClick={() => setMobileOpen(false)}
-                    className="text-xs font-bold text-gray-900 flex items-center gap-2"
+                    className="tap text-xs font-bold text-gray-900 flex items-center gap-2"
                   >
                     <div className="w-7 h-7 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold text-xs">
                       <User className="w-4 h-4" />
                     </div>
                     <div>
                       <span className="block leading-tight text-gray-900 font-bold">{user.fullName.split(" ")[0]}</span>
-                      <span className="text-[9px] font-mono text-red-600 uppercase font-bold">{user.role} Dashboard</span>
+                      <span className="text-[11px] font-mono text-red-600 uppercase font-bold">{user.role} Dashboard</span>
                     </div>
                   </Link>
                   <button
@@ -204,7 +209,7 @@ export default function FloatingNavbar() {
                   <Link
                     href="/login"
                     onClick={() => setMobileOpen(false)}
-                    className="py-3 min-h-[44px] rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-red-500/20"
+                    className="tap py-3 min-h-[44px] rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-red-500/20"
                   >
                     <LogIn className="w-3.5 h-3.5" />
                     <span>Sign In</span>
@@ -212,7 +217,7 @@ export default function FloatingNavbar() {
                   <Link
                     href="/signup"
                     onClick={() => setMobileOpen(false)}
-                    className="py-3 min-h-[44px] rounded-xl bg-white border border-gray-200 hover:border-red-300 text-gray-800 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+                    className="tap py-3 min-h-[44px] rounded-xl bg-white border border-gray-200 hover:border-red-300 text-gray-800 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
                   >
                     <Users className="w-3.5 h-3.5 text-red-600" />
                     <span>Register</span>

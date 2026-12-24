@@ -107,7 +107,7 @@ export default function AuthCallbackPage() {
             </p>
             <Link
               href="/login"
-              className="inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#1D1F22] text-white text-xs font-semibold hover:bg-slate-800"
+              className="tap inline-flex items-center justify-center px-5 py-2.5 rounded-full bg-[#1D1F22] text-white text-xs font-semibold hover:bg-slate-800"
             >
               Back to Sign In
             </Link>

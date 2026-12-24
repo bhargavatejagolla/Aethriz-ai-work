@@ -232,7 +232,7 @@ export default function DoctorArticlesPage() {
   const isVerified = doctor?.verificationStatus === "verified";
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-20 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-20 relative overflow-x-clip">
       <div className="ae-top-nav-glow" />
       <DoctorNavbar activeTab="articles" />
 
@@ -240,7 +240,7 @@ export default function DoctorArticlesPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-[#E3202B] text-[11px] font-mono font-bold uppercase tracking-wider mb-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-[#C8161F] text-[11px] font-mono font-bold uppercase tracking-wider mb-2">
               <FileText className="w-3.5 h-3.5" />
               Clinical Publishing Studio
             </div>
@@ -250,7 +250,7 @@ export default function DoctorArticlesPage() {
             >
               Publish Clinical Articles
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-1">
+            <p className="text-xs sm:text-sm text-[#586577] mt-1">
               Submit peer-authored articles with cover imagery and clinical insights. Approved articles automatically publish to patients with your author attribution.
             </p>
           </div>
@@ -282,7 +282,7 @@ export default function DoctorArticlesPage() {
             </div>
             <Link
               href="/doctor/join"
-              className="px-4 py-2 rounded-full bg-[#1D1F22] text-white text-xs font-semibold hover:bg-slate-800 transition-colors flex-shrink-0 self-start sm:self-center"
+              className="tap inline-flex items-center justify-center px-4 py-2 rounded-full bg-[#1D1F22] text-white text-xs font-semibold hover:bg-slate-800 transition-colors flex-shrink-0 self-start sm:self-center"
             >
               Upload Verification Doc →
             </Link>
@@ -311,33 +311,33 @@ export default function DoctorArticlesPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#1D1F22]">New Article Request</h2>
               {doctor && (
-                <span className="text-[11px] font-medium text-[#64748B]">
+                <span className="text-[11px] font-medium text-[#586577]">
                   Author: <strong className="text-[#1D1F22]">{doctor.name}</strong>
                 </span>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#475569] uppercase tracking-wider mb-1.5">
+              <label htmlFor="doctor-articles-article-title" className="block text-xs font-semibold text-[#475569] uppercase tracking-wider mb-1.5">
                 Article Title
               </label>
-              <input
+              <input id="doctor-articles-article-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 disabled={!isVerified || isSubmitting}
                 placeholder="e.g., Understanding ApoB vs LDL-C in Preventive Cardiology"
-                className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] disabled:opacity-60"
+                className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] disabled:opacity-60"
                 required
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#475569] uppercase tracking-wider mb-1.5">
+                <label htmlFor="doctor-articles-clinical-category" className="block text-xs font-semibold text-[#475569] uppercase tracking-wider mb-1.5">
                   Clinical Category
                 </label>
-                <select
+                <select id="doctor-articles-clinical-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   disabled={!isVerified || isSubmitting}
@@ -356,7 +356,7 @@ export default function DoctorArticlesPage() {
                   Cover Picture (JPG, PNG, WEBP)
                 </label>
                 <label className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-[#F8FAFC] border border-dashed border-slate-300 hover:border-[#E3202B] transition-colors cursor-pointer">
-                  <span className="text-xs text-[#64748B] truncate flex items-center gap-1.5">
+                  <span className="text-xs text-[#586577] truncate flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4 text-[#E3202B] flex-shrink-0" />
                     {coverFile ? coverFile.name : "Upload cover image"}
                   </span>
@@ -434,10 +434,10 @@ export default function DoctorArticlesPage() {
                 onChange={(e) => setContent(e.target.value)}
                 disabled={!isVerified || isSubmitting}
                 placeholder="Write clear, evidence-backed clinical insights, biomarker ranges, and patient takeaways..."
-                className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] disabled:opacity-60 leading-relaxed"
+                className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] disabled:opacity-60 leading-relaxed"
                 required
               />
-              <p className="text-[11px] text-[#94A3B8] mt-1">
+              <p className="text-[11px] text-[#586577] mt-1">
                 {content.trim() ? content.trim().split(/\s+/).length : 0} words · Minimum 40 characters required
               </p>
             </div>
@@ -462,9 +462,9 @@ export default function DoctorArticlesPage() {
             </div>
 
             {isLoading ? (
-              <p className="text-xs text-[#64748B] py-8 text-center">Loading your articles...</p>
+              <p className="text-xs text-[#586577] py-8 text-center">Loading your articles...</p>
             ) : articles.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#64748B] border border-dashed border-slate-200 rounded-2xl">
+              <div className="py-10 text-center text-xs text-[#586577] border border-dashed border-slate-200 rounded-2xl">
                 No articles submitted yet. Create your first clinical article on the left.
               </div>
             ) : (
@@ -475,19 +475,19 @@ export default function DoctorArticlesPage() {
                     className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-semibold text-[#475569]">
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-[#475569]">
                         {art.category}
                       </span>
                       {art.status === "published" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-bold">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
                           <CheckCircle2 className="w-3 h-3" /> Published
                         </span>
                       ) : art.status === "rejected" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[10.5px] font-bold">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold">
                           <XCircle className="w-3 h-3" /> Declined
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10.5px] font-bold">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
                           <Clock className="w-3 h-3" /> Pending AETHRIZ Team Review
                         </span>
                       )}
@@ -503,7 +503,7 @@ export default function DoctorArticlesPage() {
                     )}
 
                     <h3 className="text-sm font-bold text-[#1D1F22] leading-snug">{art.title}</h3>
-                    <p className="text-xs text-[#64748B] line-clamp-2">{art.content}</p>
+                    <p className="text-xs text-[#586577] line-clamp-2">{art.content}</p>
 
                     {art.review?.notes ? (
                       <div className="p-3 rounded-xl bg-white border border-slate-200 text-[11px] text-[#475569] space-y-0.5">
@@ -511,7 +511,7 @@ export default function DoctorArticlesPage() {
                         <p>{art.review.notes}</p>
                       </div>
                     ) : (
-                      <p className="text-[11px] text-[#64748B] italic">
+                      <p className="text-[11px] text-[#586577] italic">
                         {art.status === "pending"
                           ? "AETHRIZ team will review this article shortly."
                           : art.status === "published"
@@ -520,10 +520,10 @@ export default function DoctorArticlesPage() {
                       </p>
                     )}
 
-                    <div className="flex items-center justify-between text-[10.5px] text-[#94A3B8] pt-1">
+                    <div className="flex items-center justify-between text-[11px] text-[#586577] pt-1">
                       <span>Submitted {new Date(art.createdAt).toLocaleDateString()}</span>
                       {art.status === "published" && (
-                        <Link href="/articles" className="text-[#E3202B] font-semibold hover:underline">
+                        <Link href="/articles" className="tap inline-flex items-center text-[#C8161F] font-semibold hover:underline">
                           View in Patient Feed →
                         </Link>
                       )}

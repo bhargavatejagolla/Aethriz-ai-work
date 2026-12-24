@@ -1,5 +1,6 @@
 "use client";
 
+import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -736,7 +737,7 @@ export default function AdminDashboardPage() {
                   priority
                 />
               </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#E3202B] font-bold mb-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-[11px] font-mono uppercase tracking-[0.18em] text-[#C8161F] font-bold mb-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
                 AETHRIZ Clinical Governance
               </span>
@@ -746,7 +747,7 @@ export default function AdminDashboardPage() {
               >
                 Administrator Portal
               </h1>
-              <p className="text-xs text-[#64748B] mt-1.5 max-w-xs leading-relaxed">
+              <p className="text-xs text-[#586577] mt-1.5 max-w-xs leading-relaxed">
                 Authorized access only. Verify clinician credentials, inspect medical documents, and approve clinical articles.
               </p>
             </div>
@@ -760,35 +761,35 @@ export default function AdminDashboardPage() {
 
             <form onSubmit={handleAdminLogin} className="space-y-4">
               <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                <label htmlFor="admin-admin-email" className="block text-[11px] font-mono font-bold uppercase tracking-wider text-[#475569] mb-1.5">
                   Admin Email
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#94A3B8] absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Mail className="w-4 h-4 text-[#586577] absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input id="admin-admin-email"
                     type="email"
                     required
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="Enter administrator email"
-                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                    className="w-full pl-11 pr-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                <label htmlFor="admin-password" className="block text-[11px] font-mono font-bold uppercase tracking-wider text-[#475569] mb-1.5">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#94A3B8] absolute left-4 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Lock className="w-4 h-4 text-[#586577] absolute left-4 top-1/2 -translate-y-1/2" />
+                  <input id="admin-password"
                     type={showPassword ? "text" : "password"}
                     required
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Enter administrator password"
-                    className="w-full pl-11 pr-11 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
+                    className="w-full pl-11 pr-11 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B]"
                   />
                   <button
                     type="button"
@@ -809,7 +810,7 @@ export default function AdminDashboardPage() {
               </button>
             </form>
 
-            <p className="mt-6 pt-4 border-t border-slate-100 text-center text-[11px] text-[#94A3B8]">
+            <p className="mt-6 pt-4 border-t border-slate-100 text-center text-[11px] text-[#586577]">
               Admin accounts are pre-provisioned by AETHRIZ Clinical Governance.
             </p>
           </div>
@@ -822,15 +823,15 @@ export default function AdminDashboardPage() {
   // RENDER: AUTHENTICATED ADMIN PORTAL (Dashboard / Overview Theme)
   // =========================================================================
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] relative overflow-x-hidden flex flex-col selection:bg-[#E3202B] selection:text-white">
+    <div className="min-h-screen bg-[#F4F6F9] text-[#1D1F22] relative overflow-x-clip flex flex-col selection:bg-[#E3202B] selection:text-white">
       {/* Signature Ambient Red Navbar Glow */}
       <div className="ae-top-nav-glow" />
 
       {/* Sticky Glass Admin Topbar */}
-      <header className="sticky top-3 sm:top-4 z-40 px-3 sm:px-6 w-full">
-        <nav className="max-w-[900px] mx-auto p-1.5 sm:p-2 pl-4 sm:pl-5 flex flex-wrap items-center justify-between gap-3 rounded-3xl sm:rounded-full border border-slate-200/80 bg-white/95 shadow-[0_4px_24px_rgba(29,31,34,0.04)]">
+      <header className="nav-sticky nav-shell z-40 w-full">
+        <nav className="max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3 sm:pl-5 flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-3xl sm:rounded-full border border-slate-200/80 bg-white/95 shadow-[0_4px_24px_rgba(29,31,34,0.04)]">
           <div className="flex items-center gap-3">
-            <Link href="/admin" className="flex items-center gap-2.5 group flex-shrink-0">
+            <Link href="/admin" className="tap flex items-center gap-2.5 group flex-shrink-0">
               <div className="relative w-8 h-8 rounded-[9px] overflow-hidden shadow-2xs flex-shrink-0 transition-transform group-hover:scale-105">
                 <Image
                   src="/brand/aethriz-hero-logo.png"
@@ -853,7 +854,7 @@ export default function AdminDashboardPage() {
                 </span>
               </span>
             </Link>
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 border border-red-200 text-[#E3202B] text-[10px] font-mono font-bold uppercase tracking-widest">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 border border-red-200 text-[#C8161F] text-[11px] font-mono font-bold uppercase tracking-widest">
               <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
               Admin Portal
             </span>
@@ -879,7 +880,8 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={handleAdminLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#1D1F22] hover:bg-slate-800 text-white text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              aria-label="Logout"
+              className="tap inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#1D1F22] hover:bg-slate-800 text-white text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -892,7 +894,7 @@ export default function AdminDashboardPage() {
         {/* Hero / Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-slate-200/90 text-[10.5px] sm:text-[11px] font-mono font-bold uppercase tracking-wider text-[#E3202B] shadow-2xs mb-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-slate-200/90 text-[11px] sm:text-[11px] font-mono font-bold uppercase tracking-wider text-[#C8161F] shadow-2xs mb-2">
               <Activity className="w-3.5 h-3.5" />
               AETHRIZ Clinical Governance · Live Control Plane
             </div>
@@ -902,19 +904,20 @@ export default function AdminDashboardPage() {
             >
               Clinical Governance &amp; Publishing Hub
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-1">
+            <p className="text-xs sm:text-sm text-[#586577] mt-1">
               Approve new doctor accounts, inspect uploaded medical verification documents, and review clinical articles before publishing to patients.
             </p>
           </div>
 
           <div className="relative w-full lg:w-80">
-            <Search className="w-4 h-4 text-[#94A3B8] absolute left-4 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#586577] z-10 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search doctors, articles, patients"
               placeholder="Search doctors, articles, patients..."
-              className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/90 text-xs text-[#1D1F22] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] shadow-2xs"
+              className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/90 text-xs text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] shadow-2xs"
             />
           </div>
         </div>
@@ -955,6 +958,7 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setActionMessage(null)}
+              aria-label="Dismiss"
               className="text-slate-500 hover:text-slate-800 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -965,7 +969,7 @@ export default function AdminDashboardPage() {
         {/* 5 Live Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
           <div className="p-4 sm:p-5 rounded-[24px] bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.04)]">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#586577]">
               <span>Pending Docs</span>
               <Clock className="w-4 h-4 text-amber-500" />
             </div>
@@ -976,7 +980,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="p-4 sm:p-5 rounded-[24px] bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.04)]">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#586577]">
               <span>Verified Doctors</span>
               <UserCheck className="w-4 h-4 text-emerald-600" />
             </div>
@@ -989,36 +993,36 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="p-4 sm:p-5 rounded-[24px] bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.04)]">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#586577]">
               <span>Article Queue</span>
               <Newspaper className="w-4 h-4 text-[#E3202B]" />
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-[#1D1F22] mt-2">
               {stats.pendingArticles}
             </p>
-            <p className="text-[11px] text-[#E3202B] font-medium mt-0.5">Needs review</p>
+            <p className="text-[11px] text-[#C8161F] font-medium mt-0.5">Needs review</p>
           </div>
 
           <div className="p-4 sm:p-5 rounded-[24px] bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.04)]">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#586577]">
               <span>Published</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-[#1D1F22] mt-2">
               {stats.publishedArticles}
             </p>
-            <p className="text-[11px] text-[#64748B] font-medium mt-0.5">Visible to patients</p>
+            <p className="text-[11px] text-[#586577] font-medium mt-0.5">Visible to patients</p>
           </div>
 
           <div className="col-span-2 md:col-span-1 p-4 sm:p-5 rounded-[24px] bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.04)]">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#586577]">
               <span>Patients</span>
               <Users className="w-4 h-4 text-slate-600" />
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-[#1D1F22] mt-2">
               {stats.totalUsers}
             </p>
-            <p className="text-[11px] text-[#64748B] font-medium mt-0.5">Registered users</p>
+            <p className="text-[11px] text-[#586577] font-medium mt-0.5">Registered users</p>
           </div>
         </div>
 
@@ -1057,28 +1061,28 @@ export default function AdminDashboardPage() {
         {activeTab === "overview" && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Pending Doctor Verification Requests */}
-            <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
+            <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <h2 className="text-lg font-bold text-[#1D1F22] flex items-center gap-2">
-                    <Stethoscope className="w-5 h-5 text-[#E3202B]" />
+                    <Stethoscope className="w-5 h-5 flex-shrink-0 text-[#E3202B]" />
                     New Doctor Access Requests
                   </h2>
-                  <p className="text-xs text-[#64748B] mt-0.5">
+                  <p className="text-xs text-[#586577] mt-0.5">
                     Inspect credentials &amp; uploaded licenses before granting clinical access.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab("doctors")}
-                  className="text-xs font-semibold text-[#E3202B] hover:underline cursor-pointer"
+                  className="flex-shrink-0 whitespace-nowrap text-xs font-semibold text-[#C8161F] hover:underline cursor-pointer"
                 >
                   View all →
                 </button>
               </div>
 
               {doctorRequests.length === 0 ? (
-                <div className="py-10 text-center rounded-2xl border border-dashed border-slate-200 text-xs text-[#64748B]">
+                <div className="py-10 text-center rounded-2xl border border-dashed border-slate-200 text-xs text-[#586577]">
                   All doctor verification requests have been reviewed.
                 </div>
               ) : (
@@ -1088,13 +1092,13 @@ export default function AdminDashboardPage() {
                       key={doc.id}
                       className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/90 space-y-3"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
+                      <div className="flex flex-col min-[480px]:flex-row items-start justify-between gap-3">
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="text-sm font-bold text-[#1D1F22]">{doc.name}</h3>
                             {renderVerificationBadge(doc.verificationStatus)}
                           </div>
-                          <p className="text-xs text-[#64748B] mt-0.5">
+                          <p className="text-xs text-[#586577] mt-0.5">
                             {doc.specialization} · {doc.qualification} · {doc.experience} yrs
                           </p>
                           <p className="text-[11px] font-mono text-[#475569] mt-1">
@@ -1116,7 +1120,7 @@ export default function AdminDashboardPage() {
                           type="button"
                           disabled={busyDoctorId === doc.id}
                           onClick={() => handleDoctorVerification(doc, "accept")}
-                          className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                          className="px-4 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           Approve Doctor
                         </button>
@@ -1136,28 +1140,28 @@ export default function AdminDashboardPage() {
             </section>
 
             {/* Pending Article Publishing Requests */}
-            <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
+            <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <h2 className="text-lg font-bold text-[#1D1F22] flex items-center gap-2">
-                    <Newspaper className="w-5 h-5 text-[#E3202B]" />
+                    <Newspaper className="w-5 h-5 flex-shrink-0 text-[#E3202B]" />
                     Article Publishing Requests
                   </h2>
-                  <p className="text-xs text-[#64748B] mt-0.5">
+                  <p className="text-xs text-[#586577] mt-0.5">
                     Approved articles publish automatically to the patient feed with author credit.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab("articles")}
-                  className="text-xs font-semibold text-[#E3202B] hover:underline cursor-pointer"
+                  className="flex-shrink-0 whitespace-nowrap text-xs font-semibold text-[#C8161F] hover:underline cursor-pointer"
                 >
                   View all →
                 </button>
               </div>
 
               {pendingArticles.length === 0 ? (
-                <div className="py-10 text-center rounded-2xl border border-dashed border-slate-200 text-xs text-[#64748B]">
+                <div className="py-10 text-center rounded-2xl border border-dashed border-slate-200 text-xs text-[#586577]">
                   No pending doctor articles in the review queue.
                 </div>
               ) : (
@@ -1178,7 +1182,7 @@ export default function AdminDashboardPage() {
                         )}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-semibold text-[#475569]">
+                            <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-[#475569]">
                               {art.category}
                             </span>
                             {renderArticleStatusBadge(art.status)}
@@ -1186,7 +1190,7 @@ export default function AdminDashboardPage() {
                           <h3 className="text-sm font-bold text-[#1D1F22] mt-1 line-clamp-1">
                             {art.title}
                           </h3>
-                          <p className="text-[11px] text-[#64748B] mt-0.5">
+                          <p className="text-[11px] text-[#586577] mt-0.5">
                             By <strong className="text-[#1D1F22]">{art.authorName}</strong> · {art.authorSpecialization}
                           </p>
                         </div>
@@ -1204,7 +1208,7 @@ export default function AdminDashboardPage() {
                           type="button"
                           disabled={busyArticleId === art.id}
                           onClick={() => handleArticleReview(art, "approve")}
-                          className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                          className="px-4 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           Approve &amp; Publish
                         </button>
@@ -1229,11 +1233,11 @@ export default function AdminDashboardPage() {
         {/* TAB 2: DOCTORS DIRECTORY & DOCUMENT INSPECTION                  */}
         {/* =============================================================== */}
         {activeTab === "doctors" && (
-          <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-5">
+          <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[#1D1F22]">Registered Clinicians &amp; Document Verification</h2>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#586577]">
                   Live records from <code className="text-[#E3202B]">website.doctor_profiles</code> with secure document inspection.
                 </p>
               </div>
@@ -1256,7 +1260,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {filteredDoctors.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#64748B] border border-dashed border-slate-200 rounded-2xl">
+              <div className="py-12 text-center text-xs text-[#586577] border border-dashed border-slate-200 rounded-2xl">
                 No clinicians match the current filter.
               </div>
             ) : (
@@ -1270,7 +1274,7 @@ export default function AdminDashboardPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h3 className="text-base font-bold text-[#1D1F22]">{doc.name}</h3>
-                          <p className="text-xs font-medium text-[#E3202B]">
+                          <p className="text-xs font-medium text-[#C8161F]">
                             {doc.specialization} · {doc.qualification}
                           </p>
                         </div>
@@ -1296,7 +1300,7 @@ export default function AdminDashboardPage() {
                       </div>
 
                       {doc.bio && (
-                        <p className="text-xs text-[#64748B] bg-white p-3 rounded-xl border border-slate-200/70 line-clamp-2">
+                        <p className="text-xs text-[#586577] bg-white p-3 rounded-xl border border-slate-200/70 line-clamp-2">
                           {doc.bio}
                         </p>
                       )}
@@ -1326,7 +1330,7 @@ export default function AdminDashboardPage() {
                           type="button"
                           disabled={busyDoctorId === doc.id}
                           onClick={() => handleDoctorVerification(doc, "accept")}
-                          className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                          className="px-4 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           Approve Access
                         </button>
@@ -1358,7 +1362,7 @@ export default function AdminDashboardPage() {
                         className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer ${
                           doc.isAvailable
                             ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-                            : "bg-slate-100 border-slate-200 text-[#64748B] hover:bg-slate-200"
+                            : "bg-slate-100 border-slate-200 text-[#586577] hover:bg-slate-200"
                         }`}
                       >
                         {doc.isAvailable ? "Booking: Available" : "Booking: Paused"}
@@ -1383,7 +1387,7 @@ export default function AdminDashboardPage() {
                   <h3 className="text-sm font-bold text-[#1D1F22]">
                     Join-the-Team Credentialing Applications ({teamApplications.length})
                   </h3>
-                  <span className="text-[11px] font-mono text-[#64748B]">
+                  <span className="text-[11px] font-mono text-[#586577]">
                     Routed via aethriz.ai@gmail.com
                   </span>
                 </div>
@@ -1398,7 +1402,7 @@ export default function AdminDashboardPage() {
                           <p className="font-bold text-[#1D1F22]">{app.fullName}</p>
                           <p className="text-[#E3202B] font-medium">{app.role}</p>
                         </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10.5px] font-semibold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
                           Pending Review
                         </span>
                       </div>
@@ -1408,14 +1412,14 @@ export default function AdminDashboardPage() {
                         {app.cvFileName && <p>CV: {app.cvFileName}</p>}
                       </div>
                       {app.statement && (
-                        <p className="text-[#64748B] bg-white p-2.5 rounded-xl border border-slate-200/70 line-clamp-2">
+                        <p className="text-[#586577] bg-white p-2.5 rounded-xl border border-slate-200/70 line-clamp-2">
                           {app.statement}
                         </p>
                       )}
                       <div className="pt-1 flex justify-end">
                         <a
                           href={`mailto:${app.email}?subject=${encodeURIComponent("AETHRIZ Clinical Credentialing — Information Request")}`}
-                          className="px-3.5 py-1.5 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-[#1D1F22]"
+                          className="tap inline-flex items-center justify-center px-3.5 py-1.5 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-[#1D1F22]"
                         >
                           Request Info via Email
                         </a>
@@ -1432,11 +1436,11 @@ export default function AdminDashboardPage() {
         {/* TAB 3: DOCTOR ARTICLES REVIEW & PUBLISHING                      */}
         {/* =============================================================== */}
         {activeTab === "articles" && (
-          <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-5">
+          <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[#1D1F22]">Clinical Articles Review &amp; Auto-Publishing</h2>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#586577]">
                   Review articles submitted by verified doctors. Approving automatically sets <code className="text-[#E3202B]">status = published</code> for patients.
                 </p>
               </div>
@@ -1459,7 +1463,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {filteredArticles.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#64748B] border border-dashed border-slate-200 rounded-2xl">
+              <div className="py-12 text-center text-xs text-[#586577] border border-dashed border-slate-200 rounded-2xl">
                 No articles found for this filter.
               </div>
             ) : (
@@ -1480,7 +1484,7 @@ export default function AdminDashboardPage() {
                       )}
                       <div className="p-5 space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[10.5px] font-semibold text-[#475569]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-[#475569]">
                             {art.category}
                           </span>
                           {renderArticleStatusBadge(art.status)}
@@ -1498,7 +1502,7 @@ export default function AdminDashboardPage() {
                           <span>· {formatDate(art.createdAt)}</span>
                         </div>
 
-                        <p className="text-xs text-[#64748B] line-clamp-3 leading-relaxed">
+                        <p className="text-xs text-[#586577] line-clamp-3 leading-relaxed">
                           {art.content}
                         </p>
 
@@ -1525,7 +1529,7 @@ export default function AdminDashboardPage() {
                           type="button"
                           disabled={busyArticleId === art.id}
                           onClick={() => handleArticleReview(art, "approve")}
-                          className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                          className="px-4 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           Approve &amp; Publish
                         </button>
@@ -1545,7 +1549,7 @@ export default function AdminDashboardPage() {
                       {art.status === "published" && (
                         <Link
                           href="/articles"
-                          className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-[#E3202B] hover:underline"
+                          className="tap ml-auto inline-flex items-center gap-1 text-xs font-semibold text-[#C8161F] hover:underline"
                         >
                           Patient View <ExternalLink className="w-3 h-3" />
                         </Link>
@@ -1564,30 +1568,30 @@ export default function AdminDashboardPage() {
         {activeTab === "operations" && (
           <div className="space-y-6">
             {/* Consultation Bookings & Mobile App Sync */}
-            <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
+            <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-[#1D1F22]">
                     Consultation Bookings &amp; Mobile App Sync
                   </h2>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-xs text-[#586577]">
                     Live appointments from <code className="text-[#E3202B]">website.appointments</code> synced with doctor schedules.
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-slate-100 text-xs font-semibold text-[#1D1F22]">
+                <span className="flex-shrink-0 whitespace-nowrap px-3 py-1 rounded-full bg-slate-100 text-xs font-semibold text-[#1D1F22]">
                   {appointmentsList.length} bookings
                 </span>
               </div>
 
               {appointmentsList.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
+                <div className="py-8 text-center text-xs text-[#586577] bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
                   No consultation bookings recorded yet.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="table-cards w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+                      <tr className="border-b border-slate-200 text-[11px] font-mono uppercase tracking-wider text-[#586577]">
                         <th className="py-3 pr-4">Patient</th>
                         <th className="py-3 pr-4">Doctor</th>
                         <th className="py-3 pr-4">Scheduled</th>
@@ -1598,21 +1602,21 @@ export default function AdminDashboardPage() {
                     <tbody className="divide-y divide-slate-100">
                       {appointmentsList.map((appt) => (
                         <tr key={appt.id} className="hover:bg-[#F8FAFC]">
-                          <td className="py-3 pr-4">
+                          <td data-label="Patient" className="py-3 pr-4">
                             <p className="font-semibold text-[#1D1F22]">{appt.patientName}</p>
-                            <p className="text-[11px] text-[#64748B]">{appt.patientEmail}</p>
+                            <p className="text-[11px] text-[#586577]">{appt.patientEmail}</p>
                           </td>
-                          <td className="py-3 pr-4">
+                          <td data-label="Doctor" className="py-3 pr-4">
                             <p className="font-semibold text-[#1D1F22]">{appt.doctorName}</p>
-                            <p className="text-[11px] text-[#64748B]">{appt.doctorSpecialization}</p>
+                            <p className="text-[11px] text-[#586577]">{appt.doctorSpecialization}</p>
                           </td>
-                          <td className="py-3 pr-4 text-[#475569]">{formatDate(appt.scheduledAt)}</td>
-                          <td className="py-3 pr-4">
+                          <td data-label="Scheduled" className="py-3 pr-4 text-[#475569]">{formatDate(appt.scheduledAt)}</td>
+                          <td data-label="Status" className="py-3 pr-4">
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[11px] font-semibold capitalize text-[#1D1F22]">
                               {appt.status}
                             </span>
                           </td>
-                          <td className="py-3 text-[#64748B] max-w-xs truncate">{appt.notes || "—"}</td>
+                          <td data-label="Notes" className="py-3 text-[#586577] max-w-xs truncate">{appt.notes || "—"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1623,15 +1627,15 @@ export default function AdminDashboardPage() {
 
             {/* Contact Inquiries & Trial Abuse Monitoring */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
+              <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
                 <div>
                   <h2 className="text-lg font-bold text-[#1D1F22]">Contact Us Inquiries</h2>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-xs text-[#586577]">
                     Support &amp; partnership queries submitted via the Contact Us portal.
                   </p>
                 </div>
                 {contactInquiries.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
+                  <div className="py-8 text-center text-xs text-[#586577] bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
                     No contact inquiries submitted yet.
                   </div>
                 ) : (
@@ -1641,17 +1645,17 @@ export default function AdminDashboardPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <p className="font-bold text-[#1D1F22]">{inq.subject}</p>
-                            <p className="text-[11px] text-[#64748B]">
+                            <p className="text-[11px] text-[#586577]">
                               {inq.name} · {inq.email} {inq.phone !== "—" ? `· ${inq.phone}` : ""}
                             </p>
                           </div>
-                          <span className="text-[11px] text-[#94A3B8]">{formatDate(inq.createdAt)}</span>
+                          <span className="text-[11px] text-[#586577]">{formatDate(inq.createdAt)}</span>
                         </div>
                         <p className="text-[#475569]">{inq.message}</p>
                         <div className="pt-1 flex justify-end">
                           <a
                             href={`mailto:${inq.email}?subject=${encodeURIComponent(`Re: ${inq.subject}`)}`}
-                            className="px-3 py-1 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-[#1D1F22]"
+                            className="tap inline-flex items-center justify-center px-3 py-1 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-[#1D1F22]"
                           >
                             Reply via Email
                           </a>
@@ -1662,15 +1666,15 @@ export default function AdminDashboardPage() {
                 )}
               </section>
 
-              <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
+              <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
                 <div>
                   <h2 className="text-lg font-bold text-[#1D1F22]">Trial &amp; Abuse Monitoring</h2>
-                  <p className="text-xs text-[#64748B]">
+                  <p className="text-xs text-[#586577]">
                     Phone OTP frequency &amp; identity verification flags from <code className="text-[#E3202B]">website.dev_sms_logs</code>.
                   </p>
                 </div>
                 {trialAbuseSignals.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
+                  <div className="py-8 text-center text-xs text-[#586577] bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
                     No repeated OTP or trial verification spikes detected.
                   </div>
                 ) : (
@@ -1682,7 +1686,7 @@ export default function AdminDashboardPage() {
                       >
                         <div>
                           <p className="font-mono font-semibold text-[#1D1F22]">{sig.phone}</p>
-                          <p className="text-[11px] text-[#64748B]">
+                          <p className="text-[11px] text-[#586577]">
                             Last OTP: {formatDate(sig.lastRequestedAt)}
                           </p>
                         </div>
@@ -1708,23 +1712,23 @@ export default function AdminDashboardPage() {
         {/* TAB 5: PATIENTS DIRECTORY                                       */}
         {/* =============================================================== */}
         {activeTab === "users" && (
-          <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
+          <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
             <div>
               <h2 className="text-lg font-bold text-[#1D1F22]">Registered Patients</h2>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#586577]">
                 Live patient records from <code className="text-[#E3202B]">website.user_profiles</code> &amp; <code className="text-[#E3202B]">website.health_details</code>.
               </p>
             </div>
 
             {filteredUsers.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#64748B] border border-dashed border-slate-200 rounded-2xl">
+              <div className="py-12 text-center text-xs text-[#586577] border border-dashed border-slate-200 rounded-2xl">
                 No registered patient users found.
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="table-cards w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+                    <tr className="border-b border-slate-200 text-[11px] font-mono uppercase tracking-wider text-[#586577]">
                       <th className="py-3 pr-4">Patient</th>
                       <th className="py-3 pr-4">Contact</th>
                       <th className="py-3 pr-4">Profile</th>
@@ -1735,20 +1739,20 @@ export default function AdminDashboardPage() {
                   <tbody className="divide-y divide-slate-100">
                     {filteredUsers.map((u) => (
                       <tr key={u.id} className="hover:bg-slate-50/80">
-                        <td className="py-3.5 pr-4">
+                        <td data-label="Patient" className="py-3.5 pr-4">
                           <p className="font-bold text-[#1D1F22]">{u.name}</p>
-                          <p className="text-[11px] text-[#64748B]">{u.address}</p>
+                          <p className="text-[11px] text-[#586577]">{u.address}</p>
                         </td>
-                        <td className="py-3.5 pr-4 text-[#475569]">
+                        <td data-label="Contact" className="py-3.5 pr-4 text-[#475569]">
                           <p>{u.email}</p>
-                          <p className="text-[11px] text-[#64748B]">{u.phone}</p>
+                          <p className="text-[11px] text-[#586577]">{u.phone}</p>
                         </td>
-                        <td className="py-3.5 pr-4 text-[#475569]">
+                        <td data-label="Profile" className="py-3.5 pr-4 text-[#475569]">
                           <p>{u.gender} · {u.language}</p>
-                          {u.bp && <p className="text-[11px] text-[#64748B]">BP: {u.bp}</p>}
+                          {u.bp && <p className="text-[11px] text-[#586577]">BP: {u.bp}</p>}
                         </td>
-                        <td className="py-3.5 pr-4 text-[#64748B]">{formatDate(u.createdAt)}</td>
-                        <td className="py-3.5">
+                        <td data-label="Joined" className="py-3.5 pr-4 text-[#586577]">{formatDate(u.createdAt)}</td>
+                        <td data-label="Status" className="py-3.5">
                           <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold capitalize">
                             {u.status}
                           </span>
@@ -1766,15 +1770,15 @@ export default function AdminDashboardPage() {
         {/* TAB 5: AUDIT LOGS                                               */}
         {/* =============================================================== */}
         {activeTab === "audit" && (
-          <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
+          <section className="rounded-[28px] bg-white/90 backdrop-blur-md border border-slate-200/80 p-4 sm:p-6 shadow-[0_12px_36px_rgba(29,31,34,0.04)] space-y-4">
             <div>
               <h2 className="text-lg font-bold text-[#1D1F22]">Governance Audit Trail</h2>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#586577]">
                 Recent verification and publishing events recorded in <code className="text-[#E3202B]">website.audit_logs</code>.
               </p>
             </div>
             {auditLogs.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#64748B] border border-dashed border-slate-200 rounded-2xl">
+              <div className="py-10 text-center text-xs text-[#586577] border border-dashed border-slate-200 rounded-2xl">
                 No audit events logged yet.
               </div>
             ) : (
@@ -1785,14 +1789,14 @@ export default function AdminDashboardPage() {
                     className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-[10.5px] font-bold text-[#E3202B]">
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-[11px] font-bold text-[#C8161F]">
                         {log.action}
                       </span>
                       <span className="text-[#475569]">
                         by <strong className="text-[#1D1F22]">{log.actorId}</strong> ({log.actorRole})
                       </span>
                     </div>
-                    <span className="text-[11px] text-[#94A3B8]">{formatDate(log.createdAt)}</span>
+                    <span className="text-[11px] text-[#586577]">{formatDate(log.createdAt)}</span>
                   </div>
                 ))}
               </div>
@@ -1805,14 +1809,15 @@ export default function AdminDashboardPage() {
       {/* MODAL: VIEW DOCTOR VERIFICATION DOCUMENT                          */}
       {/* ================================================================= */}
       {docPreview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white rounded-[28px] max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 shadow-2xl">
+        <div className="dialog-overlay z-50 bg-black/70 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Verification document" className="bg-white rounded-[28px] max-w-3xl w-full dialog-fit flex flex-col overflow-hidden border border-slate-200 shadow-2xl">
+            <DialogBehavior onClose={() => setDocPreview(null)} />
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-[#1D1F22]">
                   Verification Document — {docPreview.doctorName}
                 </h3>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#586577]">
                   Reg No: {docPreview.registrationNo}
                   {docPreview.fileName ? ` · File: ${docPreview.fileName}` : ""}
                 </p>
@@ -1820,7 +1825,8 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => setDocPreview(null)}
-                className="p-2 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
+                aria-label="Close"
+                className="p-2 rounded-full flex-shrink-0 hover:bg-slate-100 text-slate-500 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1828,7 +1834,7 @@ export default function AdminDashboardPage() {
 
             <div className="p-6 overflow-y-auto flex-1 bg-[#F8FAFC]">
               {docPreview.loading ? (
-                <div className="py-16 text-center text-xs text-[#64748B]">
+                <div className="py-16 text-center text-xs text-[#586577]">
                   Generating secure signed document preview...
                 </div>
               ) : docPreview.error ? (
@@ -1841,7 +1847,7 @@ export default function AdminDashboardPage() {
                   <p className="text-sm font-semibold text-[#1D1F22]">
                     {docPreview.fileName || "No document file attached"}
                   </p>
-                  <p className="text-xs text-[#64748B] max-w-md mx-auto">
+                  <p className="text-xs text-[#586577] max-w-md mx-auto">
                     {docPreview.message ||
                       "This doctor has not uploaded a document file to Supabase Storage yet."}
                   </p>
@@ -1853,13 +1859,13 @@ export default function AdminDashboardPage() {
                   <img
                     src={docPreview.signedUrl}
                     alt={docPreview.fileName || "Doctor verification document"}
-                    className="max-h-[60vh] mx-auto rounded-2xl border border-slate-200 shadow-sm object-contain bg-white"
+                    className="max-h-[60dvh] mx-auto rounded-2xl border border-slate-200 shadow-sm object-contain bg-white"
                   />
                   <a
                     href={docPreview.signedUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E3202B] hover:underline"
+                    className="tap inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8161F] hover:underline"
                   >
                     Open Original in New Tab <ExternalLink className="w-3.5 h-3.5" />
                   </a>
@@ -1869,14 +1875,14 @@ export default function AdminDashboardPage() {
                   <iframe
                     src={docPreview.signedUrl}
                     title={docPreview.fileName || "Verification Document"}
-                    className="w-full h-[58vh] rounded-2xl border border-slate-200 bg-white"
+                    className="w-full h-[58dvh] rounded-2xl border border-slate-200 bg-white"
                   />
                   <div className="flex justify-end">
                     <a
                       href={docPreview.signedUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] text-white text-xs font-semibold hover:bg-slate-800"
+                      className="tap inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D1F22] text-white text-xs font-semibold hover:bg-slate-800"
                     >
                       Open / Download PDF <ExternalLink className="w-3.5 h-3.5" />
                     </a>
@@ -1892,18 +1898,19 @@ export default function AdminDashboardPage() {
       {/* MODAL: REVIEW & APPROVE DOCTOR ARTICLE                            */}
       {/* ================================================================= */}
       {articlePreview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white rounded-[28px] max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 shadow-2xl">
+        <div className="dialog-overlay z-50 bg-black/70 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Review article" className="bg-white rounded-[28px] max-w-2xl w-full dialog-fit flex flex-col overflow-hidden border border-slate-200 shadow-2xl">
+            <DialogBehavior onClose={() => setArticlePreview(null)} />
             <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-semibold text-[#475569]">
+                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[11px] font-semibold text-[#475569]">
                     {articlePreview.category}
                   </span>
                   {renderArticleStatusBadge(articlePreview.status)}
                 </div>
                 <h3 className="text-lg font-bold text-[#1D1F22]">{articlePreview.title}</h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#586577] mt-0.5">
                   Author: <strong className="text-[#1D1F22]">{articlePreview.authorName}</strong> ·{" "}
                   {articlePreview.authorSpecialization} · Reg: {articlePreview.authorRegNo}
                 </p>
@@ -1911,7 +1918,8 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => setArticlePreview(null)}
-                className="p-2 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
+                aria-label="Close"
+                className="p-2 rounded-full flex-shrink-0 hover:bg-slate-100 text-slate-500 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1928,7 +1936,7 @@ export default function AdminDashboardPage() {
               )}
 
               <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider text-[#586577]">
                   <span>Read-Only Clinical Submission</span>
                   <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#1D1F22]">
                     {articlePreview.category}
@@ -1941,10 +1949,10 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                <label htmlFor="admin-review-opinion-feedback-" className="block text-[11px] font-mono font-bold uppercase tracking-wider text-[#475569] mb-1.5">
                   Review Opinion / Feedback for Doctor (Visible to Author)
                 </label>
-                <textarea
+                <textarea id="admin-review-opinion-feedback-"
                   rows={3}
                   value={reviewNotes}
                   onChange={(e) => setReviewNotes(e.target.value)}
@@ -1970,7 +1978,7 @@ export default function AdminDashboardPage() {
                   type="button"
                   disabled={busyArticleId === articlePreview.id}
                   onClick={() => handleArticleReview(articlePreview, "approve", reviewNotes)}
-                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-50"
                 >
                   Approve &amp; Publish to Patients
                 </button>
@@ -1984,24 +1992,26 @@ export default function AdminDashboardPage() {
       {/* MODAL: EDIT DOCTOR PROFILE & AVAILABILITY                         */}
       {/* ================================================================= */}
       {editingDoctor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div className="dialog-overlay z-50 bg-black/70 backdrop-blur-sm">
           <form
             onSubmit={handleSaveDoctorEdit}
-            className="bg-white rounded-[28px] max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 shadow-2xl"
+            role="dialog" aria-modal="true" aria-label="Edit doctor profile" className="bg-white rounded-[28px] max-w-2xl w-full dialog-fit flex flex-col overflow-hidden border border-slate-200 shadow-2xl"
           >
+            <DialogBehavior onClose={() => setEditingDoctor(null)} />
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-[#1D1F22]">
                   Edit Doctor Profile — {editingDoctor.name}
                 </h3>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#586577]">
                   Updates sync immediately with Directory &amp; Consultation Booking.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingDoctor(null)}
-                className="p-2 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
+                aria-label="Close"
+                className="p-2 rounded-full flex-shrink-0 hover:bg-slate-100 text-slate-500 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2010,8 +2020,8 @@ export default function AdminDashboardPage() {
             <div className="p-6 overflow-y-auto space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-[#475569] mb-1">Full Name</label>
-                  <input
+                  <label htmlFor="admin-full-name" className="block font-semibold text-[#475569] mb-1">Full Name</label>
+                  <input id="admin-full-name"
                     type="text"
                     value={editingDoctor.name}
                     onChange={(e) => setEditingDoctor({ ...editingDoctor, name: e.target.value })}
@@ -2019,8 +2029,8 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#475569] mb-1">Specialization / Dept</label>
-                  <input
+                  <label htmlFor="admin-specialization-dept" className="block font-semibold text-[#475569] mb-1">Specialization / Dept</label>
+                  <input id="admin-specialization-dept"
                     type="text"
                     value={editingDoctor.specialization}
                     onChange={(e) => setEditingDoctor({ ...editingDoctor, specialization: e.target.value })}
@@ -2028,8 +2038,8 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#475569] mb-1">Qualification</label>
-                  <input
+                  <label htmlFor="admin-qualification" className="block font-semibold text-[#475569] mb-1">Qualification</label>
+                  <input id="admin-qualification"
                     type="text"
                     value={editingDoctor.qualification}
                     onChange={(e) => setEditingDoctor({ ...editingDoctor, qualification: e.target.value })}
@@ -2037,8 +2047,8 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#475569] mb-1">Registration / MCI No</label>
-                  <input
+                  <label htmlFor="admin-registration-mci-no" className="block font-semibold text-[#475569] mb-1">Registration / MCI No</label>
+                  <input id="admin-registration-mci-no"
                     type="text"
                     value={editingDoctor.registrationNo}
                     onChange={(e) => setEditingDoctor({ ...editingDoctor, registrationNo: e.target.value })}
@@ -2046,8 +2056,8 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#475569] mb-1">Hospital / Clinic</label>
-                  <input
+                  <label htmlFor="admin-hospital-clinic" className="block font-semibold text-[#475569] mb-1">Hospital / Clinic</label>
+                  <input id="admin-hospital-clinic"
                     type="text"
                     value={editingDoctor.hospital}
                     onChange={(e) => setEditingDoctor({ ...editingDoctor, hospital: e.target.value })}
@@ -2055,8 +2065,8 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#475569] mb-1">Experience (Years)</label>
-                  <input
+                  <label htmlFor="admin-experience" className="block font-semibold text-[#475569] mb-1">Experience (Years)</label>
+                  <input id="admin-experience"
                     type="number"
                     min={0}
                     value={editingDoctor.experience}
@@ -2065,8 +2075,8 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#475569] mb-1">Video Fee (INR)</label>
-                  <input
+                  <label htmlFor="admin-video-fee" className="block font-semibold text-[#475569] mb-1">Video Fee (INR)</label>
+                  <input id="admin-video-fee"
                     type="number"
                     min={0}
                     value={editingDoctor.videoFee}
@@ -2075,8 +2085,8 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#475569] mb-1">Clinic Fee (INR)</label>
-                  <input
+                  <label htmlFor="admin-clinic-fee" className="block font-semibold text-[#475569] mb-1">Clinic Fee (INR)</label>
+                  <input id="admin-clinic-fee"
                     type="number"
                     min={0}
                     value={editingDoctor.clinicFee}
@@ -2087,8 +2097,8 @@ export default function AdminDashboardPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-[#475569] mb-1">Clinical Bio</label>
-                <textarea
+                <label htmlFor="admin-clinical-bio" className="block font-semibold text-[#475569] mb-1">Clinical Bio</label>
+                <textarea id="admin-clinical-bio"
                   rows={3}
                   value={editingDoctor.bio}
                   onChange={(e) => setEditingDoctor({ ...editingDoctor, bio: e.target.value })}
