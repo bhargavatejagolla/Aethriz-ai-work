@@ -37,6 +37,18 @@ export async function PATCH(req: NextRequest) {
 
     const supabaseAdmin = getSupabaseAdminClient();
 
+    // 72: nobody is marked verified without a document on file to check.
+    if (nextStatus === "verified") {
+      const { data: current } = await supabaseAdmin.from("doctor_profiles").select("availability").eq("id", doctorId).maybeSingle();
+      const avail = (current?.availability ?? {}) as Record<string, unknown>;
+      if (!avail.documentPath && !avail.documentUrl) {
+        return NextResponse.json(
+          { success: false, error: "This doctor has not uploaded a verification document yet." },
+          { status: 409 }
+        );
+      }
+    }
+
     const { data, error } = await supabaseAdmin
       .from("doctor_profiles")
       .update({ verification_status: nextStatus })

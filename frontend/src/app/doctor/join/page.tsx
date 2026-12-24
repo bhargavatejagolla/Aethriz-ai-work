@@ -709,6 +709,7 @@ export default function DoctorJoinPage() {
                   <input
                     type="text"
                     required
+                    aria-label="Registration number"
                     value={regNo}
                     onChange={(e) => setRegNo(e.target.value)}
                     placeholder="e.g. KMC-12345"
@@ -800,6 +801,7 @@ export default function DoctorJoinPage() {
                       <input
                         type="tel"
                         required
+                        aria-label="Mobile number"
                         value={mobile}
                         onChange={(e) => setMobile(e.target.value)}
                         placeholder="10-digit mobile number"

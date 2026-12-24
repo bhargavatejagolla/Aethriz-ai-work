@@ -30,6 +30,8 @@ export default function PatientSettingsPage() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -51,6 +53,11 @@ export default function PatientSettingsPage() {
   const [allergies, setAllergies] = useState("");
   const [medicalHistory, setMedicalHistory] = useState("");
   const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
+
+  // The message sits at the top of a long form; on a phone it is out of sight from the Save button.
+  useEffect(() => {
+    if (notice) noticeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [notice]);
 
   const showNotice = (type: "success" | "error", text: string) => {
     setNotice({ type, text });
@@ -116,6 +123,7 @@ export default function PatientSettingsPage() {
         setAllergies(String(h.allergies || ""));
         setMedicalHistory(String(h.medicalHistory || ""));
         setSelectedGoals(Array.isArray(h.goals) ? (h.goals as string[]) : []);
+        setLoaded(true);
 
       } catch {
         if (active) showNotice("error", messagesRef.current.t("prof.e_load"));
@@ -211,8 +219,26 @@ export default function PatientSettingsPage() {
     }
   };
 
+  const downloadMyData = async () => {
+    const sb = getSupabaseClient();
+    const token = sb ? (await sb.auth.getSession()).data?.session?.access_token : undefined;
+    const res = token
+      ? await fetch("/api/patient/data", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).catch(() => null)
+      : null;
+    if (!res?.ok) {
+      showNotice("error", t("prof.e_load"));
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([await res.text()], { type: "application/json" }));
+    link.download = "aethriz-my-data.json";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!loaded) return;
     if (!fullName.trim()) {
       showNotice("error", t("prof.e_name"));
       return;
@@ -337,6 +363,7 @@ export default function PatientSettingsPage() {
 
         {notice && (
           <div
+            ref={noticeRef}
             role={notice.type === "success" ? "status" : "alert"}
             className={`rounded-2xl px-4 py-3 text-xs font-semibold flex items-center gap-2 border ${
               notice.type === "success"
@@ -576,7 +603,7 @@ export default function PatientSettingsPage() {
                     type="number"
                     min="0"
                     max="24"
-                    step="0.5"
+                    step="0.1"
                     value={sleepHours}
                     onChange={(e) => setSleepHours(e.target.value)}
                     placeholder="e.g. 7.5"
@@ -643,10 +670,19 @@ export default function PatientSettingsPage() {
               </div>
             </section>
 
+            <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#475569]">
+              <button type="button" onClick={() => void downloadMyData()} className="underline cursor-pointer">
+                Download my data
+              </button>
+              <Link href="/auth/reset" className="underline">
+                Change password
+              </Link>
+            </div>
+
             <div className="flex items-center justify-end gap-3">
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || !loaded}
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
               >
                 {saving ? (

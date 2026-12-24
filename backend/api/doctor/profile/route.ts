@@ -1,3 +1,4 @@
+import { changesVerifiedIdentity, VERIFIED_IDENTITY_ERROR } from "@backend/lib/safety";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient, verifyAdminRequest } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
@@ -130,7 +131,8 @@ export async function GET(req: NextRequest) {
         scheduleSlots: Array.isArray(avail.scheduleSlots)
           ? avail.scheduleSlots.map(String).filter(Boolean)
           : [],
-        rating: typeof avail.rating === "number" ? avail.rating : 4.9,
+        rating: typeof avail.rating === "number" && Number(avail.reviewCount) > 0 ? avail.rating : null,
+        daysOff: Array.isArray(avail.daysOff) ? avail.daysOff : [],
         reviewCount: typeof avail.reviewCount === "number" ? avail.reviewCount : 0,
         reviews: Array.isArray(avail.reviews) ? avail.reviews : [],
         verificationStatus: doc.verification_status || "pending",
@@ -204,6 +206,13 @@ export async function PATCH(req: NextRequest) {
               : 1000,
           }
         : {}),
+      ...(Array.isArray(body.daysOff)
+        ? {
+            daysOff: Array.from(new Set<number>(body.daysOff.map(Number))).filter(
+              (day) => Number.isInteger(day) && day >= 0 && day <= 6
+            ),
+          }
+        : {}),
       ...(Array.isArray(body.scheduleSlots)
         ? {
             scheduleSlots: Array.from(
@@ -221,6 +230,10 @@ export async function PATCH(req: NextRequest) {
       body.experience !== undefined || body.experienceLabel !== undefined
         ? parseExperienceYears(body.experienceLabel ?? body.experience)
         : existingDoc?.experience ?? 0;
+
+    if (changesVerifiedIdentity(existingDoc, { name: body.name, specialization: body.specialization, registration_no: body.registrationNo })) {
+      return NextResponse.json({ success: false, error: VERIFIED_IDENTITY_ERROR }, { status: 409 });
+    }
 
     const payload = {
       user_id: targetUserId,
@@ -251,9 +264,11 @@ export async function PATCH(req: NextRequest) {
           }
         : {}),
       availability: updatedAvail as Json,
+      // A declined clinician can ask for another review after correcting their details.
       verification_status:
-        existingDoc?.verification_status === "verified" ||
-        existingDoc?.verification_status === "rejected"
+        existingDoc?.verification_status === "rejected" && body.reapply === true
+          ? "pending"
+          : existingDoc?.verification_status === "verified" || existingDoc?.verification_status === "rejected"
           ? existingDoc.verification_status
           : "pending",
     };

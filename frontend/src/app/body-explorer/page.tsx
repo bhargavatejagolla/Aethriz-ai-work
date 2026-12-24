@@ -1,5 +1,6 @@
 "use client";
 
+import { findConcept } from "@/components/anatomy/findConcept";
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -69,6 +70,8 @@ interface OrganDetail {
   id: string;
   key: string;
   conceptQuery: string;
+  /** Names the other model uses for the same area. */
+  otherNames?: string[];
   name: string;
   shortLabel: string;
   system: SystemId;
@@ -86,6 +89,7 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
     id: "NODE R-SHLD-409",
     key: "shoulder",
     conceptQuery: "intrinsic muscle of shoulder",
+    otherNames: ["right deltoid", "right supraspinatus"],
     name: "Right Shoulder (Deltoid & Rotator Cuff)",
     shortLabel: "Shoulder",
     system: "muscular",
@@ -96,11 +100,7 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
       "Multi-axial glenohumeral ball-and-socket joint stabilized by the rotator cuff muscles and tendons.",
     clinicalSignificance:
       "Common site of desk-strain impingement, trigger points, and posture-induced tendon tension.",
-    biomarkers: [
-      { label: "Range of Motion", value: "85% (Preserved)", status: "optimal" },
-      { label: "Strain Risk", value: "Desk posture watch", status: "watch" },
-      { label: "Joint Recovery", value: "Localized support", status: "optimal" },
-    ],
+    biomarkers: [],
     careRecommendation:
       "Do 3 sets of gentle shoulder-blade squeezes daily, raise your screen to eye level, and rest wrists between typing.",
   },
@@ -118,11 +118,7 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
       "The five lumbar vertebrae supporting upper-body weight and transferring loads across the pelvis.",
     clinicalSignificance:
       "High-load zone prone to morning stiffness and seated compression if uninterrupted sitting exceeds 45 minutes.",
-    biomarkers: [
-      { label: "Morning Stiffness", value: "Eases with walking", status: "watch" },
-      { label: "Disc Alignment", value: "L4–L5 Balanced", status: "optimal" },
-      { label: "Nerve Pathway", value: "Clear", status: "optimal" },
-    ],
+    biomarkers: [],
     careRecommendation:
       "Stand or walk for 3 minutes every 45 minutes and add gentle cat-camel spinal mobility in the morning.",
   },
@@ -135,16 +131,12 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
     system: "cardiac",
     systemName: "Cardiovascular System",
     color: "#DC2626",
-    badge: "Stable Rhythm",
+    badge: "Cardiovascular",
     description:
       "Four-chambered muscular pump driving oxygenated blood and nutrients to every organ continuously.",
     clinicalSignificance:
       "Core driver of blood pressure, pulse variability, and long-term vascular endurance.",
-    biomarkers: [
-      { label: "Resting Heart Rate", value: "72 bpm (Normal)", status: "optimal" },
-      { label: "HR Variability", value: "42 ms (Stable)", status: "optimal" },
-      { label: "Blood Pressure", value: "120/80 mmHg", status: "optimal" },
-    ],
+    biomarkers: [],
     careRecommendation:
       "Take a 10-minute brisk walk after meals, moderate sodium intake, and aim for 150 minutes of weekly aerobic movement.",
   },
@@ -162,11 +154,7 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
       "The neural command center regulating memory, sleep cycles, autonomic reflexes, and stress recovery.",
     clinicalSignificance:
       "Coordinates circadian rhythm, cortisol recovery overnight, and focus throughout the day.",
-    biomarkers: [
-      { label: "Sleep Duration", value: "7.2 hrs (Consistent)", status: "optimal" },
-      { label: "REM Architecture", value: "22% total sleep", status: "optimal" },
-      { label: "Stress Index", value: "Low", status: "optimal" },
-    ],
+    biomarkers: [],
     careRecommendation:
       "Dim screens 45 minutes before bed, get 15 minutes of morning daylight, and practice slow nasal breathing.",
   },
@@ -184,11 +172,7 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
       "Spongy paired organs delivering oxygen to the bloodstream and clearing carbon dioxide with every breath.",
     clinicalSignificance:
       "Directly shapes blood oxygen saturation (SpO2), stamina, and respiratory recovery.",
-    biomarkers: [
-      { label: "Blood Oxygen (SpO2)", value: "98.9% (Optimal)", status: "optimal" },
-      { label: "Resp Rate", value: "14 breaths/min", status: "optimal" },
-      { label: "Airway Flow", value: "Preserved", status: "optimal" },
-    ],
+    biomarkers: [],
     careRecommendation:
       "Practice slow diaphragmatic breathing, stay hydrated, and avoid heavy outdoor exertion during poor AQI hours.",
   },
@@ -206,18 +190,15 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
       "Central metabolic hub balancing blood sugar, glycogen storage, lipid processing, and digestion.",
     clinicalSignificance:
       "Key driver of insulin sensitivity, steady post-meal energy, and hepatic wellness.",
-    biomarkers: [
-      { label: "HbA1c Estimate", value: "5.9% (Watch)", status: "watch" },
-      { label: "Fasting Glucose", value: "94 mg/dL (Normal)", status: "optimal" },
-      { label: "Liver Enzymes", value: "Healthy range", status: "optimal" },
-    ],
+    biomarkers: [],
     careRecommendation:
       "Start meals with fiber-rich vegetables before carbs and keep a consistent 12-hour overnight fasting window.",
   },
   vascular: {
     id: "NODE VAS-701",
     key: "vascular",
-    conceptQuery: "artery",
+    conceptQuery: "systemic artery",
+    otherNames: ["aorta"],
     name: "Arterial Vasculature",
     shortLabel: "Vessels",
     system: "arterial",
@@ -228,11 +209,7 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
       "High-pressure network carrying oxygen-rich blood from the heart to tissues throughout the body.",
     clinicalSignificance:
       "Vessel elasticity and hydration directly support healthy blood pressure and tissue perfusion.",
-    biomarkers: [
-      { label: "Vessel Elasticity", value: "7.1 m/s (Optimal)", status: "optimal" },
-      { label: "Capillary Refill", value: "< 2 sec", status: "optimal" },
-      { label: "Flow Balance", value: "Normal", status: "optimal" },
-    ],
+    biomarkers: [],
     careRecommendation:
       "Drink ~2.5L of water daily, include omega-3 rich foods, and avoid sitting motionless for long stretches.",
   },
@@ -250,11 +227,7 @@ const ORGAN_DATABASE: Record<string, OrganDetail> = {
       "Uterus, ovaries, fallopian tubes, and pelvic structures supporting reproductive and hormonal health.",
     clinicalSignificance:
       "Reflects hormonal cycle balance, iron reserves, and pelvic floor health.",
-    biomarkers: [
-      { label: "Hormonal Axis", value: "Tracked", status: "optimal" },
-      { label: "Iron / Ferritin", value: "Screen annually", status: "watch" },
-      { label: "Bone Synergy", value: "Vit D3 + Calcium", status: "optimal" },
-    ],
+    biomarkers: [],
     careRecommendation:
       "Maintain iron- and folate-rich nutrition and keep up with routine annual preventive screenings.",
   },
@@ -664,9 +637,7 @@ export default function BodyExplorerPage() {
     }
 
     if (atlas) {
-      const match = atlas.concepts.find((c) =>
-        c.name.toLowerCase().includes(organ.conceptQuery.toLowerCase())
-      );
+      const match = findConcept(atlas.concepts, [organ.conceptQuery, ...(organ.otherNames ?? [])]);
       if (match) {
         setSelectedConcept({ id: match.id, name: match.name });
         setState((prev) => ({
@@ -783,18 +754,6 @@ export default function BodyExplorerPage() {
     if (!base) return null;
 
     const enriched: OrganDetail = { ...base, biomarkers: [...base.biomarkers] };
-    if (selectedAgeGroup === "senior") {
-      enriched.biomarkers = [
-        ...enriched.biomarkers.slice(0, 2),
-        { label: "Age Focus (55+)", value: "Bone & vascular care", status: "watch" },
-      ];
-    } else if (selectedAgeGroup === "child") {
-      enriched.biomarkers = [
-        ...enriched.biomarkers.slice(0, 2),
-        { label: "Age Focus (2–15)", value: "Growth baseline", status: "optimal" },
-      ];
-    }
-
     if (!healthReport) return enriched;
     if (enriched.key === "heart" || enriched.key === "vascular") {
       const bpStatus: BiomarkerItem["status"] =
@@ -836,7 +795,7 @@ export default function BodyExplorerPage() {
           {
             label: "BMI & Diet",
             value: `BMI ${healthReport.bmi} · ${healthReport.dietPreference}`,
-            status: "optimal",
+            status: Number(healthReport.bmi) >= 18.5 && Number(healthReport.bmi) < 25 ? "optimal" : "watch",
           },
           ...enriched.biomarkers.slice(2),
         ],
@@ -858,7 +817,7 @@ export default function BodyExplorerPage() {
       };
     }
     return enriched;
-  }, [activeOrganKey, selectedAgeGroup, healthReport]);
+  }, [activeOrganKey, healthReport]);
 
   const hasSelection = Boolean(selectedConcept || (selectedParts.length > 0 && primarySelectedPart));
   const visibleQuickZones = useMemo(
@@ -1044,6 +1003,7 @@ export default function BodyExplorerPage() {
                   <Search className="w-3.5 h-3.5 text-[#586577] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
+                    aria-label="Search body parts"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Find organ, bone, muscle…"
@@ -1598,6 +1558,11 @@ export default function BodyExplorerPage() {
                       </div>
 
                       <div className="space-y-1.5">
+                        {activeOrganDetail.biomarkers.length === 0 && (
+                          <p className="text-xs text-[#586577] bg-white px-3 py-2 rounded-xl border border-slate-100">
+                            No readings recorded for this area.
+                          </p>
+                        )}
                         {activeOrganDetail.biomarkers.map((b) => (
                           <div
                             key={b.label}

@@ -50,7 +50,7 @@ for (const { name, viewport } of SIZES) {
       // Hold back the 3D geometry: headless Chrome draws it on the CPU, and it is not under test here.
       await page.route("**/models/*.bin.gz", () => {});
       await open(page, "/body-explorer", "patient");
-      await page.getByRole("button", { name: /^Heart Stable Rhythm/ }).click();
+      await page.getByRole("button", { name: /^Heart Cardiovascular/ }).click();
       await page.getByRole("button", { name: "Ask AI about this organ" }).click();
       const drawer = page.getByRole("dialog", { name: /^Ask AI/ });
       await expectUsable(page, drawer);

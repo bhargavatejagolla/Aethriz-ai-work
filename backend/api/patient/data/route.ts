@@ -5,6 +5,7 @@ import {
   getDoctorProfileByUserId,
   requireAuthUser,
 } from "@backend/lib/authGuard";
+import { validateReadings } from "@backend/lib/safety";
 
 interface ParsedOtherDetails {
   diet?: string;
@@ -334,6 +335,9 @@ export async function PATCH(req: NextRequest) {
 
     const userId = auth.userId;
 
+    const invalid = validateReadings(body);
+    if (invalid) return NextResponse.json({ success: false, error: invalid }, { status: 400 });
+
     // Ensure parent website.users row exists
     const { data: existingUser } = await supabaseAdmin
       .from("users")
@@ -522,10 +526,17 @@ export async function PATCH(req: NextRequest) {
     if (typeof mergedOther.sleepHours === "number") patientPayload.sleep_hours = mergedOther.sleepHours;
     if (typeof mergedOther.language === "string") patientPayload.preferred_language = mergedOther.language;
 
-    await supabaseAdmin
+    // Doctors read this copy, so a failed write must not be reported as saved. 42P01: table not created yet.
+    const { error: patientErr } = await supabaseAdmin
       .from("patients")
-      .upsert(patientPayload, { onConflict: "user_id" })
-      .then(() => {}, () => {});
+      .upsert(patientPayload, { onConflict: "user_id" });
+    if (patientErr && patientErr.code !== "42P01" && patientErr.code !== "PGRST205") {
+      console.error("[Patient Data PATCH] patients sync failed:", patientErr.code);
+      return NextResponse.json(
+        { success: false, error: "Your details were not fully saved. Please try again." },
+        { status: 500 }
+      );
+    }
 
     // 3. Best-effort sync to auth.users.user_metadata
     if (authUser) {

@@ -38,6 +38,20 @@ interface UsageRow {
   created_at: string;
 }
 
+/** The gateway's checkout is only fetched when someone actually pays. */
+function loadRazorpay(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve();
+    script.onerror = () => {
+      script.remove();
+      reject(new Error("Could not load the payment window. Check your connection and try again."));
+    };
+    document.body.appendChild(script);
+  });
+}
+
 export default function SubscriptionPage() {
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [paymentMode, setPaymentMode] = useState<"test" | "razorpay">("test");
@@ -144,6 +158,7 @@ export default function SubscriptionPage() {
         const rzpWindow = window as unknown as {
           Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
         };
+        if (!rzpWindow.Razorpay) await loadRazorpay();
         if (!rzpWindow.Razorpay) {
           throw new Error("Razorpay checkout script not loaded.");
         }
@@ -303,12 +318,8 @@ export default function SubscriptionPage() {
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Next Renewal</span>
-                    <span className="font-semibold text-[#1D1F22]">
-                      {credits.subscription.nextRenewalDate
-                        ? new Date(credits.subscription.nextRenewalDate).toLocaleDateString()
-                        : "End of term"}
-                    </span>
+                    <span className="text-slate-400 block">Renewal</span>
+                    <span className="font-semibold text-[#1D1F22]">Does not renew automatically</span>
                   </div>
                 </div>
               </>

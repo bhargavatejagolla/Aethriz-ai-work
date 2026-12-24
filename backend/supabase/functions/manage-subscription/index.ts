@@ -54,22 +54,14 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ error: "No active subscription found to cancel." }, 400);
       }
 
+      // The period is paid for: access stays until end_date, when the credit check expires it.
       await admin
         .from("user_subscriptions")
-        .update({
-          subscription_status: "cancelled",
-          next_billing_date: null,
-          cancelled_at: new Date().toISOString(),
-        })
+        .update({ next_billing_date: null, cancelled_at: new Date().toISOString() })
         .eq("user_id", user.id)
         .eq("subscription_status", "active");
 
-      await admin
-        .from("user_credits")
-        .update({ account_type: "free", updated_at: new Date().toISOString() })
-        .eq("user_id", user.id);
-
-      return jsonResponse({ ok: true, message: "Subscription cancelled successfully." });
+      return jsonResponse({ ok: true, message: "Cancelled. Your plan stays active until the end of the paid period." });
     }
   }
 

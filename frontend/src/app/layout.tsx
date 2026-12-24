@@ -24,7 +24,13 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "AETHRIZ — Intelligent Health, Personalized",
+  metadataBase: process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL) : undefined,
+  title: { default: "AETHRIZ — Intelligent Health, Personalized", template: "%s · AETHRIZ" },
+  openGraph: {
+    title: "AETHRIZ — Intelligent Health, Personalized",
+    description: "Health check-ins, clinician consultations and plain-language health information.",
+    images: ["/brand/apple-touch-icon.png"],
+  },
   description: "Next-generation healthcare intelligence platform by Aethriz AI Healthcare And Advanced Research Private Limited. Real-time multi-modal diagnostics, 3D anatomical exploration, and clinical telehealth.",
   icons: {
     icon: [{ url: "/favicon.png", type: "image/png" }],

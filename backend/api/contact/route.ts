@@ -1,8 +1,16 @@
+import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 
 export async function POST(req: NextRequest) {
+  if (rateLimited(`contact:${clientIp(req)}`, 5, 10 * 60_000)) {
+    return NextResponse.json(
+      { success: false, error: "Too many messages. Please try again in a few minutes." },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = await req.json();
     const name = String(body?.name || "").trim();

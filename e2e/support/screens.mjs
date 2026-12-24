@@ -22,7 +22,6 @@ export const SCREENS = [
   { name: "doctor-appointments", path: "/doctor/appointments", role: "doctor" },
   { name: "doctor-articles", path: "/doctor/articles", role: "doctor" },
   { name: "doctor-profile-own", path: "/doctor/profile", role: "doctor" },
-  { name: "nurse-queue", path: "/nurse-queue", role: "doctor" },
   { name: "admin-login", path: "/admin" },
   { name: "admin", path: "/admin", role: "admin" },
 ];

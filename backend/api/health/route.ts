@@ -33,24 +33,8 @@ export async function GET() {
       );
     }
 
-    const [usersCheck, doctorsCheck, profilesCheck, appointmentsCheck] =
-      await Promise.all([
-        supabaseAdmin.from("users").select("id", { count: "exact", head: true }),
-        supabaseAdmin.from("doctor_profiles").select("id", { count: "exact", head: true }),
-        supabaseAdmin.from("user_profiles").select("id", { count: "exact", head: true }),
-        supabaseAdmin.from("appointments").select("id", { count: "exact", head: true }),
-      ]);
-
-    return NextResponse.json({
-      ok: true,
-      schema: WEBSITE_DB_SCHEMA,
-      counts: {
-        users: usersCheck.count || 0,
-        doctors: doctorsCheck.count || 0,
-        patients: profilesCheck.count || 0,
-        appointments: appointmentsCheck.count || 0,
-      },
-    });
+    // Public endpoint: report that the database answers, never how many people use it.
+    return NextResponse.json({ ok: true, schema: WEBSITE_DB_SCHEMA });
   } catch (err) {
     return NextResponse.json(
       {

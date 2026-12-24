@@ -1,3 +1,4 @@
+import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
@@ -45,8 +46,8 @@ export async function GET() {
         category: a.category || "General health",
         status: a.status,
         coverImage: a.cover_image || null,
-        authorName: doc?.name || "AETHRIZ Clinician",
-        authorSpecialization: doc?.specialization || "Clinical Specialist",
+        authorName: doc?.name || (a.doctor_id ? "AETHRIZ Clinician" : "Community member"),
+        authorSpecialization: doc?.specialization || (a.doctor_id ? "Clinical Specialist" : "Personal story, not medical advice"),
         readTime: `${readMinutes} min`,
         createdAt: a.created_at,
         updatedAt: a.updated_at,
@@ -63,6 +64,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (rateLimited(`story:${clientIp(req)}`, 3, 10 * 60_000)) {
+    return NextResponse.json({ success: false, error: "Too many submissions. Please try again later." }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const title = String(body?.title || "").trim();

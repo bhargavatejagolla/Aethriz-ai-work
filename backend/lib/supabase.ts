@@ -552,9 +552,7 @@ export async function savePatientDatabaseProfile(
         height: data.height || null,
         weight: data.weight || null,
         bp: data.bp || null,
-        medical_history:
-          data.medicalHistory ||
-          (data.goals && data.goals.length > 0 ? data.goals.join(", ") : null),
+        medical_history: data.medicalHistory || null,
         allergies: data.allergies || null,
         other_details: JSON.stringify(otherDetailsObj),
         updated_at: new Date().toISOString(),
@@ -584,9 +582,7 @@ export async function savePatientDatabaseProfile(
             height: data.height || null,
             weight: data.weight || null,
             bp: data.bp || null,
-            medical_history:
-              data.medicalHistory ||
-              (data.goals && data.goals.length > 0 ? data.goals.join(", ") : null),
+            medical_history: data.medicalHistory || null,
             allergies: data.allergies || null,
             other_details: otherDetailsObj,
             updated_at: new Date().toISOString(),

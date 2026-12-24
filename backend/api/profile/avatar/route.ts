@@ -94,6 +94,20 @@ async function syncProfileImage(
   await Promise.all(updates);
 }
 
+/** The bucket is public, so a replaced or removed photo has to be deleted, not just unlinked. */
+async function removeStoredAvatars(
+  supabaseAdmin: ReturnType<typeof import("@backend/lib/adminAuth").getSupabaseAdminClient>,
+  userId: string,
+  keep?: string
+) {
+  const bucket = supabaseAdmin.storage.from(BUCKET_NAME);
+  const { data: files } = await bucket.list(userId);
+  const stale = (files || []).map((f) => `${userId}/${f.name}`).filter((path) => path !== keep);
+  if (stale.length === 0) return;
+  const { error } = await bucket.remove(stale);
+  if (error) throw error;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const auth = await requireAuthUser(req);
@@ -158,6 +172,9 @@ export async function POST(req: NextRequest) {
     const publicUrl = publicData?.publicUrl || "";
 
     await syncProfileImage(supabaseAdmin, userId, publicUrl);
+    await removeStoredAvatars(supabaseAdmin, userId, storagePath).catch((err) =>
+      console.warn("[Profile Avatar] old photo not deleted:", err)
+    );
 
     return NextResponse.json({
       success: true,
@@ -180,6 +197,7 @@ export async function DELETE(req: NextRequest) {
 
     const { supabaseAdmin, userId } = auth;
     await syncProfileImage(supabaseAdmin, userId, null);
+    await removeStoredAvatars(supabaseAdmin, userId);
 
     return NextResponse.json({
       success: true,

@@ -31,7 +31,7 @@ export interface WorkspacePatient {
   medicalHistory: string;
   allergies: string;
   otherDetails: Record<string, unknown>;
-  severity: "Attention" | "Watch" | "Optimal";
+  severity: "Attention" | "Watch" | "Optimal" | "Unknown";
   appointmentCount: number;
   lastAppointmentAt: string | null;
   createdAt: string;
@@ -89,6 +89,7 @@ export interface DoctorWorkspaceData {
     videoFee?: number;
     clinicFee?: number;
     scheduleSlots?: string[];
+    daysOff?: number[];
   } | null;
   metrics: DoctorWorkspaceMetrics;
   appointments: WorkspaceAppointment[];
@@ -153,7 +154,7 @@ export async function fetchDoctorWorkspace(): Promise<DoctorWorkspaceData> {
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.success) {
-    return EMPTY_WORKSPACE;
+    throw new Error(json.error || "Unable to load your records.");
   }
 
   return {
@@ -196,6 +197,8 @@ export async function updateDoctorSettings(payload: {
   videoFee?: number;
   clinicFee?: number;
   scheduleSlots?: string[];
+  daysOff?: number[];
+  reapply?: boolean;
 }): Promise<{ success: boolean; error?: string }> {
   const session = getSession();
   const token = await getAccessToken();

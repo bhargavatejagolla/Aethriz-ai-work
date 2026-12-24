@@ -27,6 +27,7 @@ export interface AppointmentAttendanceMeta {
   patientReason?: string;
   patientNotifiedAt?: string;
   rescheduledFrom?: string;
+  fineDueInr?: number;
   finePaidInr?: number;
   finePaidAt?: string;
 }

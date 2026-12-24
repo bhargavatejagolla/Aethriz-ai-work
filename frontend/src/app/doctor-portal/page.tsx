@@ -1,5 +1,6 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -86,7 +87,7 @@ export default function DoctorPortalPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
   const [patientSearch, setPatientSearch] = useState("");
-  const [severityFilter, setSeverityFilter] = useState<"All" | "Attention" | "Watch" | "Optimal">("All");
+  const [severityFilter, setSeverityFilter] = useState<"All" | "Attention" | "Watch" | "Optimal" | "Unknown">("All");
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [triageAcknowledged, setTriageAcknowledged] = useState(false);
   const [greeting, setGreeting] = useState("Welcome");
@@ -98,6 +99,8 @@ export default function DoctorPortalPage() {
   const [scheduleSlots, setScheduleSlots] = useState<string[]>([...DEFAULT_DOCTOR_SLOTS]);
   const [customTimeInput, setCustomTimeInput] = useState<string>("10:30");
   const [savingSettings, setSavingSettings] = useState(false);
+  const [daysOff, setDaysOff] = useState<number[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [settingsNotice, setSettingsNotice] = useState<{
     type: "success" | "error";
     text: string;
@@ -129,6 +132,7 @@ export default function DoctorPortalPage() {
         setWorkspace(data);
         if (data.doctor) {
           if (data.doctor.name) setDoctorName(data.doctor.name);
+          setDaysOff(data.doctor.daysOff || []);
           if (data.doctor.specialization) setDoctorSpecialty(data.doctor.specialization);
           if (typeof data.doctor.videoFee === "number") {
             setVideoFeeInput(String(data.doctor.videoFee));
@@ -149,6 +153,8 @@ export default function DoctorPortalPage() {
             });
           }
         }
+      } catch {
+        if (!cancelled) setLoadFailed(true);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -244,6 +250,7 @@ export default function DoctorPortalPage() {
         videoFee: parsedVideo,
         clinicFee: parsedClinic,
         scheduleSlots: sortSlotLabels(scheduleSlots),
+        daysOff,
       });
       if (!res.success) {
         setSettingsNotice({
@@ -256,8 +263,7 @@ export default function DoctorPortalPage() {
         type: "success",
         text: "Meeting times and booking fees saved for patients.",
       });
-      const refreshed = await fetchDoctorWorkspace();
-      setWorkspace(refreshed);
+      await fetchDoctorWorkspace().then(setWorkspace).catch(() => setLoadFailed(true));
     } finally {
       setSavingSettings(false);
     }
@@ -346,6 +352,8 @@ export default function DoctorPortalPage() {
           </Link>
         </motion.header>
 
+        {loadFailed && <LoadError />}
+
         {/* Verification Status Banner (only if not yet verified) */}
         {workspace.doctor && workspace.doctor.verificationStatus !== "verified" && (
           <motion.div
@@ -365,7 +373,7 @@ export default function DoctorPortalPage() {
               </strong>
               <span className="text-xs opacity-90">
                 {workspace.doctor.verificationStatus === "rejected"
-                  ? "Please review your medical credentials in Profile or contact AETHRIZ Admin."
+                  ? "Correct your details in Profile, then send them again for review."
                   : "Once approved, your profile will appear in the patient directory and article publishing will unlock."}
               </span>
             </div>
@@ -378,11 +386,25 @@ export default function DoctorPortalPage() {
           </motion.div>
         )}
 
+        {workspace.doctor?.verificationStatus === "rejected" && (
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await updateDoctorSettings({ reapply: true });
+              if (res.success) window.location.reload();
+              else setSettingsNotice({ type: "error", text: res.error || "Unable to request another review." });
+            }}
+            className="w-fit px-4 py-2 rounded-full bg-[#1D1F22] text-white text-xs font-semibold cursor-pointer"
+          >
+            Send for review again
+          </button>
+        )}
+
         {/* Missed Consultation Alerts */}
         <DoctorMissedConsultPanel
           appointments={workspace.appointments}
           onUpdated={() => {
-            void fetchDoctorWorkspace().then(setWorkspace);
+            void fetchDoctorWorkspace().then(setWorkspace).catch(() => setLoadFailed(true));
           }}
         />
 
@@ -568,7 +590,7 @@ export default function DoctorPortalPage() {
                   <div className="relative z-10 flex items-center justify-between mb-4">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" />
-                      AI Triage
+                      Needs review
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-white/90">
                       {topTriagePatient ? topTriagePatient.severity : "Clear"}
@@ -707,6 +729,7 @@ export default function DoctorPortalPage() {
                         <Search className="w-3.5 h-3.5 text-[#586577] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
+                          aria-label="Search patients"
                           value={patientSearch}
                           onChange={(e) => setPatientSearch(e.target.value)}
                           placeholder="Search name, ID, history…"
@@ -726,7 +749,7 @@ export default function DoctorPortalPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {(["All", "Attention", "Watch", "Optimal"] as const).map((lvl) => {
+                        {(["All", "Attention", "Watch", "Optimal", "Unknown"] as const).map((lvl) => {
                           const active = severityFilter === lvl;
                           return (
                             <button
@@ -785,6 +808,8 @@ export default function DoctorPortalPage() {
                                       className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
                                         p.severity === "Attention"
                                           ? "bg-[#E3202B]"
+                                          : p.severity === "Unknown"
+                                          ? "bg-slate-500"
                                           : p.severity === "Watch"
                                           ? "bg-amber-500"
                                           : "bg-emerald-500"
@@ -910,6 +935,8 @@ export default function DoctorPortalPage() {
                                       className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                                         p.severity === "Attention"
                                           ? "bg-red-50 text-[#C8161F] border border-red-100"
+                                          : p.severity === "Unknown"
+                                          ? "bg-slate-50 text-slate-700 border border-slate-100"
                                           : p.severity === "Watch"
                                           ? "bg-amber-50 text-amber-700 border border-amber-100"
                                           : "bg-emerald-50 text-emerald-700 border border-emerald-100"
@@ -1190,10 +1217,28 @@ export default function DoctorPortalPage() {
                 </div>
               </div>
 
+              <fieldset>
+                <legend className="text-xs font-semibold text-[#475569] mb-2">Days you do not consult</legend>
+                <div className="flex flex-wrap gap-3">
+                  {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((label, day) => (
+                    <label key={label} className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1D1F22]">
+                      <input
+                        type="checkbox"
+                        checked={daysOff.includes(day)}
+                        onChange={() =>
+                          setDaysOff((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]))
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
               <div className="flex justify-end pt-2 border-t border-slate-100">
                 <button
                   type="submit"
-                  disabled={savingSettings}
+                  disabled={!workspace.doctor || savingSettings}
                   suppressHydrationWarning
                   className="px-6 py-2.5 rounded-full text-xs font-semibold text-white bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 shadow-sm transition-colors cursor-pointer"
                 >

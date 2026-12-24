@@ -80,13 +80,8 @@ export default function DashboardPage() {
   const [loadingBookings, setLoadingBookings] = useState(true);
   const [activeVideoAppt, setActiveVideoAppt] = useState<UpcomingAppointmentItem | null>(null);
   const [healthReport, setHealthReport] = useState<PatientHealthReport | null>(null);
-  const [liveVitals, setLiveVitals] = useState<{
-    systolicBp: number;
-    diastolicBp: number;
-    bpCategory: string;
-    bmi: number;
-    sleepHours: number;
-  } | null>(null);
+  /** Only readings the patient actually saved; nothing is filled in. */
+  const [liveVitals, setLiveVitals] = useState<{ bp?: string; bmi?: number; sleepHours?: number } | null>(null);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
 
   const loadUpcomingBookings = React.useCallback(async () => {
@@ -142,31 +137,12 @@ export default function DashboardPage() {
             fetch(`/api/patient/data?userId=${encodeURIComponent(serverUser.id)}`, { headers })
               .then((r) => r.json())
               .then((pJson) => {
-                const pd = pJson?.data;
-                if (!pd) return;
-                const bpStr = String(pd.bp || "");
-                const bpMatch = bpStr.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
-                const sys = bpMatch ? Number(bpMatch[1]) : latestReport?.systolicBp ?? 118;
-                const dia = bpMatch ? Number(bpMatch[2]) : latestReport?.diastolicBp ?? 76;
-                const other = (pd.other_details || {}) as Record<string, unknown>;
-                const bmiVal = pd.bmi ? Number(pd.bmi) : latestReport ? Number(latestReport.bmi) : 23.1;
-                const sleepVal = other.sleep_hours ? Number(other.sleep_hours) : latestReport?.sleepHours ?? 7.2;
-                const cat =
-                  sys >= 140 || dia >= 90
-                    ? "High (Stage 2)"
-                    : sys >= 130 || dia >= 80
-                    ? "High (Stage 1)"
-                    : sys >= 120 && dia < 80
-                    ? "Elevated"
-                    : sys < 90 || dia < 60
-                    ? "Low"
-                    : "Normal";
+                const health = pJson?.health;
+                if (!health) return;
                 setLiveVitals({
-                  systolicBp: sys,
-                  diastolicBp: dia,
-                  bpCategory: cat,
-                  bmi: Number.isFinite(bmiVal) ? bmiVal : 23.1,
-                  sleepHours: Number.isFinite(sleepVal) ? sleepVal : 7.2,
+                  bp: health.bp ? String(health.bp) : undefined,
+                  bmi: Number(health.bmi) || undefined,
+                  sleepHours: Number(health.sleepHours) || undefined,
                 });
               })
               .catch(() => {});
@@ -186,17 +162,14 @@ export default function DashboardPage() {
   const trialExhausted = credits ? credits.availableCredits <= 0 : false;
   const appDownloadUrl = process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL || "https://aethriz.com/download";
 
-  const sysBp = liveVitals?.systolicBp ?? healthReport?.systolicBp ?? 118;
-  const diaBp = liveVitals?.diastolicBp ?? healthReport?.diastolicBp ?? 76;
-  const bpCategory =
-    liveVitals?.bpCategory ??
-    healthReport?.bpCategory ??
-    (sysBp >= 130 || diaBp >= 80 ? "Elevated" : "Normal");
-  const bmiVal = liveVitals?.bmi ?? (healthReport ? Number(healthReport.bmi) : 23.1);
-  const bmiCategory =
-    bmiVal < 18.5 ? "Underweight" : bmiVal < 25 ? "Normal" : bmiVal < 30 ? "Overweight" : "Obese";
-  const sleepHours = liveVitals?.sleepHours ?? healthReport?.sleepHours ?? 7.2;
-  const sleepScore = Math.min(100, Math.max(40, Math.round((sleepHours / 8) * 100)));
+  const bpMatch = liveVitals?.bp?.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+  const sysBp = bpMatch ? Number(bpMatch[1]) : healthReport?.systolicBp;
+  const diaBp = bpMatch ? Number(bpMatch[2]) : healthReport?.diastolicBp;
+  const bpCategory = !sysBp || !diaBp ? undefined : sysBp >= 140 || diaBp >= 90 ? "High (Stage 2)" : sysBp >= 130 || diaBp >= 80 ? "High (Stage 1)" : sysBp < 90 || diaBp < 60 ? "Low" : sysBp >= 120 ? "Elevated" : "Normal";
+  const bmiVal = liveVitals?.bmi ?? (Number(healthReport?.bmi) || undefined);
+  const bmiCategory = bmiVal === undefined ? undefined : bmiVal < 18.5 ? "Underweight" : bmiVal < 25 ? "Normal" : bmiVal < 30 ? "Overweight" : "Obese";
+  const sleepHours = liveVitals?.sleepHours ?? healthReport?.sleepHours;
+  const sleepScore = sleepHours ? Math.min(100, Math.max(40, Math.round((sleepHours / 8) * 100))) : undefined;
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] text-[#1D1F22] pb-16 relative overflow-x-clip">
@@ -570,7 +543,7 @@ export default function DashboardPage() {
           bmiCategory,
           sleepHours,
           sleepScore,
-          overallScore: healthReport?.vitalityScore ?? 84,
+          overallScore: healthReport?.vitalityScore,
         }}
         quickPrompts={[
           "Is my blood pressure normal?",

@@ -1,3 +1,5 @@
+import { changesVerifiedIdentity, VERIFIED_IDENTITY_ERROR } from "@backend/lib/safety";
+import { validateReadings } from "@backend/lib/safety";
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthorizedAdminEmail } from "@backend/lib/adminAuth";
 import { requireAuthUser } from "@backend/lib/authGuard";
@@ -75,7 +77,7 @@ export async function POST(req: NextRequest) {
 
     // Prevent role-escalation switching on an already provisioned account
     const [{ data: existingDbUser }, { data: existingDocCheck }] = await Promise.all([
-      supabaseAdmin.from("users").select("role").eq("id", auth.userId).maybeSingle(),
+      supabaseAdmin.from("users").select("role, status").eq("id", auth.userId).maybeSingle(),
       supabaseAdmin.from("doctor_profiles").select("id").eq("user_id", auth.userId).maybeSingle(),
     ]);
 
@@ -93,6 +95,12 @@ export async function POST(req: NextRequest) {
         { error: "Account role cannot be switched after registration." },
         { status: 403 }
       );
+    }
+
+    // An address already on the account cannot be swapped here: nothing proves the caller owns the new one.
+    const currentEmail = auth.user.email?.toLowerCase();
+    if (currentEmail && currentEmail !== cleanEmail) {
+      return NextResponse.json({ error: "The email on this account cannot be changed here." }, { status: 403 });
     }
 
     // 1. Update Supabase Auth user record with email, phone, password (if provided) & pre-confirm
@@ -158,10 +166,18 @@ export async function POST(req: NextRequest) {
         await supabaseAdmin.auth.admin.updateUserById(userId, authPayload);
 
       if (authUpdateErr) {
-        console.warn("[Sync Credentials] updateUserById warning:", authUpdateErr);
+        console.warn("[Sync Credentials] updateUserById warning:", authUpdateErr.code);
+        return NextResponse.json(
+          { success: false, error: "Your email or password could not be saved. Please try again." },
+          { status: 500 }
+        );
       }
     } catch (authErr) {
       console.warn("[Sync Credentials] Auth update exception:", authErr);
+      return NextResponse.json(
+        { success: false, error: "Your email or password could not be saved. Please try again." },
+        { status: 500 }
+      );
     }
 
     // 2. Synchronize website.users row
@@ -170,7 +186,7 @@ export async function POST(req: NextRequest) {
         id: userId,
         email: cleanEmail,
         role: userRole === "doctor" ? "doctor" : "user",
-        status: "active",
+        status: existingDbUser?.status || "active",
       },
       { onConflict: "id" }
     );
@@ -191,7 +207,7 @@ export async function POST(req: NextRequest) {
       if (doctorProfile && typeof doctorProfile === "object") {
         const { data: existingDoc } = await supabaseAdmin
           .from("doctor_profiles")
-          .select("verification_status, availability")
+          .select("verification_status, availability, name, specialization, registration_no")
           .eq("user_id", userId)
           .maybeSingle();
 
@@ -207,6 +223,16 @@ export async function POST(req: NextRequest) {
           !Array.isArray(existingDoc.availability)
             ? (existingDoc.availability as Record<string, unknown>)
             : {};
+
+        if (
+          changesVerifiedIdentity(existingDoc, {
+            name,
+            specialization: doctorProfile.specialization,
+            registration_no: doctorProfile.registrationNo,
+          })
+        ) {
+          return NextResponse.json({ success: false, error: VERIFIED_IDENTITY_ERROR }, { status: 409 });
+        }
 
         const experienceYears = parseExperienceYears(
           doctorProfile.experienceLabel || doctorProfile.experience
@@ -285,6 +311,9 @@ export async function POST(req: NextRequest) {
             ? Number(profile.weight)
             : null;
 
+        const invalid = validateReadings(profile);
+        if (invalid) return NextResponse.json({ success: false, error: invalid }, { status: 400 });
+
         const otherDetailsObj = {
           diet: profile.diet || "",
           goals: Array.isArray(profile.goals) ? profile.goals : [],
@@ -306,11 +335,7 @@ export async function POST(req: NextRequest) {
               height: parsedHeight && Number.isFinite(parsedHeight) ? parsedHeight : null,
               weight: parsedWeight && Number.isFinite(parsedWeight) ? parsedWeight : null,
               bp: profile.bp ?? null,
-              medical_history:
-                profile.medicalHistory ||
-                (otherDetailsObj.goals.length > 0
-                  ? otherDetailsObj.goals.join(", ")
-                  : null),
+              medical_history: profile.medicalHistory || null,
               allergies: profile.allergies ?? null,
               other_details: JSON.stringify(otherDetailsObj),
               updated_at: new Date().toISOString(),
@@ -350,11 +375,7 @@ export async function POST(req: NextRequest) {
               height: parsedHeight && Number.isFinite(parsedHeight) ? parsedHeight : null,
               weight: parsedWeight && Number.isFinite(parsedWeight) ? parsedWeight : null,
               bp: profile.bp ?? null,
-              medical_history:
-                profile.medicalHistory ||
-                (otherDetailsObj.goals.length > 0
-                  ? otherDetailsObj.goals.join(", ")
-                  : null),
+              medical_history: profile.medicalHistory || null,
               allergies: profile.allergies ?? null,
               other_details: otherDetailsObj,
               updated_at: new Date().toISOString(),

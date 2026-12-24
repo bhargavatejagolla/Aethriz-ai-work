@@ -51,6 +51,8 @@ export interface DoctorRecord {
   consultFee: number;
   clinicFee: number;
   scheduleSlots: string[];
+  daysOff: number[];
+  isAvailable: boolean;
   hasVideo: boolean;
   hasClinic: boolean;
   verificationStatus: string;
@@ -223,7 +225,7 @@ export function formatDoctorRecord(doc: DoctorProfileRow): DoctorRecord {
     experience: doc.experience || 0,
     registrationNo: doc.registration_no || "",
     bio: doc.bio || "",
-    rating: typeof avail.rating === "number" ? avail.rating : 4.9,
+    rating: typeof avail.rating === "number" && Number(avail.reviewCount) > 0 ? avail.rating : 0,
     reviewCount: typeof avail.reviewCount === "number" ? avail.reviewCount : 0,
     languages: langs,
     location: avail.location || avail.hospital || "Teleconsult & Clinic",
@@ -232,6 +234,8 @@ export function formatDoctorRecord(doc: DoctorProfileRow): DoctorRecord {
     scheduleSlots: Array.isArray(avail.scheduleSlots)
       ? avail.scheduleSlots.map(String).filter(Boolean)
       : [],
+    daysOff: Array.isArray(avail.daysOff) ? avail.daysOff.map(Number) : [],
+    isAvailable: avail.isAvailable !== false,
     hasVideo: true,
     hasClinic: Boolean(avail.clinicFee || avail.hospital),
     verificationStatus: doc.verification_status || "pending",
@@ -243,38 +247,15 @@ export function formatDoctorRecord(doc: DoctorProfileRow): DoctorRecord {
  * 2. Fetch doctors dynamically from Supabase doctor_profiles
  * Returns real doctors from DB. If no doctors exist in DB, returns empty array.
  */
-export async function fetchDoctors(options?: {
-  specialty?: string;
-  verifiedOnly?: boolean;
-}): Promise<DoctorRecord[]> {
-  try {
-    let query = supabase
-      .from("doctor_profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
+export async function fetchDoctors(options?: { specialty?: string }): Promise<DoctorRecord[]> {
+  const res = await fetch("/api/doctors", { cache: "no-store" });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.success) throw new Error(json.error || "Unable to load the clinician directory.");
 
-    if (options?.specialty && options.specialty !== "All") {
-      query = query.ilike("specialization", `%${options.specialty}%`);
-    }
-
-    const { data, error } = await query;
-    if (error || !data || data.length === 0) {
-      if (error) console.warn("[Data] fetchDoctors error:", error);
-      return [];
-    }
-
-    const records = data.map(formatDoctorRecord);
-
-    // If verifiedOnly is requested, return strictly verified doctors
-    if (options?.verifiedOnly) {
-      return records.filter((doc) => doc.verificationStatus === "verified");
-    }
-
-    return records.filter((doc) => doc.verificationStatus !== "rejected");
-  } catch (err) {
-    console.warn("[Data] fetchDoctors exception:", err);
-    return [];
-  }
+  const records = json.doctors as DoctorRecord[];
+  const specialty = options?.specialty;
+  if (!specialty || specialty === "All") return records;
+  return records.filter((doc) => doc.specialty.toLowerCase().includes(specialty.toLowerCase()));
 }
 
 /**

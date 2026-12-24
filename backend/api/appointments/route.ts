@@ -1,3 +1,4 @@
+import { availabilityError, overlaps, slotError } from "@backend/lib/booking";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
@@ -136,27 +137,18 @@ export async function POST(req: NextRequest) {
       typeof body.scheduledAt === "string" && body.scheduledAt.trim()
         ? body.scheduledAt.trim()
         : "";
-    const parsedScheduled = new Date(scheduledAt);
-    if (!scheduledAt || Number.isNaN(parsedScheduled.getTime())) {
-      return NextResponse.json(
-        { success: false, error: "Please select a valid consultation date and time." },
-        { status: 400 }
-      );
-    }
-    if (parsedScheduled.getTime() < Date.now() - 5 * 60 * 1000) {
-      return NextResponse.json(
-        { success: false, error: "Cannot book a consultation in the past. Please choose an upcoming slot." },
-        { status: 400 }
-      );
+    const badSlot = slotError(scheduledAt);
+    if (badSlot) {
+      return NextResponse.json({ success: false, error: badSlot }, { status: 400 });
     }
     const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 
     // Resolve UUID doctor_profiles.id and enforce verified status
-    let resolvedDoctor: { id: string; verification_status: string | null } | null = null;
+    let resolvedDoctor: { id: string; verification_status: string | null; availability?: unknown } | null = null;
     if (/^[0-9a-f-]{36}$/i.test(rawDoctorId)) {
       const { data: docById } = await supabaseAdmin
         .from("doctor_profiles")
-        .select("id, verification_status")
+        .select("id, verification_status, availability")
         .or(`id.eq.${rawDoctorId},user_id.eq.${rawDoctorId}`)
         .maybeSingle();
       if (docById?.id) resolvedDoctor = docById;
@@ -165,7 +157,7 @@ export async function POST(req: NextRequest) {
     if (!resolvedDoctor && doctorName) {
       const { data: docByName } = await supabaseAdmin
         .from("doctor_profiles")
-        .select("id, verification_status")
+        .select("id, verification_status, availability")
         .ilike("name", doctorName)
         .limit(1)
         .maybeSingle();
@@ -188,16 +180,19 @@ export async function POST(req: NextRequest) {
 
     const resolvedDoctorId = resolvedDoctor.id;
 
-    // Check duplicate active slot for the same doctor & scheduled time
-    const { data: conflict } = await supabaseAdmin
-      .from("appointments")
-      .select("id, status")
-      .eq("doctor_id", resolvedDoctorId)
-      .eq("appointment_date", scheduledAt)
-      .neq("status", "cancelled")
-      .limit(1);
+    const unavailable = availabilityError(scheduledAt, resolvedDoctor.availability);
+    if (unavailable) {
+      return NextResponse.json({ success: false, error: unavailable }, { status: 409 });
+    }
 
-    if (conflict && conflict.length > 0) {
+    // Refuse any time that overlaps another active visit with the same clinician.
+    const { data: active } = await supabaseAdmin
+      .from("appointments")
+      .select("appointment_date")
+      .eq("doctor_id", resolvedDoctorId)
+      .neq("status", "cancelled");
+
+    if (overlaps(scheduledAt, (active || []).map((a) => a.appointment_date))) {
       return NextResponse.json(
         { success: false, error: "This consultation slot is already booked. Please choose another time." },
         { status: 409 }
@@ -328,6 +323,10 @@ export async function PATCH(req: NextRequest) {
     } else if (action === "join_doctor") {
       meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
     } else if (action === "call_connected") {
+      // Until the doctor admits the patient there is no call to record.
+      if (!meta.roomApprovedAt) {
+        return NextResponse.json({ success: false, error: "The doctor has not admitted you yet." }, { status: 409 });
+      }
       meta.callStartedAt = meta.callStartedAt || nowIso;
       if (isAppointmentPatient) meta.patientJoinedAt = meta.patientJoinedAt || nowIso;
       if (isAssignedVerifiedDoctor) meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
@@ -361,9 +360,7 @@ export async function PATCH(req: NextRequest) {
         );
       }
       const isMeetingDone =
-        existing.status === "completed" ||
-        Boolean(meta.callStartedAt) ||
-        Boolean(meta.callEndedAt);
+        existing.status === "completed" || Boolean(meta.roomApprovedAt && meta.callStartedAt);
       if (!isMeetingDone) {
         return NextResponse.json(
           {
@@ -439,23 +436,36 @@ export async function PATCH(req: NextRequest) {
     } else if (action === "reschedule") {
       const newScheduledAt =
         typeof body.newScheduledAt === "string" ? body.newScheduledAt.trim() : "";
-      if (!newScheduledAt || Number.isNaN(new Date(newScheduledAt).getTime())) {
+      if (existing.status === "cancelled" || existing.status === "completed") {
         return NextResponse.json(
-          { success: false, error: "Valid newScheduledAt timestamp is required." },
-          { status: 400 }
+          { success: false, error: "This visit is closed. Please book a new consultation." },
+          { status: 409 }
         );
       }
+      const badSlot = slotError(newScheduledAt);
+      if (badSlot) {
+        return NextResponse.json({ success: false, error: badSlot }, { status: 400 });
+      }
 
-      const { data: conflict } = await supabaseAdmin
+      const { data: visitDoctor } = await supabaseAdmin
+        .from("doctor_profiles")
+        .select("availability")
+        .or(`id.eq.${existing.doctor_id},user_id.eq.${existing.doctor_id}`)
+        .maybeSingle();
+      // A pause stops new bookings; existing visits can still move to a working day.
+      const dayOff = availabilityError(newScheduledAt, { ...(visitDoctor?.availability as object), isAvailable: true });
+      if (dayOff) {
+        return NextResponse.json({ success: false, error: dayOff }, { status: 409 });
+      }
+
+      const { data: active } = await supabaseAdmin
         .from("appointments")
-        .select("id")
+        .select("appointment_date")
         .eq("doctor_id", existing.doctor_id)
-        .eq("appointment_date", newScheduledAt)
         .neq("id", appointmentId)
-        .neq("status", "cancelled")
-        .limit(1);
+        .neq("status", "cancelled");
 
-      if (conflict && conflict.length > 0) {
+      if (overlaps(newScheduledAt, (active || []).map((a) => a.appointment_date))) {
         return NextResponse.json(
           { success: false, error: "This slot is already booked. Please choose another time." },
           { status: 409 }
@@ -465,12 +475,11 @@ export async function PATCH(req: NextRequest) {
       const wasPatientMissed =
         meta.missedBy === "patient" ||
         (Boolean(meta.doctorJoinedAt) && !meta.patientJoinedAt);
-      const finePaid = isAppointmentPatient && wasPatientMissed ? PATIENT_MISSED_FINE_INR : 0;
+      const fineDue = isAppointmentPatient && wasPatientMissed ? PATIENT_MISSED_FINE_INR : 0;
 
       const nextNotes = serializeAppointmentNotes(cleanNotes, {
         rescheduledFrom: existing.appointment_date,
-        finePaidInr: finePaid > 0 ? finePaid : meta.finePaidInr,
-        finePaidAt: finePaid > 0 ? nowIso : meta.finePaidAt,
+        fineDueInr: fineDue > 0 ? fineDue : meta.fineDueInr,
       });
 
       const { data: updated, error: updateErr } = await supabaseAdmin
@@ -500,7 +509,7 @@ export async function PATCH(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        finePaidInr: finePaid,
+        fineDueInr: fineDue,
         appointment: updated,
       });
     } else {
@@ -587,7 +596,7 @@ export async function PATCH(req: NextRequest) {
                     reviewCount
                   ).toFixed(1)
                 )
-              : 4.9;
+              : 0;
 
           const publicEntries = ratedEntries
             .filter((item) => item.sharePublicly && item.feedback.length > 0)

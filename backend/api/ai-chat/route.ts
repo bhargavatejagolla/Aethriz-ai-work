@@ -1,9 +1,11 @@
+import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getSupabasePublishableKey, getSupabaseUrl, WEBSITE_DB_SCHEMA } from "@backend/lib/supabase/config";
 import { createClient } from "@supabase/supabase-js";
 import { resolveAiLanguage } from "@backend/lib/aiLanguage";
 import { askGemini, askGeminiInLanguage } from "@backend/lib/gemini";
+import { EMERGENCY_REPLY, isEmergencyMessage, vitalsSeverity } from "@backend/lib/safety";
 
 interface HealthContext {
   age?: number;
@@ -121,16 +123,22 @@ function buildClinicianPatientSummary(p: ClinicianPatientPayload): {
 
   const allergyLine = p.allergies?.trim()
     ? `Allergies: ${p.allergies.trim()}.`
-    : "No documented allergies.";
+    : "Allergy status not recorded.";
   const historyLine = p.medicalHistory?.trim()
     ? `History: ${p.medicalHistory.trim()}.`
-    : "No major past medical history recorded.";
+    : "Medical history not recorded.";
   const vitalsLine = vitals.length > 0 ? vitals.join(" · ") : "No recent vitals recorded";
 
   return {
     reply: `Clinical Summary for ${name}${demo ? ` (${demo})` : ""}: Vitals — ${vitalsLine}. ${allergyLine} ${historyLine}`,
     actionTips: [
-      flags.length > 0 ? `Key clinical flags: ${flags.join("; ")}` : "Vitals within stable baseline parameters",
+      flags.length > 0
+        ? `Key clinical flags: ${flags.join("; ")}`
+        : vitalsSeverity({ bp: p.bp, bloodSugar: p.bloodSugar }) === "Optimal"
+          ? "Recorded blood pressure and sugar show no flags"
+          : vitalsSeverity({ bp: p.bp, bloodSugar: p.bloodSugar }) === "Unknown"
+            ? "No blood pressure or sugar recorded — stability cannot be assessed"
+            : "Review the recorded readings: some are outside the usual range",
       p.allergies?.trim()
         ? `Verify allergy precautions (${p.allergies.trim()}) prior to prescribing`
         : "Confirm allergy status verbally during consultation",
@@ -255,6 +263,10 @@ export async function POST(req: NextRequest) {
 
     if (mode === "patient_doctor_match") {
       const report = (body?.report || {}) as Record<string, unknown>;
+      // Readings leave for the AI provider only when the patient has asked for it.
+      if (body?.useAi !== true) {
+        return NextResponse.json({ recommendedSpecialty: matchSpecialtyByRules(report), reason: null, source: "rules" });
+      }
       const match = await askGeminiInLanguage({
         system: `You are AETHRIZ Care Navigator. Based on the patient's health analysis and vitals, suggest ONE best-fit specialist from strictly this list: ${JSON.stringify(DOCTOR_SPECIALTIES)}. Return ONLY valid JSON: {"recommendedSpecialty": string, "reason": string}. Copy "recommendedSpecialty" from the list in English. Keep "reason" to 1-2 clear, empathetic sentences referencing their actual numbers/goals, and note it is only a suggestion.`,
         user: `Patient health analysis: ${JSON.stringify(report)}`,
@@ -313,6 +325,15 @@ export async function POST(req: NextRequest) {
 
     if (!message) {
       return NextResponse.json({ error: "Message is required." }, { status: 400 });
+    }
+
+    // Answered by fixed wording before any lookup or AI call, so an outage can never hide it.
+    if (isEmergencyMessage(message)) {
+      return NextResponse.json({ reply: EMERGENCY_REPLY, actionTips: [], language: "en", emergency: true });
+    }
+
+    if (rateLimited(`ai-chat:${clientIp(req)}`, 60, 10 * 60_000)) {
+      return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 429 });
     }
 
     const personalSuggestion = await resolvePersonalSuggestion(

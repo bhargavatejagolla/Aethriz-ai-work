@@ -7,8 +7,9 @@ Deno.serve(async (req: Request) => {
 
   const rawBody = await req.text();
   const signature = req.headers.get("x-razorpay-signature") || "";
-  const webhookSecret =
-    Deno.env.get("RAZORPAY_WEBHOOK_SECRET")?.trim() || "aethriz_test_webhook_secret";
+  // A built-in fallback secret would let anyone forge a "payment captured" event.
+  const webhookSecret = Deno.env.get("RAZORPAY_WEBHOOK_SECRET")?.trim();
+  if (!webhookSecret) return jsonResponse({ error: "Webhook is not configured." }, 503);
 
   const expected = await hmacSha256Hex(webhookSecret, rawBody);
   if (!signature || !timingSafeEqualHex(signature, expected)) {
@@ -30,8 +31,6 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: true, duplicate: true });
   }
 
-  await admin.from("webhook_events").insert({ event_id: eventId, event_type: eventType });
-
   const paymentEntity = event?.payload?.payment?.entity;
   const orderId = paymentEntity?.order_id;
   const paymentId = paymentEntity?.id;
@@ -45,11 +44,13 @@ Deno.serve(async (req: Request) => {
 
     if (tx) {
       if (eventType === "payment.captured" && paymentId) {
-        await admin.rpc("activate_subscription_payment", {
+        const { error: activationError } = await admin.rpc("activate_subscription_payment", {
           p_user_id: tx.user_id,
           p_order_id: orderId,
           p_payment_id: paymentId,
         });
+        // Not recorded as handled, so the gateway's retry runs the activation again.
+        if (activationError) return jsonResponse({ error: "Activation failed." }, 500);
       } else if (eventType === "payment.failed") {
         await admin
           .from("payment_transactions")
@@ -59,5 +60,6 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  await admin.from("webhook_events").insert({ event_id: eventId, event_type: eventType });
   return jsonResponse({ ok: true });
 });

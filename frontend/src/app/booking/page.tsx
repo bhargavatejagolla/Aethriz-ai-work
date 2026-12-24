@@ -1,5 +1,6 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
 import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useEffect, Suspense, useMemo } from "react";
 import Link from "next/link";
@@ -32,6 +33,8 @@ interface DoctorSummary {
   videoFee: number;
   clinicFee: number;
   scheduleSlots?: string[];
+  daysOff?: number[];
+  isAvailable?: boolean;
   clinicArea: string;
   isAiMatch: boolean;
 }
@@ -116,7 +119,8 @@ function toSlotKey(dateInput: Date | string): string {
 function getSlotsForDay(
   day: CalendarDay,
   bookedKeys: Set<string>,
-  customSlots?: string[]
+  customSlots?: string[],
+  closed = false
 ): {
   morning: SlotTime[];
   afternoon: SlotTime[];
@@ -146,7 +150,7 @@ function getSlotsForDay(
       const isBooked = key ? bookedKeys.has(key) : false;
       return {
         time,
-        available: !isPast && !isBooked,
+        available: !closed && !isPast && !isBooked,
       };
     });
   return {
@@ -208,6 +212,8 @@ function BookingPageContent() {
   const [discussNotes, setDiscussNotes] = useState("");
   const [shareHealthSummary, setShareHealthSummary] = useState(true);
   const [showDoctorPicker, setShowDoctorPicker] = useState(false);
+  const [pickedByUser, setPickedByUser] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const [bookedSlotKeys, setBookedSlotKeys] = useState<Set<string>>(new Set());
   const [bookingError, setBookingError] = useState<string>("");
@@ -249,7 +255,7 @@ function BookingPageContent() {
   const [syncedWith, setSyncedWith] = useState({ booking: activeBooking, doctors: doctorsList });
   if (syncedWith.booking !== activeBooking || syncedWith.doctors !== doctorsList) {
     setSyncedWith({ booking: activeBooking, doctors: doctorsList });
-    if (activeBooking?.doctorId && doctorsList.some((d) => d.id === activeBooking.doctorId)) {
+    if (!paramDoctorId && !pickedByUser && activeBooking?.doctorId && doctorsList.some((d) => d.id === activeBooking.doctorId)) {
       setSelectedDoctorId(activeBooking.doctorId);
       setShowDoctorPicker(false);
     }
@@ -268,9 +274,11 @@ function BookingPageContent() {
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success && Array.isArray(json.appointments)) {
         setMyBookings(json.appointments);
+      } else {
+        setLoadFailed(true);
       }
     } catch {
-      // ignore network error
+      setLoadFailed(true);
     } finally {
       setLoadingMyBookings(false);
     }
@@ -305,7 +313,7 @@ function BookingPageContent() {
   }, [selectedDoctorId, doctorsList]);
 
   useEffect(() => {
-    fetchDoctors({ verifiedOnly: true })
+    fetchDoctors()
       .then((liveDocs: DoctorRecord[]) => {
         const mapped: DoctorSummary[] = (liveDocs || []).map((d) => {
           const initials =
@@ -322,7 +330,7 @@ function BookingPageContent() {
             name: d.name,
             specialty: d.specialty || "General Physician",
             experienceYears: d.experience || 0,
-            rating: d.rating || 4.9,
+            rating: d.rating || 0,
             reviewCount: d.reviewCount || 0,
             initials,
             avatarBg: "bg-gradient-to-br from-[#FFE5E8] to-[#FFD2D7]",
@@ -331,6 +339,8 @@ function BookingPageContent() {
             videoFee: d.consultFee ?? 800,
             clinicFee: d.clinicFee ?? (d.consultFee ?? 800) + 200,
             scheduleSlots: Array.isArray(d.scheduleSlots) ? d.scheduleSlots : [],
+            daysOff: d.daysOff,
+            isAvailable: d.isAvailable,
             clinicArea: d.location || "Bengaluru",
             isAiMatch: true,
           };
@@ -340,7 +350,7 @@ function BookingPageContent() {
           setSelectedDoctorId(mapped[0].id);
         }
       })
-      .catch(() => setDoctorsList([]))
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoadingDoctors(false));
   }, [paramDoctorId]);
 
@@ -366,9 +376,13 @@ function BookingPageContent() {
     );
   }, [doctorsList, selectedDoctorId, loadingDoctors, t]);
 
+  const closed =
+    doctor.isAvailable === false ||
+    (doctor.daysOff || []).includes(new Date(`${selectedDate.isoDate}T00:00:00`).getDay());
+
   const slotsForSelectedDate = useMemo(
-    () => getSlotsForDay(selectedDate, bookedSlotKeys, doctor.scheduleSlots),
-    [selectedDate, bookedSlotKeys, doctor.scheduleSlots]
+    () => getSlotsForDay(selectedDate, bookedSlotKeys, doctor.scheduleSlots, closed),
+    [selectedDate, bookedSlotKeys, doctor.scheduleSlots, closed]
   );
 
   const selectedDateLabel = formatDate(`${selectedDate.isoDate}T00:00`, { weekday: "short", day: "numeric", month: "short" });
@@ -471,7 +485,9 @@ function BookingPageContent() {
         </div>
 
         {/* ============ MY BOOKED CONSULTATIONS (SHOWN ONLY WHEN A MEETING IS SCHEDULED) ============ */}
-        {activeBooking && (() => {
+        {loadFailed && <LoadError />}
+
+        {myBookings.length > 0 && (() => {
           const activeList = myBookings
             .filter((b) => b.status === "confirmed" || b.status === "pending")
             .sort(
@@ -581,10 +597,10 @@ function BookingPageContent() {
                             })()}
                             {(() => {
                               const parsedMeta = parseAppointmentNotes(b.notes).meta;
+                              // Same rule as the server: an admitted call, or a visit the doctor completed.
                               const canReview =
                                 b.status === "completed" ||
-                                Boolean(parsedMeta.callStartedAt) ||
-                                Boolean(parsedMeta.callEndedAt);
+                                Boolean(parsedMeta.roomApprovedAt && parsedMeta.callStartedAt);
                               if (!canReview || b.status === "cancelled") return null;
                               const hasRated = typeof parsedMeta.patientRating === "number";
                               return (
@@ -677,7 +693,7 @@ function BookingPageContent() {
                   <div className="flex flex-wrap items-center gap-2 mt-1.5">
                     <span className="text-xs font-semibold text-[#1D1F22] flex items-center gap-1">
                       <span className="text-amber-500">★</span>
-                      <span>{doctor.rating} · {t("doc.reviews", { n: doctor.reviewCount })}</span>
+                      <span>{doctor.rating || "New"} · {t("doc.reviews", { n: doctor.reviewCount })}</span>
                     </span>
                   </div>
                 </div>
@@ -706,6 +722,7 @@ function BookingPageContent() {
                       type="button"
                       onClick={() => {
                         setSelectedDoctorId(doc.id);
+                        setPickedByUser(true);
                         setShowDoctorPicker(false);
                       }}
                       className={`text-left p-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${

@@ -24,11 +24,26 @@ export default function LoginPage() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
   const [otpNotice, setOtpNotice] = useState("");
   const [showResetHelp, setShowResetHelp] = useState(false);
+  const [resetMessage, setResetMessage] = useState<"login.reset_email" | "login.reset_sent" | "login.reset_unavailable">("login.reset_email");
+
+  const handleForgotPassword = async () => {
+    const address = email.trim().toLowerCase();
+    const client = getSupabaseClient();
+    setShowResetHelp(true);
+    if (!address.includes("@") || !client) {
+      setResetMessage("login.reset_email");
+      return;
+    }
+    const { error } = await client.auth.resetPasswordForEmail(address, {
+      redirectTo: `${window.location.origin}/auth/reset`,
+    });
+    // The same answer whether or not an account exists, so addresses cannot be probed.
+    setResetMessage(error ? "login.reset_unavailable" : "login.reset_sent");
+  };
   const [errorMsg, setErrorMsg] = useState("");
   const [successRole, setSuccessRole] = useState<string | null>(null);
 
@@ -529,8 +544,7 @@ export default function LoginPage() {
                         <label htmlFor="login-password" className="block text-xs font-medium text-[#475569]">{t("common.password")}</label>
                         <button
                           type="button"
-                          aria-expanded={showResetHelp}
-                          onClick={() => setShowResetHelp((shown) => !shown)}
+                          onClick={() => void handleForgotPassword()}
                           className="tap inline-flex items-center text-xs font-medium text-[#C8161F] hover:underline"
                         >
                           {t("login.forgot")}
@@ -538,7 +552,7 @@ export default function LoginPage() {
                       </div>
                       {showResetHelp && (
                         <p role="status" className="mb-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                          {t("login.reset_unavailable")}
+                          {t(resetMessage)}
                         </p>
                       )}
                       <div className="relative">
@@ -593,6 +607,7 @@ export default function LoginPage() {
                         </span>
                         <input
                           type="tel"
+                          aria-label="Mobile number"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="98765 43210"
@@ -632,21 +647,6 @@ export default function LoginPage() {
                     </div>
                   </>
                 )}
-
-                {/* Keep me signed in */}
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="remember"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    suppressHydrationWarning
-                    className="w-4 h-4 rounded text-[#E3202B] focus:ring-[#E3202B] border-slate-300 cursor-pointer"
-                  />
-                  <label htmlFor="remember" className="tap flex items-center text-xs text-[#586577] cursor-pointer">
-                    {t("login.keep")}
-                  </label>
-                </div>
 
                 {/* Error Banner */}
                 {errorMsg && (

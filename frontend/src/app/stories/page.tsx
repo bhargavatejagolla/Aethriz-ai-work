@@ -223,7 +223,7 @@ export default function HealthStoriesPage() {
       })
       .catch(() => {});
 
-    fetchDoctors({ verifiedOnly: true })
+    fetchDoctors()
       .then((docs) => {
         if (!active || !Array.isArray(docs)) return;
         setVerifiedDoctors(
@@ -476,6 +476,7 @@ export default function HealthStoriesPage() {
             </div>
             <input
               type="text"
+              aria-label="Search stories"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search articles, biomarkers, topics or experiences..."
@@ -733,6 +734,13 @@ export default function HealthStoriesPage() {
                     <article
                       key={article.id}
                       onClick={() => setActiveArticle(article)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                        e.preventDefault();
+                        setActiveArticle(article);
+                      }}
                       className="py-6 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_136px] gap-4 sm:gap-5 items-start group cursor-pointer"
                     >
                       <div className="min-w-0 space-y-2.5">
@@ -943,6 +951,13 @@ export default function HealthStoriesPage() {
             <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-[#475569] flex items-center gap-1">
               ✓ Moderated
             </span>
+            <button
+              type="button"
+              onClick={() => setIsShareModalOpen(true)}
+              className="px-4 py-2 rounded-full bg-[#1D1F22] hover:bg-black text-white text-xs font-semibold cursor-pointer"
+            >
+              Share your journey
+            </button>
           </div>
 
           {/* Medical Advice Disclaimer Callout */}
@@ -976,6 +991,13 @@ export default function HealthStoriesPage() {
                     <div
                       key={story.id}
                       onClick={() => setActiveArticle(story)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                        e.preventDefault();
+                        setActiveArticle(story);
+                      }}
                       className="bg-white rounded-[26px] p-5 border border-slate-200/80 shadow-[0_10px_25px_rgba(29,31,34,0.03)] space-y-3 flex flex-col justify-between cursor-pointer hover:border-rose-200 transition-colors"
                     >
                       <div className="space-y-3">
@@ -1097,10 +1119,6 @@ export default function HealthStoriesPage() {
               ))}
             </div>
 
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-1">
-              <p className="font-bold">Clinical Takeaway:</p>
-              <p>Small, regular adjustments in dietary sequence and light mobility outperform severe restrictive diets over 6 to 12-month clinical biomarkers.</p>
-            </div>
 
             <div className="flex items-center justify-between pt-2">
               <button

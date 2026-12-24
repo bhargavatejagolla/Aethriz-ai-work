@@ -1,3 +1,5 @@
+import { keepVisitRecord } from "@backend/lib/booking";
+import { vitalsSeverity } from "@backend/lib/safety";
 import { NextRequest, NextResponse } from "next/server";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 import { requireDoctor } from "@backend/lib/authGuard";
@@ -54,19 +56,9 @@ function getInitials(name: string): string {
   return parts.map((p) => p[0]).join("").toUpperCase().slice(0, 2);
 }
 
-function deriveSeverity(p: PatientRow): "Attention" | "Watch" | "Optimal" {
-  const bpStr = String(p.bp || "");
-  const bpMatch = bpStr.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
-  const sys = bpMatch ? parseInt(bpMatch[1], 10) : 0;
-  const dia = bpMatch ? parseInt(bpMatch[2], 10) : 0;
+function deriveSeverity(p: PatientRow) {
   const other = (p.other_details && typeof p.other_details === "object" ? p.other_details : {}) as Record<string, unknown>;
-  const hba1c = Number(other.hba1c || 0);
-
-  if (sys >= 140 || dia >= 90 || hba1c >= 6.5) return "Attention";
-  if (sys >= 130 || dia >= 85 || hba1c >= 5.7 || (p.medical_history && p.medical_history.trim().length > 0)) {
-    return "Watch";
-  }
-  return "Optimal";
+  return vitalsSeverity({ bp: p.bp, bloodSugar: other.bloodSugar, hba1c: other.hba1c, medicalHistory: p.medical_history });
 }
 
 function formatPatient(p: PatientRow, appointmentCount = 0, lastAppointmentAt: string | null = null) {
@@ -165,6 +157,7 @@ export async function GET(req: NextRequest) {
               verificationStatus: doctor.verification_status,
               videoFee: typeof unverifiedAvail.videoFee === "number" ? unverifiedAvail.videoFee : 800,
               clinicFee: typeof unverifiedAvail.clinicFee === "number" ? unverifiedAvail.clinicFee : 1000,
+              daysOff: Array.isArray(unverifiedAvail.daysOff) ? unverifiedAvail.daysOff : [],
               scheduleSlots: Array.isArray(unverifiedAvail.scheduleSlots)
                 ? unverifiedAvail.scheduleSlots.map(String)
                 : [],
@@ -332,8 +325,12 @@ export async function GET(req: NextRequest) {
 
     // Track appointment counts per patient
     const apptStatsByPatient = new Map<string, { count: number; latest: string | null }>();
+    // A cancelled booking alone gives a doctor no access to the patient's record.
+    const activeIds = new Set(rawAppts.filter((a) => a.status !== "cancelled").map((a) => a.patient_id));
     const appointments = rawAppts.map((a) => {
-      const p = patientByUserId.get(a.patient_id) || patientById.get(a.patient_id) || null;
+      const p = activeIds.has(a.patient_id)
+        ? patientByUserId.get(a.patient_id) || patientById.get(a.patient_id) || null
+        : null;
       const key = p?.user_id || a.patient_id;
       const prev = apptStatsByPatient.get(key) || { count: 0, latest: null };
       apptStatsByPatient.set(key, {
@@ -372,13 +369,18 @@ export async function GET(req: NextRequest) {
           bp: "",
           medicalHistory: "",
           allergies: "",
-          severity: "Optimal" as const,
+          severity: "Unknown" as const,
         },
       };
     });
 
     // Patients who have booked with this doctor
-    const consultPatientIds = new Set(Array.from(apptStatsByPatient.keys()));
+    const consultPatientIds = new Set(
+      Array.from(apptStatsByPatient.keys()).filter((key) => {
+        const userId = patientByUserId.get(key)?.user_id ?? patientById.get(key)?.user_id ?? key;
+        return activeIds.has(userId) || activeIds.has(key);
+      })
+    );
     const consultPatients = Array.from(consultPatientIds)
       .map((uid) => {
         const p = patientByUserId.get(uid) || patientById.get(uid);
@@ -429,6 +431,7 @@ export async function GET(req: NextRequest) {
             verificationStatus: doctor.verification_status,
             videoFee: typeof verifiedAvail.videoFee === "number" ? verifiedAvail.videoFee : 800,
             clinicFee: typeof verifiedAvail.clinicFee === "number" ? verifiedAvail.clinicFee : 1000,
+            daysOff: Array.isArray(verifiedAvail.daysOff) ? verifiedAvail.daysOff : [],
             scheduleSlots: Array.isArray(verifiedAvail.scheduleSlots)
               ? verifiedAvail.scheduleSlots.map(String)
               : [],
@@ -504,6 +507,19 @@ export async function PATCH(req: NextRequest) {
         { success: false, error: "No valid appointment updates provided." },
         { status: 400 }
       );
+    }
+
+    if (typeof updates.notes === "string") {
+      const { data: current, error: readErr } = await supabaseAdmin
+        .from("appointments")
+        .select("notes")
+        .eq("id", appointmentId)
+        .in("doctor_id", doctorIds)
+        .maybeSingle();
+      if (readErr) {
+        return NextResponse.json({ success: false, error: "Unable to save notes. Please try again." }, { status: 500 });
+      }
+      updates.notes = keepVisitRecord(current?.notes ?? null, updates.notes);
     }
 
     const { data: updated, error } = await supabaseAdmin

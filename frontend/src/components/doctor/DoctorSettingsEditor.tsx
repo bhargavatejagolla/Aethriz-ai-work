@@ -31,6 +31,8 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [form, setForm] = useState<DoctorSettingsData>({
@@ -52,6 +54,11 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
     verificationStatus: "pending",
     profileImage: null,
   });
+
+  // The message sits at the top of a long form; on a phone it is out of sight from the Save button.
+  useEffect(() => {
+    if (notice) noticeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [notice]);
 
   const showNotice = (type: "success" | "error", text: string) => {
     setNotice({ type, text });
@@ -110,6 +117,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
           verificationStatus: String(d.verificationStatus || "pending"),
           profileImage: typeof d.profileImage === "string" && d.profileImage ? d.profileImage : null,
         });
+        setLoaded(true);
       } catch {
         if (active) showNotice("error", "Failed to connect to database.");
       } finally {
@@ -204,6 +212,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!loaded) return;
     if (!form.name.trim()) {
       showNotice("error", "Full name is required.");
       return;
@@ -327,6 +336,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
 
         {notice && (
           <div
+            ref={noticeRef}
             className={`rounded-2xl px-4 py-3 text-xs font-semibold flex items-center gap-2 border ${
               notice.type === "success"
                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -577,7 +587,7 @@ export default function DoctorSettingsEditor({ lookupId }: { lookupId?: string }
             <div className="flex items-center justify-end gap-3">
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || !loaded}
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#E3202B] hover:bg-[#C8161F] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
               >
                 {saving ? (

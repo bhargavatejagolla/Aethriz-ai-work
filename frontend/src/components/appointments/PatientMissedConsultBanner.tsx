@@ -150,7 +150,7 @@ export default function PatientMissedConsultBanner({
         nowMs,
       }),
     }))
-    .filter((item) => item.evalInfo.isMissed);
+    .filter((item) => item.evalInfo.isMissed && item.appt.type !== "offline");
 
   const activeConsults = appointments.filter((appt) => {
     if (appt.status === "completed" || appt.status === "cancelled") return false;
@@ -160,6 +160,8 @@ export default function PatientMissedConsultBanner({
       notes: appt.notes,
       nowMs,
     });
+    // A past in-clinic visit leaves the list after two hours; its attendance is not tracked here.
+    if (appt.type === "offline") return evalInfo.minutesPastScheduled < 120;
     return !evalInfo.isMissed;
   });
 
@@ -315,7 +317,7 @@ export default function PatientMissedConsultBanner({
         });
         const meetingStarted = new Date(appt.scheduledAt).getTime() <= nowMs;
         const canJoin =
-          !evalInfo.patientJoined && evalInfo.minutesPastScheduled >= -JOIN_EARLY_MINUTES;
+          appt.type !== "offline" && !evalInfo.patientJoined && evalInfo.minutesPastScheduled >= -JOIN_EARLY_MINUTES;
 
         return (
           <div
@@ -330,12 +332,12 @@ export default function PatientMissedConsultBanner({
                 <p className="text-xs font-bold text-[#1D1F22]">
                   {evalInfo.doctorJoined
                     ? t("miss.waiting", { doctor: appt.doctorName })
-                    : t("miss.active", { doctor: appt.doctorName })}
+                    : meetingStarted
+                      ? t("miss.active", { doctor: appt.doctorName })
+                      : `${t("dash.upcoming")} — ${appt.doctorName}`}
                 </p>
                 <p className="text-[11px] text-[#545B61]">
-                  {meetingStarted
-                    ? t("miss.started")
-                    : t("miss.not_started")}
+                  {meetingStarted && appt.type !== "offline" ? t("miss.started") : null}
                 </p>
               </div>
             </div>
@@ -351,7 +353,7 @@ export default function PatientMissedConsultBanner({
               )}
               <button
                 type="button"
-                disabled={!meetingStarted || submitting}
+                disabled={submitting}
                 onClick={() =>
                   setRescheduleTarget({
                     appt,
@@ -365,24 +367,16 @@ export default function PatientMissedConsultBanner({
                     },
                   })
                 }
-                title={
-                  meetingStarted
-                    ? t("miss.resched")
-                    : t("miss.not_started")
-                }
+                title={t("miss.resched")}
                 className="px-3.5 py-2 rounded-full bg-white border border-slate-200 text-[#1D1F22] text-xs font-semibold hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {t("miss.resched")}
               </button>
               <button
                 type="button"
-                disabled={!meetingStarted || submitting}
+                disabled={submitting}
                 onClick={() => handleCancelConsult(appt.id, appt.doctorName)}
-                title={
-                  meetingStarted
-                    ? t("miss.cancel")
-                    : t("miss.not_started")
-                }
+                title={t("miss.cancel")}
                 className="px-3.5 py-2 rounded-full bg-rose-50 border border-rose-200 text-[#C8161F] text-xs font-semibold hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {t("miss.cancel")}

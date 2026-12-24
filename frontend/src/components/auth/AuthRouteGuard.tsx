@@ -66,7 +66,6 @@ const PATIENT_ROUTES = [
 
 const ADMIN_ROLES: UserRole[] = ["admin"];
 const DOCTOR_ROLES: UserRole[] = ["doctor"];
-const NURSE_ROLES: UserRole[] = ["nurse", "doctor", "admin"];
 const PATIENT_ROLES: UserRole[] = ["patient"];
 
 function getRequiredRoles(pathname: string): UserRole[] | null {
@@ -81,9 +80,6 @@ function getRequiredRoles(pathname: string): UserRole[] | null {
   if (pathname === "/doctor-portal" || pathname === "/doctor" || pathname.startsWith("/doctor/")) {
     return DOCTOR_ROLES;
   }
-  if (pathname === "/nurse-queue" || pathname.startsWith("/nurse-queue/")) {
-    return NURSE_ROLES;
-  }
   if (PATIENT_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`))) {
     return PATIENT_ROLES;
   }
@@ -96,8 +92,6 @@ function getRoleHome(role: UserRole): string {
       return "/admin";
     case "doctor":
       return "/doctor-portal";
-    case "nurse":
-      return "/nurse-queue";
     case "patient":
     default:
       return "/dashboard";

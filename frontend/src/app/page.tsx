@@ -1062,100 +1062,11 @@ AETHRIZ turns your{" "}
               />
               <div className="ae-ring absolute w-[360px] h-[360px] rounded-full border border-dashed border-[#FF6B6F]/35" />
 
-              {/* Latency Tag */}
-              <div
-                className="ae-float-c absolute right-0 bottom-9 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/10 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] text-xs text-[#E6E8EB] whitespace-nowrap"
-                style={{
-                  backdropFilter: "blur(12px)",
-                  WebkitBackdropFilter: "blur(12px)",
-                }}
-              >
-                <span className="ae-pulse w-1.5 h-1.5 rounded-full bg-[#FF4A51]" />
-                Model inference · 40ms
-              </div>
             </div>
           </div>
 
-          {/* 3 Metrics Cards */}
-          <div className="relative mt-14 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="ae-lift p-7 rounded-3xl bg-white/5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
-              <svg
-                aria-hidden="true"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#FF6B6F"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <circle cx="12" cy="12" r="5" />
-                <circle cx="12" cy="12" r="1.2" fill="#FF6B6F" />
-              </svg>
-              <div
-                className="mt-5 font-light text-[60px] leading-none tracking-tight text-white"
-                style={{ fontFamily: "'Inter Tight', sans-serif" }}
-              >
-                98.9<span className="text-[30px] text-[#FF6B6F]">%</span>
-              </div>
-              <div className="mt-3 text-sm text-[#C3C7CC]">
-                model accuracy<sup>1</sup>
-              </div>
-            </div>
-
-            <div className="ae-lift p-7 rounded-3xl bg-white/5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
-              <svg
-                aria-hidden="true"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#FF6B6F"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
-              </svg>
-              <div
-                className="mt-5 font-light text-[60px] leading-none tracking-tight text-white"
-                style={{ fontFamily: "'Inter Tight', sans-serif" }}
-              >
-                7
-              </div>
-              <div className="mt-3 text-sm text-[#C3C7CC]">{t("lang.launch_group")}</div>
-            </div>
-
-            <div className="ae-lift p-7 rounded-3xl bg-white/5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
-              <svg
-                aria-hidden="true"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#FF6B6F"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
-              </svg>
-              <div
-                className="mt-5 font-light text-[60px] leading-none tracking-tight text-white"
-                style={{ fontFamily: "'Inter Tight', sans-serif" }}
-              >
-                40<span className="text-[30px] text-[#FF6B6F]">ms</span>
-              </div>
-              <div className="mt-3 text-sm text-[#C3C7CC]">inference latency</div>
-            </div>
-          </div>
-
-          <p className="relative mt-7 text-xs text-[#8D9298]">
-            1. Reported accuracy of up to 98.9% in applicable validated model
-            evaluations.
+          <p className="relative mt-10 text-center text-sm text-[#C3C7CC]">
+            <span className="text-2xl font-light text-white">7</span> {t("lang.launch_group")}
           </p>
         </div>
       </section>
@@ -1907,8 +1818,8 @@ AETHRIZ turns your{" "}
           {[
             {
               num: "01",
-              title: "Scan",
-              desc: "Upload or scan your health reports. We structure them so AI can understand.",
+              title: "Enter",
+              desc: "Enter your readings and symptoms. We structure them so AI can understand.",
               renderIcon: (isActive: boolean) => (
                 <div className="relative flex items-center justify-center">
                   <svg
@@ -2078,6 +1989,13 @@ AETHRIZ turns your{" "}
                 onMouseEnter={() => setHoveredStep(idx)}
                 onMouseLeave={() => setHoveredStep(null)}
                 onClick={() => setActiveStep(idx)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault();
+                  setActiveStep(idx);
+                }}
                 className={`ae-lift relative overflow-hidden rounded-[28px] p-6 min-h-[260px] flex flex-col justify-between cursor-pointer transition-all duration-300 ${
                   isActive
                     ? "text-white shadow-2xl -translate-y-2.5 scale-[1.02] border border-white/10"
@@ -2786,98 +2704,6 @@ Join the future of
             </Link>
           </div>
 
-          <nav
-            aria-label="Social"
-            className="mt-16 sm:mt-24 flex flex-wrap justify-center gap-x-10 sm:gap-x-16 gap-y-4 text-lg font-medium tracking-tight text-[#0E0F11]"
-            style={{ fontFamily: "'Inter Tight', sans-serif" }}
-          >
-            <a
-              href="https://linkedin.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tap inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
-            >
-              <svg
-                aria-hidden="true"
-                className="w-5 h-5 shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="2" y="2" width="20" height="20" rx="4" />
-                <path d="M8 11v5" />
-                <path d="M8 8v.01" />
-                <path d="M12 16v-5" />
-                <path d="M16 16v-3a2 2 0 0 0-4 0" />
-              </svg>
-              <span className="underline underline-offset-4 decoration-[1.5px]">LinkedIn</span>
-            </a>
-            <a
-              href="https://instagram.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tap inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
-            >
-              <svg
-                aria-hidden="true"
-                className="w-5 h-5 shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-              </svg>
-              <span className="underline underline-offset-4 decoration-[1.5px]">Instagram</span>
-            </a>
-            <a
-              href="https://youtube.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tap inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
-            >
-              <svg
-                aria-hidden="true"
-                className="w-5 h-5 shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
-                <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" />
-              </svg>
-              <span className="underline underline-offset-4 decoration-[1.5px]">YouTube</span>
-            </a>
-            <a
-              href="mailto:aethriz.careers@gmail.com"
-              className="tap inline-flex items-center gap-2.5 hover:text-[#C8161F] transition-colors group"
-            >
-              <svg
-                aria-hidden="true"
-                className="w-5 h-5 shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="2" y="4" width="20" height="16" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-              <span className="underline underline-offset-4 decoration-[1.5px]">Email</span>
-            </a>
-          </nav>
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[13px] text-[#5F656C]">
             <span>© 2026 AETHRIZ AI Healthcare And Advanced Research Private Limited</span>

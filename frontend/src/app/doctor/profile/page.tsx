@@ -1,6 +1,5 @@
 "use client";
 
-import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -44,274 +43,16 @@ interface DoctorFullProfile {
   }>;
 }
 
-const DOCTORS_PROFILES: Record<string, DoctorFullProfile> = {
-  "ananya-rao": {
-    id: "ananya-rao",
-    name: "Dr. Ananya Rao",
-    initials: "AR",
-    specialtyTag: "Endocrinology",
-    headline: "Endocrinology · Diabetes, thyroid & metabolism",
-    qualifications: "MBBS, MD · 14 years in practice",
-    experienceYears: 14,
-    rating: 4.9,
-    reviewCount: 412,
-    hospitalName: "Manipal Hospital & AETHRIZ Care Hub",
-    languages: ["English", "हिन्दी", "ಕನ್ನಡ"],
-    modalities: "Video & in-clinic",
-    nextAvailable: "Today, 6:30 PM",
-    videoFee: 800,
-    clinicFee: 1000,
-    clinicAddress: "Koramangala 4th Block, Bengaluru",
-    isAiMatch: true,
-    bio: "Dr. Ananya is an endocrinology specialist with 14 years of practice. Working with AETHRIZ, Ananya reviews your reports and daily trends before each visit, so consultations focus on what matters — clear explanations, practical plans that fit your food and routine, and follow-ups that actually happen.",
-    focusAreas: [
-      "Diabetes & prediabetes",
-      "Thyroid disorders",
-      "PCOS",
-      "Metabolic health",
-      "Lifestyle medicine",
-    ],
-    medicalCollege: "Bangalore Medical College & Research Institute",
-    institute: "Post Graduate Institute of Medical Education & Research (PGIMER)",
-    registrationNumber: "KMC Reg. no. 48921 · verified",
-    fellowship: "Endocrine Society of India & RSSDI",
-  },
-  "vikram-menon": {
-    id: "vikram-menon",
-    name: "Dr. Vikram Menon",
-    initials: "VM",
-    specialtyTag: "Cardiology",
-    headline: "Cardiology · Preventative lipid & cardiovascular health",
-    qualifications: "MBBS, MD, DM · 18 years in practice",
-    experienceYears: 18,
-    rating: 4.8,
-    reviewCount: 538,
-    hospitalName: "Apollo Hospitals & Heart Center",
-    languages: ["English", "മലയാളം"],
-    modalities: "Video & in-clinic",
-    nextAvailable: "Tomorrow, 10:00 AM",
-    videoFee: 1200,
-    clinicFee: 1500,
-    clinicAddress: "Indiranagar 100ft Road, Bengaluru",
-    isAiMatch: false,
-    bio: "Senior Interventional Cardiologist. Specialises in arterial plaque risk mitigation, continuous blood pressure telemetry, and personalized cardiac longevity roadmaps for individuals with elevated ApoB and LDL cholesterol.",
-    focusAreas: [
-      "Hypertension & BP variability",
-      "Lipid management & ApoB",
-      "Preventive cardiology",
-      "Post-stent cardiac rehabilitation",
-      "Cardiovascular longevity",
-    ],
-    medicalCollege: "Christian Medical College (CMC), Vellore",
-    institute: "All India Institute of Medical Sciences (AIIMS), New Delhi",
-    registrationNumber: "KMC Reg. no. 31209 · verified",
-    fellowship: "Cardiological Society of India (FCSI)",
-  },
-  "meera-iyer": {
-    id: "meera-iyer",
-    name: "Dr. Meera Iyer",
-    initials: "MI",
-    specialtyTag: "Nutrition",
-    headline: "Clinical Nutrition · Glycemic load & gut microbiome",
-    qualifications: "MSc, PhD · 9 years in practice",
-    experienceYears: 9,
-    rating: 4.9,
-    reviewCount: 298,
-    hospitalName: "Cloudnine & AETHRIZ Nutrition Lab",
-    languages: ["English", "தமிழ்", "हिन्दी"],
-    modalities: "Video consultation",
-    nextAvailable: "Today, 7:15 PM",
-    videoFee: 600,
-    clinicFee: 800,
-    clinicAddress: "Jayanagar 9th Block, Bengaluru",
-    isAiMatch: true,
-    bio: "Clinical nutritionist specialising in insulin sensitivity restoration, Indian thali composition optimization, and micro-nutrient rebalancing based on direct lab panel telemetry.",
-    focusAreas: [
-      "Low glycemic Indian diets",
-      "HbA1c & fasting sugar management",
-      "Fatty liver nutritional protocols",
-      "Gut microbiome restoration",
-      "Sustainable weight equilibrium",
-    ],
-    medicalCollege: "University of Madras, Clinical Nutrition",
-    institute: "National Institute of Nutrition (NIN), Hyderabad",
-    registrationNumber: "IDA Reg. no. 14289 · verified",
-    fellowship: "Indian Dietetic Association & British Nutrition Society",
-  },
-  "arjun-sethi": {
-    id: "arjun-sethi",
-    name: "Dr. Arjun Sethi",
-    initials: "AS",
-    specialtyTag: "General Physician",
-    headline: "Internal Medicine · Multi-system chronic health checks",
-    qualifications: "MBBS, DNB · 11 years in practice",
-    experienceYears: 11,
-    rating: 4.7,
-    reviewCount: 821,
-    hospitalName: "Fortis Hospital & Sethi Clinic",
-    languages: ["English", "हिन्दी", "ਪੰਜਾਬੀ"],
-    modalities: "Video & in-clinic",
-    nextAvailable: "In 30 min",
-    videoFee: 500,
-    clinicFee: 700,
-    clinicAddress: "Whitefield Main Road, Bengaluru",
-    isAiMatch: false,
-    bio: "Primary care physician managing chronic fatigue, acute seasonal infections, metabolic lab reviews, and holistic health triage.",
-    focusAreas: [
-      "Comprehensive health audits",
-      "Fever & acute triage",
-      "Chronic lifestyle management",
-      "Nutrient deficiencies",
-      "Preventive health screening",
-    ],
-    medicalCollege: "Kasturba Medical College (KMC), Manipal",
-    institute: "National Board of Examinations (NBE), New Delhi",
-    registrationNumber: "KMC Reg. no. 52187 · verified",
-    fellowship: "Association of Physicians of India (API)",
-  },
-  "farah-siddiqui": {
-    id: "farah-siddiqui",
-    name: "Dr. Farah Siddiqui",
-    initials: "FS",
-    specialtyTag: "Thyroid",
-    headline: "Thyroid & Endocrinology · Hashimoto's & hormone balance",
-    qualifications: "MBBS, MD · 12 years in practice",
-    experienceYears: 12,
-    rating: 4.8,
-    reviewCount: 233,
-    hospitalName: "Lilavati Hospital & Endocrine Institute",
-    languages: ["English", "اردو", "हिन्दी"],
-    modalities: "In-clinic visit",
-    nextAvailable: "Sat, 11:30 AM",
-    videoFee: 800,
-    clinicFee: 900,
-    clinicAddress: "Bandra West, Mumbai",
-    isAiMatch: false,
-    bio: "Dedicated thyroid clinician addressing subclinical hypothyroidism, anti-TPO antibody management, and metabolic vitality through tailored endocrine therapies.",
-    focusAreas: [
-      "Hypothyroidism & Hyperthyroidism",
-      "Hashimoto's thyroiditis",
-      "Nodular thyroid assessment",
-      "Post-pregnancy thyroid recovery",
-      "Metabolic rate optimization",
-    ],
-    medicalCollege: "Grant Medical College & Sir JJ Group of Hospitals, Mumbai",
-    institute: "Tata Memorial Hospital & ACTREC",
-    registrationNumber: "MMC Reg. no. 78432 · verified",
-    fellowship: "American Thyroid Association (ATA) Affiliate",
-  },
-  "rohan-kulkarni": {
-    id: "rohan-kulkarni",
-    name: "Dr. Rohan Kulkarni",
-    initials: "RK",
-    specialtyTag: "Endocrinology",
-    headline: "Endocrinology · Continuous glucose monitoring & insulin resistance",
-    qualifications: "MBBS, DNB · 8 years in practice",
-    experienceYears: 8,
-    rating: 4.6,
-    reviewCount: 154,
-    hospitalName: "Ruby Hall Clinic & Metabolic Hub",
-    languages: ["English", "मराठी"],
-    modalities: "Video consultation",
-    nextAvailable: "Tomorrow, 5:00 PM",
-    videoFee: 700,
-    clinicFee: 900,
-    clinicAddress: "Shivajinagar, Pune",
-    isAiMatch: true,
-    bio: "Specialises in continuous glucose sensor interpretation, early pre-diabetic reversal, and metabolic syndrome lifestyle interventions.",
-    focusAreas: [
-      "Continuous glucose telemetry (CGM)",
-      "Prediabetes reversal",
-      "Metabolic syndrome",
-      "Insulin resistance",
-      "Exercise & glucose uptake",
-    ],
-    medicalCollege: "BJ Government Medical College, Pune",
-    institute: "Sir Ganga Ram Hospital, New Delhi",
-    registrationNumber: "MMC Reg. no. 91045 · verified",
-    fellowship: "Research Society for the Study of Diabetes in India (RSSDI)",
-  },
-  "priya-banerjee": {
-    id: "priya-banerjee",
-    name: "Dr. Priya Banerjee",
-    initials: "PB",
-    specialtyTag: "Cardiology",
-    headline: "Preventive Cardiology · Arterial elasticity & lipid health",
-    qualifications: "MBBS, MD, DM · 16 years in practice",
-    experienceYears: 16,
-    rating: 4.9,
-    reviewCount: 367,
-    hospitalName: "AMRI Hospital & Heart Clinic",
-    languages: ["English", "বাংলা"],
-    modalities: "In-clinic visit",
-    nextAvailable: "Mon, 9:30 AM",
-    videoFee: 950,
-    clinicFee: 1100,
-    clinicAddress: "Salt Lake Sector III, Kolkata",
-    isAiMatch: false,
-    bio: "Consultant preventive cardiologist emphasizing early detection of coronary calcium, vascular health, and functional exercise tolerance.",
-    focusAreas: [
-      "Coronary artery calcium (CAC) scoring",
-      "Cholesterol & triglyceride optimization",
-      "Cardiac risk score analysis",
-      "Stress-induced cardiovascular health",
-      "Cardioprotective lifestyle changes",
-    ],
-    medicalCollege: "Medical College Kolkata",
-    institute: "IPGMER & SSKM Hospital, Kolkata",
-    registrationNumber: "WBMC Reg. no. 61284 · verified",
-    fellowship: "European Society of Cardiology (FESC)",
-  },
-  "kavya-reddy": {
-    id: "kavya-reddy",
-    name: "Dr. Kavya Reddy",
-    initials: "KR",
-    specialtyTag: "Nutrition",
-    headline: "Nutritional Biochemistry · Whole food anti-inflammatory plans",
-    qualifications: "MSc, PhD · 7 years in practice",
-    experienceYears: 7,
-    rating: 4.7,
-    reviewCount: 189,
-    hospitalName: "Care Hospital & Reddy Wellness Center",
-    languages: ["English", "తెలుగు"],
-    modalities: "Video & in-clinic",
-    nextAvailable: "Today, 8:00 PM",
-    videoFee: 550,
-    clinicFee: 750,
-    clinicAddress: "Road No. 12, Banjara Hills, Hyderabad",
-    isAiMatch: false,
-    bio: "Nutritional biochemist translating blood panel biomarkers into bio-individual nutrition frameworks, anti-inflammatory whole-food plates, and athletic recovery.",
-    focusAreas: [
-      "Anti-inflammatory nutrition",
-      "Thyroid & PCOS nutritional support",
-      "Liver detox & antioxidant diet",
-      "Bio-individual macro ratios",
-      "Nutrient absorption enhancement",
-    ],
-    medicalCollege: "Osmania University, Hyderabad",
-    institute: "Nizam's Institute of Medical Sciences (NIMS)",
-    registrationNumber: "APMC Reg. no. 38102 · verified",
-    fellowship: "Indian Association for Parenteral and Enteral Nutrition (IAPEN)",
-  },
-};
-
 function DoctorProfileInner() {
   const searchParams = useSearchParams();
   const paramId = searchParams.get("id") || "";
-  const [doctor, setDoctor] = useState<DoctorFullProfile | null>(
-    paramId && DOCTORS_PROFILES[paramId] ? DOCTORS_PROFILES[paramId] : null
-  );
-  const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(
-    !(paramId && DOCTORS_PROFILES[paramId])
-  );
+  const [doctor, setDoctor] = useState<DoctorFullProfile | null>(null);
+  const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(true);
   const [notFound, setNotFound] = useState<boolean>(false);
   const [isDbProfile, setIsDbProfile] = useState(false);
   const [verificationBadge, setVerificationBadge] = useState<string>("Registration verified");
 
   const [consultFormat, setConsultFormat] = useState<"video" | "clinic">("video");
-  const [showMessageModal, setShowMessageModal] = useState(false);
-  const [messageText, setMessageText] = useState("");
-  const [messageSent, setMessageSent] = useState(false);
   const [isDoctorSession, setIsDoctorSession] = useState(false);
   const [isOwnDoctorProfile, setIsOwnDoctorProfile] = useState(false);
 
@@ -328,15 +69,6 @@ function DoctorProfileInner() {
           setIsLoadingProfile(false);
           return;
         }
-      }
-
-      // If URL points to a static sample profile slug, display it directly
-      if (paramId && DOCTORS_PROFILES[paramId]) {
-        setDoctor(DOCTORS_PROFILES[paramId]);
-        setIsDbProfile(false);
-        setNotFound(false);
-        setIsLoadingProfile(false);
-        return;
       }
 
       const targetLookup = paramId || (session?.role === "doctor" ? session.id : "");
@@ -388,17 +120,17 @@ function DoctorProfileInner() {
           initials,
           specialtyTag: d.specialization || "Specialist",
           headline: `${d.specialization || "Clinical Specialist"} · ${d.qualification || "Verified Clinician"}`,
-          qualifications: `${d.qualification || "MBBS"} · ${d.experienceLabel || `${d.experience || 0} years`}`,
+          qualifications: `${d.qualification || "Qualification not listed"} · ${d.experienceLabel || `${d.experience || 0} years`}`,
           experienceYears: Number(d.experience) || 0,
-          rating: typeof d.rating === "number" ? d.rating : 4.9,
+          rating: typeof d.rating === "number" ? d.rating : 0,
           reviewCount: typeof d.reviewCount === "number" ? d.reviewCount : 0,
           reviews: Array.isArray(d.reviews) ? d.reviews : [],
           hospitalName: d.hospital || "AETHRIZ Clinical Network",
           languages: Array.isArray(d.languages) && d.languages.length > 0 ? d.languages : ["English"],
           modalities: "Video & in-clinic",
           nextAvailable: "Available via AETHRIZ",
-          videoFee: Number(d.videoFee) || 800,
-          clinicFee: Number(d.clinicFee) || 1000,
+          videoFee: Number(d.videoFee ?? 800),
+          clinicFee: Number(d.clinicFee ?? 1000),
           clinicAddress: d.location || d.hospital || "Clinic Consultation",
           isAiMatch: true,
           bio:
@@ -477,17 +209,6 @@ function DoctorProfileInner() {
   }
 
   const activeFee = consultFormat === "video" ? doctor.videoFee : doctor.clinicFee;
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!messageText.trim()) return;
-    setMessageSent(true);
-    setTimeout(() => {
-      setMessageSent(false);
-      setMessageText("");
-      setShowMessageModal(false);
-    }, 1500);
-  };
 
   return (
     <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-clip">
@@ -593,7 +314,7 @@ function DoctorProfileInner() {
               </p>
 
               <p className="text-xs text-[#586577]">
-                {doctor.qualifications} · <span className="text-amber-700 font-bold">★ {doctor.rating}</span> ({doctor.reviewCount} reviews)
+                {doctor.qualifications} · <span className="text-amber-700 font-bold">★ {doctor.rating || "New"}</span> ({doctor.reviewCount} reviews)
               </p>
 
               {/* 3 Information Badges */}
@@ -649,13 +370,6 @@ function DoctorProfileInner() {
                 <span>→</span>
               </Link>
 
-              <button
-                type="button"
-                onClick={() => setShowMessageModal(true)}
-                className="w-full text-center text-xs text-[#586577] hover:text-[#1D1F22] transition-colors py-1 cursor-pointer"
-              >
-                Message care team
-              </button>
             </div>
           </div>
         </div>
@@ -719,41 +433,12 @@ function DoctorProfileInner() {
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* 1. MBBS */}
-                <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-                      <path d="M6 12v5c3 3 9 3 12 0v-5" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-[#1D1F22]">MBBS</h5>
-                    <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">
-                      {doctor.medicalCollege}
-                    </p>
-                  </div>
+                {/* Qualification, as the doctor entered it */}
+                <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80">
+                  <h5 className="text-xs font-bold text-[#1D1F22]">Qualification</h5>
+                  <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">{doctor.medicalCollege}</p>
                 </div>
-
-                {/* 2. MD / Specialisation */}
-                <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-[#1D1F22]">
-                      MD / DM - {doctor.specialtyTag}
-                    </h5>
-                    <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">
-                      {doctor.institute}
-                    </p>
-                  </div>
-                </div>
-
-                {/* 3. Council Reg */}
+$1
                 <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
                   <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
@@ -768,20 +453,6 @@ function DoctorProfileInner() {
                   </div>
                 </div>
 
-                {/* 4. Fellowship */}
-                <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-[#1D1F22]">Fellowship</h5>
-                    <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">
-                      {doctor.fellowship}
-                    </p>
-                  </div>
-                </div>
               </div>
             </div>
 
@@ -866,6 +537,13 @@ function DoctorProfileInner() {
               {/* Option 1: Video Consultation */}
               <div
                 onClick={() => setConsultFormat("video")}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault();
+                  setConsultFormat("video");
+                }}
                 className={`p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 ${
                   consultFormat === "video"
                     ? "bg-white border-2 border-[#E3202B] shadow-xs ring-2 ring-red-100"
@@ -913,6 +591,13 @@ function DoctorProfileInner() {
               {/* Option 2: In-clinic Visit */}
               <div
                 onClick={() => setConsultFormat("clinic")}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault();
+                  setConsultFormat("clinic");
+                }}
                 className={`p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 ${
                   consultFormat === "clinic"
                     ? "bg-white border-2 border-[#E3202B] shadow-xs ring-2 ring-red-100"
@@ -979,7 +664,7 @@ function DoctorProfileInner() {
                   {consultFormat === "video" ? "Video consultation" : "In-clinic visit"}
                 </span>
                 <span className="text-[11px] text-[#586577] block mt-0.5">
-                  Accepted: UPI · Cards · [INSURANCE PARTNERS]
+                  No payment is collected on this website.
                 </span>
               </div>
 
@@ -1014,58 +699,6 @@ function DoctorProfileInner() {
 
       </main>
 
-      {/* ============ QUICK MESSAGE CARE TEAM MODAL ============ */}
-      {showMessageModal && (
-        <div className="dialog-overlay z-50 bg-black/60 backdrop-blur-xs ae-fade-in">
-          <div role="dialog" aria-modal="true" aria-label="Message care team" className="bg-white rounded-[28px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-100 relative">
-            <DialogBehavior onClose={() => setShowMessageModal(false)} />
-            <button
-              type="button"
-              onClick={() => setShowMessageModal(false)}
-              aria-label="Close"
-              className="tap absolute right-3 top-3 text-slate-500 hover:text-slate-700 p-2 cursor-pointer"
-            >
-              ✕
-            </button>
-
-            <h3 className="pr-10 text-lg font-bold text-[#1D1F22]">
-              Message Care Team for {doctor.name}
-            </h3>
-            <p className="text-xs text-[#586577] mt-1">
-              Have a pre-booking question about appointment slots or test report requirements?
-            </p>
-
-            <form onSubmit={handleSendMessage} className="mt-4 space-y-4">
-              <textarea
-                rows={4}
-                aria-label="Your question"
-                value={messageText}
-                onChange={(e) => setMessageText(e.target.value)}
-                placeholder="Ask your question (e.g., Do I need to re-test fasting glucose before this consult?)..."
-                required
-                className="w-full p-3.5 rounded-2xl border border-slate-200 text-xs text-[#1D1F22] placeholder:text-[#586577] focus:outline-none focus:border-[#E3202B]"
-              />
-
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowMessageModal(false)}
-                  className="px-4 py-2 rounded-full text-xs font-semibold text-[#586577] hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={messageSent}
-                  className="px-5 py-2.5 rounded-full bg-[#18191E] text-white text-xs font-semibold hover:bg-black transition-all"
-                >
-                  {messageSent ? "Sent to Care Team ✓" : "Send Question →"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

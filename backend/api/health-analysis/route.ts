@@ -3,6 +3,7 @@ import { requireAuthUser } from "@backend/lib/authGuard";
 import { resolveAiLanguage } from "@backend/lib/aiLanguage";
 import { askGeminiInLanguage } from "@backend/lib/gemini";
 import { parseAnalysis, readableAnalysis } from "@backend/lib/healthAnalysis";
+import { validateReadings } from "@backend/lib/safety";
 
 interface AnalysisPayload {
   language?: string;
@@ -46,6 +47,9 @@ export async function POST(req: NextRequest) {
     const healthGoals = Array.isArray(body.healthGoals) ? body.healthGoals.map(String) : [];
     const symptoms = String(body.symptoms || "").trim();
     const language = resolveAiLanguage(body.language);
+
+    const invalid = validateReadings({ ...body, height: body.heightCm, weight: body.weightKg });
+    if (invalid) return NextResponse.json({ success: false, error: invalid }, { status: 400 });
 
     if (!age || !heightCm || !weightKg || !systolicBp || !diastolicBp || !heartRate || !sleepHours) {
       return NextResponse.json(

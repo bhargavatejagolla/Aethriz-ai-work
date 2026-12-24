@@ -27,8 +27,14 @@ Deno.serve(async (req: Request) => {
   }
 
   const amountPaise = plan.price * 100;
+  // Without gateway keys a paid plan must not be obtainable, unless test payments are switched on on purpose.
+  const testMode = Deno.env.get("PAYMENT_TEST_MODE") === "true";
   const keyId = Deno.env.get("RAZORPAY_KEY_ID")?.trim();
   const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET")?.trim();
+
+  if (!(keyId && keySecret) && !testMode) {
+    return jsonResponse({ error: "Online payment is not available yet." }, 503);
+  }
 
   let orderId = `order_test_${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}`;
   let mode: "razorpay" | "test" = "test";

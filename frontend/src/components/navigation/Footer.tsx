@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Mail, Phone, MapPin, ShieldCheck, FileCheck, ArrowUpRight } from "lucide-react";
+import { Mail, Phone, MapPin, ArrowUpRight } from "lucide-react";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 import { useBrandHomeHref } from "@/lib/useBrandHomeHref";
 
@@ -165,17 +165,6 @@ export default function Footer() {
             <p className="mt-1 text-gray-400">&copy; 2026 AETHRIZ. All rights reserved.</p>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px]">
-            <span className="flex items-center gap-1 text-emerald-400 font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              HIPAA Safe Harbor Certified
-            </span>
-            <span className="flex items-center gap-1 text-gray-400">
-              <FileCheck className="w-3.5 h-3.5" />
-              ISO 27001
-            </span>
-            <span className="text-red-400 font-bold">
-              24+ Language Engine
-            </span>
           </div>
         </div>
 

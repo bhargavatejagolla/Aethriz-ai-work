@@ -91,8 +91,6 @@ export function getRoleHomePath(role?: UserRole | null): string {
       return "/admin";
     case "doctor":
       return "/doctor-portal";
-    case "nurse":
-      return "/nurse-queue";
     case "patient":
       return "/dashboard";
     default:
@@ -233,7 +231,14 @@ async function loadCurrentSession(
   try {
     const {
       data: { user },
+      error: userError,
     } = await supabase.auth.getUser();
+    // A dropped connection says nothing about whether the sign-in is still good: keep the current session.
+    if (userError && (userError.name === "AuthRetryableFetchError" || (userError.status ?? 0) >= 500)) {
+      // Never for admin: that access is proven only by the server's cookie.
+      const cached = getSession();
+      return { user: cached?.role === "admin" ? null : cached, credits: null };
+    }
     if (!user) {
       return { user: null, credits: null };
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
@@ -12,7 +13,7 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 export interface Doctor {
   id: string;
   name: string;
-  specialty: "Endocrinology" | "Cardiology" | "Nutrition" | "Thyroid" | "General Physician";
+  specialty: string;
   experienceYears: number;
   rating: number;
   reviewCount: number;
@@ -29,23 +30,16 @@ export interface Doctor {
   bio: string;
 }
 
-const SPECIALTY_OPTIONS = [
-  "All",
-  "Endocrinology",
-  "Cardiology",
-  "Nutrition",
-  "Thyroid",
-  "General Physician",
-] as const;
+const SPECIALTY_OPTIONS = ["All", "Endocrinology", "Cardiology", "Nutrition", "Thyroid", "General Physician"];
 
 export default function FindDoctorsPage() {
   const { t, tv, preference, simple } = useI18n();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>("All");
   const [selectedMode, setSelectedMode] = useState<"All" | "Video" | "In-clinic">("All");
-  const [selectedCity, setSelectedCity] = useState("Bengaluru, KA");
-  const [showCityPicker, setShowCityPicker] = useState(false);
-  const [sortBy, setSortBy] = useState<"soonest" | "rating" | "fee">("soonest");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [useAi, setUseAi] = useState(false);
+  const [sortBy, setSortBy] = useState<"rating" | "fee">("rating");
   const [doctorsList, setDoctorsList] = useState<Doctor[]>([]);
   const [bookedDoctorIds, setBookedDoctorIds] = useState<Set<string>>(new Set());
   const [aiRecommendation, setAiRecommendation] = useState<{
@@ -72,16 +66,16 @@ export default function FindDoctorsPage() {
           if (headers.Authorization) {
             const pRes = await fetch(`/api/patient/data?userId=${encodeURIComponent(s.id)}`, { headers });
             const pJson = await pRes.json().catch(() => ({}));
-            const pd = pJson?.data;
-            if (pd) {
-              const bpMatch = String(pd.bp || "").match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
-              const other = (pd.other_details || {}) as Record<string, unknown>;
+            const health = pJson?.health;
+            if (health) {
+              const bpMatch = String(health.bp || "").match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
               mergedReport = {
                 ...mergedReport,
                 ...(bpMatch ? { systolicBp: Number(bpMatch[1]), diastolicBp: Number(bpMatch[2]) } : {}),
-                ...(pd.bmi ? { bmi: pd.bmi } : {}),
-                ...(other.sleep_hours ? { sleepHours: other.sleep_hours } : {}),
-                ...(pd.medical_history ? { medicalHistory: pd.medical_history } : {}),
+                ...(health.bmi ? { bmi: health.bmi } : {}),
+                ...(health.sleepHours ? { sleepHours: health.sleepHours } : {}),
+                ...(health.bloodSugar ? { bloodSugar: health.bloodSugar } : {}),
+                ...(health.medicalHistory ? { medicalHistory: health.medicalHistory } : {}),
               };
             }
           }
@@ -94,7 +88,7 @@ export default function FindDoctorsPage() {
         const res = await fetch("/api/ai-chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: "patient_doctor_match", report: mergedReport, language: preference, simple }),
+          body: JSON.stringify({ mode: "patient_doctor_match", report: mergedReport, language: preference, simple, useAi }),
         });
         const json = await res.json().catch(() => ({}));
         if (!active) return;
@@ -116,10 +110,10 @@ export default function FindDoctorsPage() {
     return () => {
       active = false;
     };
-  }, [preference, simple]);
+  }, [preference, simple, useAi]);
 
   useEffect(() => {
-    fetchDoctors({ verifiedOnly: true })
+    fetchDoctors()
       .then((liveDocs: DoctorRecord[]) => {
         if (liveDocs && liveDocs.length > 0) {
           const mapped: Doctor[] = liveDocs.map((d) => {
@@ -135,11 +129,9 @@ export default function FindDoctorsPage() {
             return {
               id: d.id,
               name: d.name,
-              specialty: (["Endocrinology", "Cardiology", "Nutrition", "Thyroid", "General Physician"].includes(d.specialty)
-                ? d.specialty
-                : "General Physician") as Doctor["specialty"],
+              specialty: d.specialty || "General Physician",
               experienceYears: d.experience || 0,
-              rating: d.rating || 4.9,
+              rating: d.rating || 0,
               reviewCount: d.reviewCount || 0,
               initials,
               avatarBg: "bg-[#FCECEE]",
@@ -149,7 +141,7 @@ export default function FindDoctorsPage() {
               nextAvailable: "",
               hasVideo: d.hasVideo ?? true,
               hasClinic: d.hasClinic ?? true,
-              consultFee: d.consultFee || 800,
+              consultFee: d.consultFee ?? 800,
               location: d.location || "Bengaluru",
               bio: d.bio || "Verified AETHRIZ specialist.",
             };
@@ -159,7 +151,7 @@ export default function FindDoctorsPage() {
           setDoctorsList([]);
         }
       })
-      .catch(() => setDoctorsList([]));
+      .catch(() => setLoadFailed(true));
 
     const uid = getSession()?.id;
     if (uid) {
@@ -233,9 +225,7 @@ export default function FindDoctorsPage() {
       return true;
     }).sort((a, b) => {
       if (sortBy === "rating") return b.rating - a.rating;
-      if (sortBy === "fee") return a.consultFee - b.consultFee;
-      // "soonest" preserves default verified clinical order
-      return 0;
+      return a.consultFee - b.consultFee;
     });
   }, [doctorsList, searchQuery, selectedSpecialty, selectedMode, sortBy, tv]);
 
@@ -249,6 +239,8 @@ export default function FindDoctorsPage() {
       {/* ============ MAIN VIEWPORT CONTAINER ============ */}
       <main className="max-w-[1100px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
         
+        {loadFailed && <LoadError />}
+
         {/* ============ BREADCRUMB & HEADER WITH MODE TOGGLE ============ */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
@@ -316,6 +308,7 @@ export default function FindDoctorsPage() {
 
           <input
             type="text"
+            aria-label="Search doctors"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t("doc.search")}
@@ -335,56 +328,11 @@ export default function FindDoctorsPage() {
             </button>
           )}
 
-          {/* Location Badge Pill */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowCityPicker(!showCityPicker)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#475569] text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex-shrink-0"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                <circle cx="12" cy="10" r="3" />
-              </svg>
-              <span>{selectedCity}</span>
-            </button>
-
-            {/* City Selector Dropdown */}
-            {showCityPicker && (
-              <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50 ae-fade-in text-xs">
-                <div className="px-3 py-1.5 text-[11px] uppercase font-mono tracking-wider text-[#586577]">
-                  {t("doc.city")}
-                </div>
-                {["Bengaluru, KA", "Mumbai, MH", "Delhi NCR", "Hyderabad, TS", "Pune, MH", "Kolkata, WB"].map(
-                  (city) => (
-                    <button
-                      key={city}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCity(city);
-                        setShowCityPicker(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-between ${
-                        selectedCity === city
-                          ? "bg-slate-100 font-bold text-[#1D1F22]"
-                          : "hover:bg-slate-50 text-[#475569]"
-                      }`}
-                    >
-                      <span>{city}</span>
-                      {selectedCity === city && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />
-                      )}
-                    </button>
-                  )
-                )}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* ============ SPECIALTY FILTER PILLS ============ */}
         <div className="flex flex-wrap items-center gap-2">
-          {SPECIALTY_OPTIONS.map((spec) => {
+          {Array.from(new Set([...SPECIALTY_OPTIONS, ...doctorsList.map((d) => d.specialty)])).map((spec) => {
             const isActive = selectedSpecialty === spec;
             return (
               <button
@@ -462,6 +410,11 @@ export default function FindDoctorsPage() {
                   {!aiRecommendation.loading && !aiRecommendation.reason && <>{t("ai.basis_rules")} </>}
                   {t("doc.only")}
                 </p>
+                {!useAi && (
+                  <button type="button" onClick={() => setUseAi(true)} className="text-xs font-semibold text-white underline text-left cursor-pointer">
+                    {t("doc.ai_ask")}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -499,10 +452,9 @@ export default function FindDoctorsPage() {
             <select
               id="doctor-sort"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as "soonest" | "rating" | "fee")}
+              onChange={(e) => setSortBy(e.target.value as "rating" | "fee")}
               className="min-w-0 bg-transparent font-medium text-[#1D1F22] cursor-pointer"
             >
-              <option value="soonest">{t("doc.s1")}</option>
               <option value="rating">{t("doc.s2")}</option>
               <option value="fee">{t("doc.s3")}</option>
             </select>
@@ -561,7 +513,7 @@ export default function FindDoctorsPage() {
 
                       <div className="flex items-center gap-1 text-xs text-[#1D1F22] font-semibold mt-1">
                         <span className="text-amber-500">★</span>
-                        <span>{doc.rating}</span>
+                        <span>{doc.rating || "New"}</span>
                         <span className="text-[#586577] font-normal">
                           ({t("doc.reviews", { n: doc.reviewCount })})
                         </span>

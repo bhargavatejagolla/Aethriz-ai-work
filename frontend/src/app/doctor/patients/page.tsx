@@ -1,5 +1,6 @@
 "use client";
 
+import LoadError from "@/components/common/LoadError";
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,13 +14,14 @@ import {
   type WorkspacePatient,
 } from "@/lib/doctorWorkspace";
 
-type SeverityFilter = "All" | "Attention" | "Watch" | "Optimal";
+type SeverityFilter = "All" | "Attention" | "Watch" | "Optimal" | "Unknown";
 type ScopeTab = "consult" | "all";
 
 export default function DoctorPatientsPage() {
   const router = useRouter();
   const [workspace, setWorkspace] = useState<DoctorWorkspaceData>(EMPTY_WORKSPACE);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [scopeTab, setScopeTab] = useState<ScopeTab>("consult");
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -44,6 +46,8 @@ export default function DoctorPatientsPage() {
         if (initialList.length > 0) {
           setSelectedPatientId(initialList[0].id);
         }
+      } catch {
+        setLoadFailed(true);
       } finally {
         setIsLoading(false);
       }
@@ -84,6 +88,7 @@ export default function DoctorPatientsPage() {
       Attention: sourcePatients.filter((p) => p.severity === "Attention").length,
       Watch: sourcePatients.filter((p) => p.severity === "Watch").length,
       Optimal: sourcePatients.filter((p) => p.severity === "Optimal").length,
+      Unknown: sourcePatients.filter((p) => p.severity === "Unknown").length,
     };
   }, [sourcePatients]);
 
@@ -93,6 +98,8 @@ export default function DoctorPatientsPage() {
       <DoctorNavbar activeTab="patients" />
 
       <main className="max-w-[1240px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
+        {loadFailed && <LoadError />}
+
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
@@ -143,13 +150,14 @@ export default function DoctorPatientsPage() {
         <div className="p-4 rounded-[24px] bg-white border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <input
             type="search"
+            aria-label="Search patients"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by patient name, ID, email, phone, or history..."
             className="w-full sm:max-w-sm px-4 py-2 rounded-full bg-[#F8FAFC] border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-red-200"
           />
           <div className="flex flex-wrap items-center gap-1.5">
-            {(["All", "Attention", "Watch", "Optimal"] as const).map((sev) => (
+            {(["All", "Attention", "Watch", "Optimal", "Unknown"] as const).map((sev) => (
               <button
                 key={sev}
                 type="button"
@@ -222,7 +230,9 @@ export default function DoctorPatientsPage() {
                         className={`px-2 py-0.5 rounded-full text-[11px] font-semibold flex-shrink-0 ${
                           p.severity === "Attention"
                             ? "bg-red-100 text-[#C8161F]"
-                            : p.severity === "Watch"
+                            : p.severity === "Unknown"
+                              ? "bg-slate-100 text-slate-700"
+                                          : p.severity === "Watch"
                               ? "bg-amber-100 text-amber-700"
                               : "bg-emerald-100 text-emerald-700"
                         }`}
@@ -340,7 +350,7 @@ export default function DoctorPatientsPage() {
                       Allergies
                     </span>
                     <p className="text-xs text-[#1D1F22] font-medium">
-                      {selectedPatient.allergies || "None reported"}
+                      {selectedPatient.allergies || "Not recorded"}
                     </p>
                   </div>
                 </div>

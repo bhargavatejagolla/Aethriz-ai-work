@@ -1,3 +1,5 @@
+import { updateWithRetry } from "@backend/lib/updateWithRetry";
+import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDoctorProfileByUserId, requireAuthUser } from "@backend/lib/authGuard";
@@ -92,6 +94,41 @@ async function authorizeAppointmentParticipant(
   return { auth, supabaseAdmin, appointment, role };
 }
 
+class SignalError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/** Both sides write call setup into the same field, so each save is checked against the copy it read. */
+function saveNotes(
+  supabaseAdmin: ReturnType<typeof getSupabaseAdminClient>,
+  appointmentId: string,
+  change: (notes: string | null) => string
+) {
+  return updateWithRetry<string | null>(
+    async () => {
+      const { data, error } = await supabaseAdmin
+        .from("appointments")
+        .select("notes, updated_at")
+        .eq("id", appointmentId)
+        .single();
+      if (error) throw new Error(error.message);
+      return { value: data.notes, version: data.updated_at };
+    },
+    change,
+    async (notes, expected) => {
+      const query = supabaseAdmin
+        .from("appointments")
+        .update({ notes, updated_at: new Date().toISOString() })
+        .eq("id", appointmentId);
+      const { data, error } = await (expected ? query.eq("updated_at", expected) : query.is("updated_at", null)).select("id");
+      if (error) throw new Error(error.message);
+      return (data?.length ?? 0) > 0;
+    }
+  );
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -172,25 +209,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { cleanNotes, meta } = parseAppointmentNotes(appointment.notes);
     const nowIso = new Date().toISOString();
-    const roomChannel = meta.roomChannel || deriveSignedRoomChannel(appointment.id);
-    meta.roomChannel = roomChannel;
-
-    if (role === "patient") {
-      meta.patientJoinedAt = meta.patientJoinedAt || nowIso;
-    } else {
-      meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
-    }
-
-    const updatedNotes = serializeAppointmentNotes(cleanNotes, meta);
-    await supabaseAdmin
-      .from("appointments")
-      .update({
-        notes: updatedNotes,
-        updated_at: nowIso,
-      })
-      .eq("id", appointmentId);
+    const roomChannel =
+      parseAppointmentNotes(appointment.notes).meta.roomChannel || deriveSignedRoomChannel(appointment.id);
+    const saved = await saveNotes(supabaseAdmin, appointmentId, (notes) => {
+      const current = parseAppointmentNotes(notes);
+      current.meta.roomChannel = roomChannel;
+      if (role === "patient") {
+        current.meta.patientJoinedAt = current.meta.patientJoinedAt || nowIso;
+      } else {
+        current.meta.doctorJoinedAt = current.meta.doctorJoinedAt || nowIso;
+      }
+      return serializeAppointmentNotes(current.cleanNotes, current.meta);
+    });
+    const { meta } = parseAppointmentNotes(saved);
 
     const [{ data: patientProf }, { data: apptDoctor }] = await Promise.all([
       supabaseAdmin
@@ -254,106 +286,92 @@ export async function PATCH(req: NextRequest) {
     const access = await authorizeAppointmentParticipant(req, appointmentId);
     if ("error" in access) return access.error;
 
-    const { supabaseAdmin, appointment, role } = access;
-    const { cleanNotes, meta } = parseAppointmentNotes(appointment.notes);
+    const { supabaseAdmin, role } = access;
     const nowIso = new Date().toISOString();
 
-    if (action === "approve_patient") {
-      if (role !== "doctor") {
-        return NextResponse.json(
-          { success: false, error: "Forbidden: Only the assigned verified doctor can approve entry." },
-          { status: 403 }
-        );
-      }
-      meta.roomApprovedAt = meta.roomApprovedAt || nowIso;
-      meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
-      meta.videoSignaling = {
-        nonce: crypto.randomUUID(),
-        offer: null,
-        answer: null,
-        doctorIce: [],
-        patientIce: [],
-      };
-    } else if (action === "signal") {
-      const signalType =
-        typeof body.signalType === "string" ? body.signalType.trim() : "";
-      const nonce = typeof body.nonce === "string" ? body.nonce.trim() : "";
-      const current = meta.videoSignaling || {
-        nonce: nonce || crypto.randomUUID(),
-        doctorIce: [],
-        patientIce: [],
-      };
+    const applyAction = (notes: string | null): string => {
+      const { cleanNotes, meta } = parseAppointmentNotes(notes);
 
-      if (signalType === "offer") {
+      if (action === "approve_patient") {
         if (role !== "doctor") {
-          return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+          throw new SignalError("Forbidden: Only the assigned verified doctor can approve entry.", 403);
         }
-        const sdp = body.sdp as { type: string; sdp?: string } | null;
-        if (!sdp?.type) {
-          return NextResponse.json({ success: false, error: "Valid offer SDP required." }, { status: 400 });
-        }
+        meta.roomApprovedAt = meta.roomApprovedAt || nowIso;
+        meta.doctorJoinedAt = meta.doctorJoinedAt || nowIso;
         meta.videoSignaling = {
-          nonce: nonce || crypto.randomUUID(),
-          offer: sdp,
+          nonce: crypto.randomUUID(),
+          offer: null,
           answer: null,
           doctorIce: [],
           patientIce: [],
         };
-      } else if (signalType === "answer") {
-        if (role !== "patient") {
-          return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+      } else if (action === "signal") {
+        if (role === "patient" && !meta.roomApprovedAt) {
+          throw new SignalError("The doctor has not admitted you yet.", 409);
         }
-        const sdp = body.sdp as { type: string; sdp?: string } | null;
-        if (!sdp?.type) {
-          return NextResponse.json({ success: false, error: "Valid answer SDP required." }, { status: 400 });
-        }
-        meta.videoSignaling = {
-          ...current,
-          nonce: nonce || current.nonce,
-          answer: sdp,
+        const signalType =
+          typeof body.signalType === "string" ? body.signalType.trim() : "";
+        const nonce = typeof body.nonce === "string" ? body.nonce.trim() : "";
+        const current = meta.videoSignaling || {
+          nonce: nonce || crypto.randomUUID(),
+          doctorIce: [],
+          patientIce: [],
         };
-      } else if (signalType === "ice") {
-        const candidate = body.candidate as Record<string, unknown> | null;
-        if (!candidate) {
-          return NextResponse.json({ success: false, error: "Valid ICE candidate required." }, { status: 400 });
-        }
-        if (role === "doctor") {
-          const list = Array.isArray(current.doctorIce) ? [...current.doctorIce] : [];
-          if (list.length < 25) list.push(candidate);
-          meta.videoSignaling = { ...current, doctorIce: list };
+
+        if (signalType === "offer") {
+          if (role !== "doctor") {
+            throw new SignalError("Forbidden", 403);
+          }
+          const sdp = body.sdp as { type: string; sdp?: string } | null;
+          if (!sdp?.type) {
+            throw new SignalError("Valid offer SDP required.", 400);
+          }
+          meta.videoSignaling = {
+            nonce: nonce || crypto.randomUUID(),
+            offer: sdp,
+            answer: null,
+            doctorIce: [],
+            patientIce: [],
+          };
+        } else if (signalType === "answer") {
+          if (role !== "patient") {
+            throw new SignalError("Forbidden", 403);
+          }
+          const sdp = body.sdp as { type: string; sdp?: string } | null;
+          if (!sdp?.type) {
+            throw new SignalError("Valid answer SDP required.", 400);
+          }
+          meta.videoSignaling = {
+            ...current,
+            nonce: nonce || current.nonce,
+            answer: sdp,
+          };
+        } else if (signalType === "ice") {
+          const candidate = body.candidate as Record<string, unknown> | null;
+          if (!candidate) {
+            throw new SignalError("Valid ICE candidate required.", 400);
+          }
+          if (role === "doctor") {
+            const list = Array.isArray(current.doctorIce) ? [...current.doctorIce] : [];
+            if (list.length < 25) list.push(candidate);
+            meta.videoSignaling = { ...current, doctorIce: list };
+          } else {
+            const list = Array.isArray(current.patientIce) ? [...current.patientIce] : [];
+            if (list.length < 25) list.push(candidate);
+            meta.videoSignaling = { ...current, patientIce: list };
+          }
         } else {
-          const list = Array.isArray(current.patientIce) ? [...current.patientIce] : [];
-          if (list.length < 25) list.push(candidate);
-          meta.videoSignaling = { ...current, patientIce: list };
+          throw new SignalError(`Unsupported signalType: ${signalType}`, 400);
         }
       } else {
-        return NextResponse.json(
-          { success: false, error: `Unsupported signalType: ${signalType}` },
-          { status: 400 }
-        );
+        throw new SignalError(`Unsupported action: ${action}`, 400);
       }
-    } else {
-      return NextResponse.json(
-        { success: false, error: `Unsupported action: ${action}` },
-        { status: 400 }
-      );
-    }
 
-    const updatedNotes = serializeAppointmentNotes(cleanNotes, meta);
-    const { error: saveErr } = await supabaseAdmin
-      .from("appointments")
-      .update({
-        notes: updatedNotes,
-        updated_at: nowIso,
-      })
-      .eq("id", appointmentId);
+      return serializeAppointmentNotes(cleanNotes, meta);
+    };
 
-    if (saveErr) {
-      return NextResponse.json(
-        { success: false, error: saveErr.message },
-        { status: 500 }
-      );
-    }
+    const saved = await saveNotes(supabaseAdmin, appointmentId, applyAction);
+    const { meta } = parseAppointmentNotes(saved);
 
     return NextResponse.json({
       success: true,
@@ -361,6 +379,9 @@ export async function PATCH(req: NextRequest) {
       videoSignaling: meta.videoSignaling || null,
     });
   } catch (err: unknown) {
+    if (err instanceof SignalError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json(
       {
         success: false,

@@ -1,4 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
+import { isGenuineHook } from "@backend/lib/hookSignature";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { errorMessage } from "@backend/lib/errorMessage";
 
@@ -28,7 +29,20 @@ interface SupabaseSmsHookPayload {
  */
 export async function POST(req: NextRequest) {
   try {
-    const payload: SupabaseSmsHookPayload = await req.json();
+    const rawBody = await req.text();
+
+    // In production every call must be signed by Supabase, or strangers could send SMS at our cost.
+    if (process.env.NODE_ENV === "production") {
+      const hookSecret = process.env.SUPABASE_AUTH_HOOK_SECRET;
+      if (!hookSecret || !isGenuineHook(req.headers, rawBody, hookSecret)) {
+        return NextResponse.json(
+          { error: { http_code: 401, message: "Unauthorized: invalid hook signature" } },
+          { status: 401 }
+        );
+      }
+    }
+
+    const payload = JSON.parse(rawBody) as SupabaseSmsHookPayload;
 
     const phone = payload.user?.phone || payload.phone || "Unknown";
     const otp = payload.sms?.otp || payload.otp || "Unknown";
@@ -36,26 +50,6 @@ export async function POST(req: NextRequest) {
     const isProduction = process.env.NODE_ENV === "production";
     const isDevLoggingEnabled =
       process.env.ENABLE_DEV_OTP_LOGGING === "true" || !isProduction;
-
-    // Optional verification of Supabase Auth Hook secret
-    const hookSecret = process.env.SUPABASE_AUTH_HOOK_SECRET;
-    if (hookSecret && isProduction) {
-      const authHeader =
-        req.headers.get("x-supabase-auth-hook-secret") ||
-        req.headers.get("authorization") ||
-        req.headers.get("webhook-signature");
-      if (!authHeader) {
-        return NextResponse.json(
-          {
-            error: {
-              http_code: 401,
-              message: "Unauthorized: Missing hook signature",
-            },
-          },
-          { status: 401 }
-        );
-      }
-    }
 
     // 1. Production Mode: Strict OTP security
     if (isProduction && !process.env.EXOTEL_ACCOUNT_SID) {

@@ -1,0 +1,162 @@
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { updateWithRetry } from "../backend/lib/updateWithRetry.ts";
+import { findConcept } from "../frontend/src/components/anatomy/findConcept.ts";
+import { expect, test } from "@playwright/test";
+import { keepVisitRecord, overlaps, slotError } from "../backend/lib/booking.ts";
+import { parseAppointmentNotes, serializeAppointmentNotes } from "../frontend/src/lib/appointmentAttendance.ts";
+import { rateLimited } from "../backend/lib/rateLimit.ts";
+import { isGenuineHook } from "../backend/lib/hookSignature.ts";
+import {
+  ageGroupFor,
+  isEmergencyMessage,
+  parseBp,
+  urgentWarnings,
+  validateReadings,
+  vitalsSeverity,
+} from "../backend/lib/safety.ts";
+
+/** Patient safety rules. Run: npx playwright test -c playwright.unit.config.mjs */
+
+test("emergency messages are recognised", () => {
+  for (const text of [
+    "crushing chest pain, cannot breathe",
+    "I can't breathe",
+    "my father's face is drooping and his speech is slurred",
+    "I want to kill myself",
+    "bleeding heavily and it will not stop",
+    "she is unconscious",
+    "सीने में दर्द हो रहा है",
+  ]) {
+    expect(isEmergencyMessage(text), text).toBe(true);
+  }
+  for (const text of ["How can I sleep better?", "what should I eat for breakfast", "explain my blood pressure"]) {
+    expect(isEmergencyMessage(text), text).toBe(false);
+  }
+});
+
+test("blood pressure text is read only when it is possible", () => {
+  expect(parseBp("120/80")).toEqual({ sys: 120, dia: 80 });
+  expect(parseBp(" 210 / 130 mmHg")).toEqual({ sys: 210, dia: 130 });
+  for (const bad of ["banana", "", null, "80/120", "900/80", "120"]) expect(parseBp(bad), String(bad)).toBeNull();
+});
+
+test("doctor severity never calls dangerous or missing readings optimal", () => {
+  expect(vitalsSeverity({ bp: "70/40" })).toBe("Attention");
+  expect(vitalsSeverity({ bp: "120/80", bloodSugar: 480 })).toBe("Attention");
+  expect(vitalsSeverity({ bloodSugar: 45 })).toBe("Attention");
+  expect(vitalsSeverity({})).toBe("Unknown");
+  expect(vitalsSeverity({ bp: "banana" })).toBe("Unknown");
+  expect(vitalsSeverity({ bp: "132/84" })).toBe("Watch");
+  expect(vitalsSeverity({ bp: "118/76" })).toBe("Optimal");
+});
+
+test("dangerous readings get an urgent warning", () => {
+  expect(urgentWarnings({ sys: 210, dia: 130 }).join(" ")).toContain("112");
+  expect(urgentWarnings({ sugar: 45 }).join(" ")).toContain("fast-acting sugar");
+  expect(urgentWarnings({ sugar: 480 }).join(" ")).toContain("doctor today");
+  expect(urgentWarnings({ sys: 70, dia: 40 }).length).toBe(1);
+  expect(urgentWarnings({ sys: 118, dia: 76, sugar: 95 })).toEqual([]);
+});
+
+test("impossible values are rejected and blanks are left alone", () => {
+  expect(validateReadings({ height: -5 })).toContain("height");
+  expect(validateReadings({ bp: "banana" })).toContain("blood pressure");
+  expect(validateReadings({ weight: "abc" })).toContain("weight");
+  expect(validateReadings({ age: 200 })).toContain("age");
+  expect(validateReadings({ height: 170, weight: 70, bp: "120/80", age: 34, sleepHours: 7 })).toBeNull();
+  expect(validateReadings({ height: null, weight: "", bp: "", age: undefined })).toBeNull();
+});
+
+test("sign-up age ranges map to the right group", () => {
+  expect(ageGroupFor("18-27 years")).toBe("young");
+  expect(ageGroupFor("28-40 years")).toBe("young");
+  expect(ageGroupFor("41-55 years")).toBe("adult");
+  expect(ageGroupFor("56+ years")).toBe("senior");
+});
+
+test("rate limit blocks after the limit and frees up after the window", () => {
+  for (let i = 0; i < 3; i++) expect(rateLimited("k", 3, 1000, 0)).toBe(false);
+  expect(rateLimited("k", 3, 1000, 10)).toBe(true);
+  expect(rateLimited("other", 3, 1000, 10)).toBe(false);
+  expect(rateLimited("k", 3, 1000, 2000)).toBe(false);
+});
+
+test("SMS hook accepts only a genuine, recent signature", () => {
+  const key = Buffer.from("test-hook-key");
+  const secret = `v1,whsec_${key.toString("base64")}`;
+  const body = '{"sms":{"otp":"111111"}}';
+  const now = 1_700_000_000;
+  const sign = (text) => `v1,${createHmac("sha256", key).update(`msg_1.${now}.${text}`).digest("base64")}`;
+  const headers = (signature) => new Headers({ "webhook-id": "msg_1", "webhook-timestamp": String(now), "webhook-signature": signature });
+  expect(isGenuineHook(headers(sign(body)), body, secret, now)).toBe(true);
+  expect(isGenuineHook(headers("v1,anything"), body, secret, now)).toBe(false);
+  expect(isGenuineHook(headers(sign("changed")), body, secret, now)).toBe(false);
+  expect(isGenuineHook(headers(sign(body)), body, secret, now + 3600)).toBe(false);
+  expect(isGenuineHook(new Headers(), body, secret, now)).toBe(false);
+});
+
+test("only future clinic-hour slots can be booked", () => {
+  const now = Date.parse("2026-12-24T06:00:00Z");
+  expect(slotError("2026-12-25T04:30:00.000Z", now)).toBeNull(); // 10:00 AM India
+  expect(slotError("2026-12-24T21:47:00.000Z", now)).toContain("clinic hours"); // 3:17 AM India
+  expect(slotError("2001-01-01T04:30:00.000Z", now)).toContain("past");
+  expect(slotError("2027-12-25T04:30:00.000Z", now)).toContain("90 days");
+  expect(slotError("banana", now)).toContain("valid");
+});
+
+test("visits closer than 30 minutes overlap", () => {
+  const booked = ["2026-12-25T04:30:00.000Z"];
+  expect(overlaps("2026-12-25T04:40:00.000Z", booked)).toBe(true);
+  expect(overlaps("2026-12-25T04:30:00+00:00", booked)).toBe(true);
+  expect(overlaps("2026-12-25T05:00:00.000Z", booked)).toBe(false);
+});
+
+test("saving visit notes keeps the rating and call record", () => {
+  const stored = serializeAppointmentNotes("old note", { patientRating: 5, callStartedAt: "2026-12-01T00:00:00Z" });
+  const saved = parseAppointmentNotes(keepVisitRecord(stored, "new note"));
+  expect(saved.cleanNotes).toBe("new note");
+  expect(saved.meta.patientRating).toBe(5);
+  expect(saved.meta.callStartedAt).toBe("2026-12-01T00:00:00Z");
+});
+
+test("a doctor's day off cannot be booked, judged by the India calendar day", () => {
+  const now = Date.parse("2026-12-24T00:00:00Z");
+  // 2026-12-27 is a Sunday in India (day 0); 00:45 UTC that day is 06:15 IST.
+  expect(slotError("2026-12-27T00:45:00Z", now, [0])).toMatch(/does not consult/);
+  expect(slotError("2026-12-28T04:30:00Z", now, [0])).toBeNull();
+});
+
+const atlas = (file) => JSON.parse(readFileSync(new URL(`../frontend/public/models/${file}`, import.meta.url), "utf8"));
+const names = (atlasData, found) => {
+  const ids = new Set(found.elements);
+  return atlasData.parts.filter((part) => ids.has(part.id)).map((part) => part.name.toLowerCase());
+};
+
+test("body explorer picks the right structures on both models", () => {
+  for (const file of ["atlas.json", "female-atlas.json"]) {
+    const model = atlas(file);
+    const shoulder = findConcept(model.concepts, ["intrinsic muscle of shoulder", "right deltoid", "right supraspinatus"]);
+    expect(shoulder?.elements.length, `${file} shoulder`).toBeGreaterThan(0);
+    const vessels = findConcept(model.concepts, ["systemic artery", "aorta"]);
+    expect(vessels?.elements.length, `${file} vessels`).toBeGreaterThanOrEqual(5);
+    expect(names(model, vessels).join(" "), `${file} vessels`).not.toContain("umbilical");
+    const heart = findConcept(model.concepts, ["heart"]);
+    expect(heart?.name.toLowerCase(), `${file} heart`).toBe("heart");
+  }
+});
+
+test("two sides writing the video signal at once both survive", async () => {
+  let row = { value: [], version: "v0" };
+  let writes = 0;
+  const read = async () => structuredClone(row);
+  const write = async (value, expected) => {
+    // Someone else saves between our first read and write.
+    if (writes++ === 0) row = { value: ["doctor"], version: "v1" };
+    if (row.version !== expected) return false;
+    row = { value, version: `v${writes + 1}` };
+    return true;
+  };
+  await updateWithRetry(read, (value) => [...value, "patient"], write);
+  expect(row.value).toEqual(["doctor", "patient"]);
+});

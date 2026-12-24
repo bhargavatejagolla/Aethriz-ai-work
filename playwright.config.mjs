@@ -35,7 +35,7 @@ export default defineConfig({
     { name: "samsung-size", testMatch: /workflows/, use: { ...devices["Galaxy S9+"] } },
     { name: "iphone-safari", workers: 1, testMatch: /workflows/, use: { ...devices["iPhone SE (3rd gen)"] } },
     { name: "firefox-narrow", testMatch: /workflows/, use: { browserName: "firefox", viewport: { width: 390, height: 780 } } },
-    { name: "desktop-chrome", testMatch: /desktop\.spec/, use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop-chrome", testMatch: /(desktop|failures)\.spec/, use: { ...devices["Desktop Chrome"] } },
     { name: "desktop-firefox", testMatch: /desktop\.spec/, use: { ...devices["Desktop Firefox"] } },
     { name: "desktop-safari", testMatch: /desktop\.spec/, use: { ...devices["Desktop Safari"] } },
   ],

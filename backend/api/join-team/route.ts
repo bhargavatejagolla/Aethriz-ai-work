@@ -1,8 +1,13 @@
+import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 
 export async function POST(req: NextRequest) {
+  if (rateLimited(`join:${clientIp(req)}`, 3, 10 * 60_000)) {
+    return NextResponse.json({ success: false, error: "Too many applications. Please try again later." }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const fullName = String(body?.fullName || "").trim();

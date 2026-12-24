@@ -256,6 +256,7 @@ export default function AdminDashboardPage() {
       const res = await fetch("/api/admin/data", { cache: "no-store" });
       if (res.status === 401) {
         setIsAdminAuthenticated(false);
+        router.replace("/login");
         return;
       }
       const json = await res.json();
@@ -281,7 +282,7 @@ export default function AdminDashboardPage() {
     } finally {
       setIsLoadingData(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     let mounted = true;
@@ -476,6 +477,28 @@ export default function AdminDashboardPage() {
     setReviewNotes(art.latestReview?.notes || "");
   };
 
+  const manageRecord = async (
+    type: "appointment" | "user",
+    id: string,
+    action: "cancel" | "suspend" | "activate",
+    question: string
+  ) => {
+    if (!window.confirm(question)) return;
+    setActionMessage(null);
+    const res = await fetch("/api/admin/manage", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type, id, action }),
+    }).catch(() => null);
+    const json = await res?.json().catch(() => null);
+    if (!res?.ok || !json?.success) {
+      setActionMessage({ type: "error", text: json?.error || "Unable to make the change." });
+      return;
+    }
+    setActionMessage({ type: "success", text: "Saved." });
+    await fetchAdminData();
+  };
+
   const handleToggleDoctorAvailability = async (doc: AdminDoctorItem) => {
     setBusyDoctorId(doc.id);
     setActionMessage(null);
@@ -566,7 +589,7 @@ export default function AdminDashboardPage() {
         body: JSON.stringify({
           articleId: article.id,
           action,
-          notes: customNotes ?? reviewNotes,
+          notes: customNotes ?? (articlePreview?.id === article.id ? reviewNotes : ""),
         }),
       });
       const json = await res.json();
@@ -1610,11 +1633,20 @@ export default function AdminDashboardPage() {
                             <p className="font-semibold text-[#1D1F22]">{appt.doctorName}</p>
                             <p className="text-[11px] text-[#586577]">{appt.doctorSpecialization}</p>
                           </td>
-                          <td data-label="Scheduled" className="py-3 pr-4 text-[#475569]">{formatDate(appt.scheduledAt)}</td>
+                          <td data-label="Scheduled" className="py-3 pr-4 text-[#475569]">{formatDate(appt.scheduledAt)}{appt.scheduledAt ? `, ${new Date(appt.scheduledAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : ""}</td>
                           <td data-label="Status" className="py-3 pr-4">
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[11px] font-semibold capitalize text-[#1D1F22]">
                               {appt.status}
                             </span>
+                            {(appt.status === "pending" || appt.status === "confirmed") && (
+                              <button
+                                type="button"
+                                onClick={() => void manageRecord("appointment", appt.id, "cancel", `Cancel ${appt.patientName}'s booking with ${appt.doctorName}? Neither of them is notified automatically.`)}
+                                className="tap block mt-1 text-[11px] font-semibold text-[#C8161F] underline cursor-pointer"
+                              >
+                                Cancel booking
+                              </button>
+                            )}
                           </td>
                           <td data-label="Notes" className="py-3 text-[#586577] max-w-xs truncate">{appt.notes || "—"}</td>
                         </tr>
@@ -1753,9 +1785,23 @@ export default function AdminDashboardPage() {
                         </td>
                         <td data-label="Joined" className="py-3.5 pr-4 text-[#586577]">{formatDate(u.createdAt)}</td>
                         <td data-label="Status" className="py-3.5">
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold capitalize">
+                          <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-semibold capitalize ${u.status === "suspended" ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
                             {u.status}
                           </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void manageRecord(
+                                "user",
+                                u.userId,
+                                u.status === "suspended" ? "activate" : "suspend",
+                                u.status === "suspended" ? `Let ${u.name} use the account again?` : `Suspend ${u.name}? They will not be able to use their account.`
+                              )
+                            }
+                            className="tap block mt-1 text-[11px] font-semibold text-[#C8161F] underline cursor-pointer"
+                          >
+                            {u.status === "suspended" ? "Reactivate" : "Suspend"}
+                          </button>
                         </td>
                       </tr>
                     ))}

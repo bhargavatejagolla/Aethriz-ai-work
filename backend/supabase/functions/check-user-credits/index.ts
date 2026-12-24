@@ -18,7 +18,7 @@ Deno.serve(async (req: Request) => {
       const hmacSecret = Deno.env.get("ABUSE_HMAC_SECRET") || "aethriz-trial-hmac-secret";
       const phone = user.phone || body?.phone || null;
       const phoneHmac = phone ? await hmacSha256Hex(hmacSecret, String(phone).replace(/\D/g, "")) : null;
-      const deviceSignal = req.headers.get("x-aethriz-device") || req.headers.get("user-agent") || "";
+      const deviceSignal = req.headers.get("x-aethriz-device") || "";
       const abuseHash = deviceSignal ? await hmacSha256Hex(hmacSecret, deviceSignal) : null;
 
       const { data: trialResult, error: trialErr } = await admin.rpc("claim_one_time_trial", {

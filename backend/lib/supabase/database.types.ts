@@ -15,6 +15,8 @@ export type DoctorPublicReview = {
 };
 
 export type DoctorAvailability = {
+  daysOff?: number[];
+  isAvailable?: boolean;
   hospital?: string;
   location?: string;
   languages?: string[];

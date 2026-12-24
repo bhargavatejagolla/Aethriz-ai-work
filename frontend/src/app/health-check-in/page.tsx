@@ -1,5 +1,7 @@
 "use client";
 
+import UrgentWarnings from "@/components/common/UrgentWarnings";
+import { validateReadings } from "@backend/lib/safety";
 import SafetyText from "@/components/i18n/SafetyText";
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -133,6 +135,13 @@ export default function HealthCheckInPage() {
       setError(t("checkin.e_required"));
       return;
     }
+    const invalid = validateReadings({ age, height, weight, systolicBp, diastolicBp, bloodSugar });
+    if (invalid || diaNum >= sysNum) {
+      setGeneratedReport(null);
+      setAnalysisState("idle");
+      setError(invalid ?? validateReadings({ bp: `${sysNum}/${diaNum}` }) ?? "");
+      return;
+    }
     setError("");
     const bpCat = getBpCategory(sysNum, diaNum);
     const sugarCat = getSugarCategory(sugarNum, sugarType);
@@ -152,6 +161,8 @@ export default function HealthCheckInPage() {
       `Targeting ${goal}: ${
         sugarCat === "Normal"
           ? "Your blood sugar is within target range — keep a 10-minute walk after your heaviest meal."
+          : sugarCat === "Low"
+          ? `Your ${sugarType.toLowerCase()} glucose (${sugarNum} mg/dL) is low. Do not cut carbohydrates or skip meals; take fast-acting sugar now and talk to a doctor.`
           : `Your ${sugarType.toLowerCase()} glucose (${sugarNum} mg/dL) is ${sugarCat.toLowerCase()}. Prefer low-GI whole grains and avoid late-night refined carbs.`
       }`,
       bpCat === "Normal"
@@ -407,7 +418,7 @@ export default function HealthCheckInPage() {
                   type="range"
                   min={4}
                   max={10}
-                  step={0.5}
+                  step={0.1}
                   value={sleepHours}
                   onChange={(e) => setSleepHours(parseFloat(e.target.value))}
                   aria-label={t("checkin.sleep_aria")}
@@ -602,6 +613,11 @@ export default function HealthCheckInPage() {
               )}
 
               {/* State B: COMPLETED ANALYSIS (Dynamic Results) */}
+              {analysisState === "completed" && generatedReport && (
+                <div className="mb-3">
+                  <UrgentWarnings sys={generatedReport.systolicBp} dia={generatedReport.diastolicBp} sugar={generatedReport.bloodSugar} />
+                </div>
+              )}
               {analysisState === "completed" && generatedReport && (
                 <div className="space-y-4 animate-fade-in">
                   

@@ -159,6 +159,7 @@ export async function GET(req: NextRequest) {
       appointmentsRes,
       smsLogsRes,
       patientsRes,
+      submissionsRes,
     ] = await Promise.all([
       supabaseAdmin
         .from("users")
@@ -195,7 +196,7 @@ export async function GET(req: NextRequest) {
         .from("appointments")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(50),
+        .limit(1000),
       supabaseAdmin
         .from("dev_sms_logs")
         .select("id, phone, created_at")
@@ -205,6 +206,13 @@ export async function GET(req: NextRequest) {
         .from("patients")
         .select("*")
         .order("updated_at", { ascending: false }),
+      // Fetched on their own, so newer log entries can never push an enquiry out of view.
+      supabaseAdmin
+        .from("audit_logs")
+        .select("id, actor_id, action, target_id, metadata, created_at")
+        .in("action", ["team_application_submitted", "contact_inquiry_submitted"])
+        .order("created_at", { ascending: false })
+        .limit(1000),
     ]);
 
     if (doctorProfilesRes.error) {
@@ -332,8 +340,8 @@ export async function GET(req: NextRequest) {
         hospital: avail.hospital || avail.location || "Teleconsult & Clinic",
         location: avail.location || avail.hospital || "India",
         languages: Array.isArray(avail.languages) ? avail.languages : ["English"],
-        videoFee: avail.videoFee || 800,
-        clinicFee: avail.clinicFee || 1000,
+        videoFee: avail.videoFee ?? 800,
+        clinicFee: avail.clinicFee ?? 1000,
         documentName: avail.document || "",
         documentPath: avail.documentPath || "",
         documentMime: avail.documentMime || "",
@@ -419,7 +427,7 @@ export async function GET(req: NextRequest) {
 
     const teamApplications: AdminTeamApplicationRow[] = [];
     const contactInquiries: AdminContactInquiryRow[] = [];
-    (auditRes.data || []).forEach((log) => {
+    (submissionsRes.data || []).forEach((log) => {
       const meta =
         typeof log.metadata === "object" &&
         log.metadata !== null &&

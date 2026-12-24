@@ -23,7 +23,9 @@ Deno.serve(async (req: Request) => {
   }
 
   const secret =
-    Deno.env.get("RAZORPAY_KEY_SECRET")?.trim() || "aethriz_test_mode_signing_secret";
+    Deno.env.get("RAZORPAY_KEY_SECRET")?.trim() ||
+    (Deno.env.get("PAYMENT_TEST_MODE") === "true" ? "aethriz_test_mode_signing_secret" : "");
+  if (!secret) return jsonResponse({ error: "Online payment is not available yet." }, 503);
   const expected = await hmacSha256Hex(secret, `${orderId}|${paymentId}`);
   const admin = getAdminClient();
 

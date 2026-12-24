@@ -1,5 +1,6 @@
 "use client";
 
+import UrgentWarnings from "@/components/common/UrgentWarnings";
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -666,7 +667,7 @@ export default function HealthLifestylePanel() {
           <input id="ai-healthlifestylepanel-sleep-duration"
             type="number"
             required
-            step="0.5"
+            step="0.1"
             min={2}
             max={16}
             value={sleepHours || ""}
@@ -918,6 +919,9 @@ export default function HealthLifestylePanel() {
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{t("an.followup")}</span>
                 </button>
+                <div className="w-full">
+                  <UrgentWarnings sys={systolicBp} dia={diastolicBp} />
+                </div>
                 {needsDoctorCheck && (
                   <Link
                     href="/doctors"

@@ -123,7 +123,7 @@ test("patient books a consultation", async ({ page }) => {
 
 test("patient reschedules from the missed-consultation banner", async ({ page }) => {
   await open(page, "/dashboard", "patient");
-  const opener = page.getByRole("button", { name: "Reschedule Free" }).first();
+  const opener = page.getByRole("button", { name: "Reschedule", exact: true }).first();
   await opener.click();
   await expectModal(page, page.getByRole("dialog", { name: "Reschedule consultation" }));
   await expect(opener).toBeFocused();

@@ -178,6 +178,7 @@ export function DoctorFeedbackForm({
         <textarea
           rows={3}
           maxLength={1000}
+          aria-label="Feedback"
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
           className={`w-full rounded-2xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#E3202B]/30 border resize-y ${

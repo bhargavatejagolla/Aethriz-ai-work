@@ -63,7 +63,7 @@ export default function JoinTeamPage() {
               Physician & Specialist Credentialing Portal
             </h1>
             <p className="text-xs sm:text-sm text-gray-600 font-medium leading-relaxed">
-              Apply to join the board-certified clinical faculty at AETHRIZ AI Healthcare And Advanced Research Private Limited.
+              Apply to join the clinical faculty at AETHRIZ AI Healthcare And Advanced Research Private Limited.
             </p>
           </div>
 
@@ -71,7 +71,7 @@ export default function JoinTeamPage() {
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-xs text-amber-900">
             <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <div className="leading-relaxed font-medium">
-              <strong>Compliance Protocol (Step 4):</strong> Submission of this form transmits your credentials to <code className="break-all">aethriz.ai@gmail.com</code> for primary source verification. Submissions will not automatically create a public profile; credentials are published only upon internal committee credentialing.
+              <strong>What happens next:</strong> Your application is saved for the AETHRIZ team to review. It does not create a public profile. This form does not take a CV; we will ask for your CV and documents by email if we take your application further.
             </div>
           </div>
 
@@ -80,9 +80,9 @@ export default function JoinTeamPage() {
               <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto shadow-md">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h2 className="text-2xl font-bold text-gray-900">Credentialing Packet Received</h2>
+              <h2 className="text-2xl font-bold text-gray-900">Application received</h2>
               <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto leading-relaxed font-medium">
-                Thank you, <strong>{formData.fullName}</strong>. Your credentialing dossier has been dispatched to <code className="break-all">aethriz.ai@gmail.com</code> under reference <code>AAHAAR/NTC/2026-27/02</code>. Our clinical credentials committee will review your primary medical qualifications within 48 hours.
+                Thank you, <strong>{formData.fullName}</strong>. Your application has been saved for our team to review. No confirmation email is sent.
               </p>
               <button
                 onClick={() => setSubmitted(false)}

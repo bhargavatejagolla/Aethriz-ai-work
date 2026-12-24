@@ -29,6 +29,16 @@ export function extractBearerToken(req: NextRequest): string {
   return match ? match[1].trim() : "";
 }
 
+/** True when an administrator has suspended the account. */
+async function isSuspended(supabaseAdmin: SupabaseAdminClient, userId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin.from("users").select("status").eq("id", userId).maybeSingle();
+  return ["suspended", "banned", "blocked", "inactive"].includes(String(data?.status ?? "").toLowerCase());
+}
+
+const suspended = () => ({
+  error: NextResponse.json({ success: false, error: "This account is suspended." }, { status: 403 }),
+});
+
 /**
  * Verifies the caller's Supabase Auth JWT (from Authorization: Bearer header
  * or SSR Supabase cookie session). Fails closed with HTTP 401 when missing or invalid.
@@ -43,6 +53,7 @@ export async function requireAuthUser(
     try {
       const { data, error } = await supabaseAdmin.auth.getUser(token);
       if (!error && data?.user) {
+        if (await isSuspended(supabaseAdmin, data.user.id)) return suspended();
         return {
           user: data.user,
           userId: data.user.id,
@@ -66,6 +77,7 @@ export async function requireAuthUser(
     if (serverClient) {
       const { data, error } = await serverClient.auth.getUser();
       if (!error && data?.user) {
+        if (await isSuspended(supabaseAdmin, data.user.id)) return suspended();
         return {
           user: data.user,
           userId: data.user.id,

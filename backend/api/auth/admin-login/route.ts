@@ -1,3 +1,4 @@
+import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import {
   ADMIN_COOKIE_NAME,
@@ -44,7 +45,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Only failures are counted, so a correct password is never locked out by its own use.
+    const attemptKey = `admin-fail:${clientIp(req)}`;
     if (!isValidAdminCredentials(cleanEmail, providedPassword)) {
+      if (rateLimited(attemptKey, 5, 15 * 60_000) || rateLimited("admin-fail:all", 30, 15 * 60_000)) {
+        return NextResponse.json(
+          { success: false, error: "Too many failed attempts. Please try again in 15 minutes." },
+          { status: 429 }
+        );
+      }
       return NextResponse.json(
         {
           success: false,

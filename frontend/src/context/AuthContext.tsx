@@ -11,59 +11,10 @@ export function getRoleRedirectPath(role: UserRole): string {
       return "/admin";
     case "doctor":
       return "/doctor-portal";
-    case "nurse":
-      return "/nurse-queue";
     case "patient":
     default:
       return "/dashboard";
   }
-}
-
-export function detectRoleFromCredentials(email: string): UserRole {
-  const clean = (email || "").trim().toLowerCase();
-
-  // 1. Check if user is in registered profiles storage
-  try {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("aethriz_registered_users");
-      if (stored) {
-        const users = JSON.parse(stored);
-        const match = users.find((u: { email?: string }) => (u.email || "").toLowerCase() === clean);
-        if (match && match.role) return match.role as UserRole;
-      }
-    }
-  } catch {
-    // storage error
-  }
-
-  // 2. Intelligent clinical domain & credential pattern matching
-  if (
-    clean.includes(".doctor@") ||
-    clean.includes("doctor@") ||
-    clean.includes("dr.") ||
-    clean.includes("stanford.edu") ||
-    clean.includes("aiims.edu") ||
-    clean.includes("oxford.ac.uk") ||
-    clean.includes("apollo") ||
-    clean.includes("cardio") ||
-    clean.includes("physician")
-  ) {
-    return "doctor";
-  }
-
-  if (
-    clean.includes(".admin@") ||
-    clean.includes("admin@") ||
-    clean.includes("secops") ||
-    clean.includes("governance") ||
-    clean.includes("compliance") ||
-    clean.includes("root@")
-  ) {
-    return "admin";
-  }
-
-  // 3. Default to patient member
-  return "patient";
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -274,7 +225,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithSupabase,
         logout,
         getRoleRedirectPath,
-        detectRoleFromCredentials,
         registerUser,
       }}
     >

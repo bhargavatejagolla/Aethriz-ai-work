@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,8 @@ export default function DoctorRegisterPage() {
   const router = useRouter();
   const brandHref = useBrandHomeHref("/");
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
+  /** A code works once. If saving fails afterwards, retrying must not verify it again. */
+  const verified = useRef<{ phone: string; result: Awaited<ReturnType<typeof verifyPhoneOtp>> } | null>(null);
 
   // Step 1: Account credentials (Completely blank upon initial render)
   const [fullName, setFullName] = useState("");
@@ -207,7 +209,7 @@ export default function DoctorRegisterPage() {
     const e164Phone = formatToE164(mobile);
 
     // Verify SMS code via Supabase (pass metadata so dev fallback keeps doctor attributes after HMR reloads)
-    const res = await verifyPhoneOtp(mobile, otp, {
+    const res = verified.current?.phone === e164Phone ? verified.current.result : await verifyPhoneOtp(mobile, otp, {
       name: doctorName,
       full_name: doctorName,
       email: email.trim().toLowerCase(),
@@ -227,6 +229,7 @@ export default function DoctorRegisterPage() {
       return;
     }
 
+    verified.current = { phone: e164Phone, result: res };
     const userId = res.user.id;
 
     // Explicitly update doctor_profiles and website.users in database
@@ -382,7 +385,7 @@ export default function DoctorRegisterPage() {
               {/* Step 1 Item */}
               <button
                 type="button"
-                onClick={() => setCurrentStep(1)}
+                onClick={() => currentStep > 1 && setCurrentStep(1)}
                 className={`w-full text-left p-3.5 rounded-2xl flex items-center justify-between transition-all duration-200 cursor-pointer ${
                   currentStep === 1
                     ? "bg-[#F8FAFC] border border-slate-200/90 shadow-2xs scale-[1.01]"
@@ -414,7 +417,7 @@ export default function DoctorRegisterPage() {
               {/* Step 2 Item */}
               <button
                 type="button"
-                onClick={() => setCurrentStep(2)}
+                onClick={() => currentStep > 2 && setCurrentStep(2)}
                 className={`w-full text-left p-3.5 rounded-2xl flex items-center justify-between transition-all duration-200 cursor-pointer ${
                   currentStep === 2
                     ? "bg-[#F8FAFC] border border-slate-200/90 shadow-2xs scale-[1.01]"
@@ -446,7 +449,7 @@ export default function DoctorRegisterPage() {
               {/* Step 3 Item */}
               <button
                 type="button"
-                onClick={() => setCurrentStep(3)}
+                onClick={() => currentStep > 3 && setCurrentStep(3)}
                 className={`w-full text-left p-3.5 rounded-2xl flex items-center justify-between transition-all duration-200 cursor-pointer ${
                   currentStep === 3
                     ? "bg-[#F8FAFC] border border-slate-200/90 shadow-2xs scale-[1.01]"
@@ -478,7 +481,7 @@ export default function DoctorRegisterPage() {
               {/* Step 4 Item: Mobile Verification */}
               <button
                 type="button"
-                onClick={() => setCurrentStep(4)}
+                onClick={() => undefined}
                 className={`w-full text-left p-3.5 rounded-2xl flex items-center justify-between transition-all duration-200 cursor-pointer ${
                   currentStep === 4
                     ? "bg-[#E3202B] text-white shadow-xs"
@@ -651,6 +654,7 @@ export default function DoctorRegisterPage() {
                         </span>
                         <input
                           type="tel"
+                          aria-label="Mobile number"
                           value={mobile}
                           onChange={(e) => setMobile(e.target.value)}
                           placeholder="Enter 10-digit mobile number"

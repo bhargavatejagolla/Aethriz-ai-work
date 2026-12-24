@@ -72,6 +72,7 @@ export default function DoctorArticlesPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [aiAssistLoading, setAiAssistLoading] = useState<"draft" | "simplify" | "structure" | null>(null);
   const [aiAssistNote, setAiAssistNote] = useState("");
+  const [beforeAi, setBeforeAi] = useState<string | null>(null);
 
   const loadArticles = useCallback(async (showSpinner = true) => {
     if (showSpinner) {
@@ -172,6 +173,7 @@ export default function DoctorArticlesPage() {
       );
       setTitle("");
       setContent("");
+      setBeforeAi(null);
       setCoverFile(null);
       setCoverPreview(null);
       await loadArticles();
@@ -211,6 +213,7 @@ export default function DoctorArticlesPage() {
       if (!res.ok || typeof json?.reply !== "string") {
         setErrorMsg("Unable to run AI writing assistant right now.");
       } else {
+        setBeforeAi(content);
         setContent(json.reply);
         const tips = Array.isArray(json.actionTips) ? json.actionTips : [];
         setAiAssistNote(
@@ -428,10 +431,27 @@ export default function DoctorArticlesPage() {
                   {aiAssistNote}
                 </p>
               )}
+              {beforeAi !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContent(beforeAi);
+                    setBeforeAi(null);
+                    setAiAssistNote("");
+                  }}
+                  className="mb-2 text-xs font-semibold text-[#C8161F] underline cursor-pointer"
+                >
+                  Undo AI change
+                </button>
+              )}
               <textarea
                 rows={8}
+                aria-label="Article content"
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => {
+                  setContent(e.target.value);
+                  setBeforeAi(null);
+                }}
                 disabled={!isVerified || isSubmitting}
                 placeholder="Write clear, evidence-backed clinical insights, biomarker ranges, and patient takeaways..."
                 className="w-full px-4 py-3 rounded-2xl bg-[#F8FAFC] border border-slate-200 text-sm text-[#1D1F22] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#E3202B]/20 focus:border-[#E3202B] disabled:opacity-60 leading-relaxed"

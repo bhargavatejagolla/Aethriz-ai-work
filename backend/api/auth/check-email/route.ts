@@ -70,6 +70,7 @@ export async function POST(req: NextRequest) {
     }
 
     const supabaseAdmin = getSupabaseAdminClient();
+    let lookupFailed = false;
 
     // 1. Check website.users by email (and cleanup orphan rows whose auth user was deleted)
     if (email) {
@@ -82,9 +83,7 @@ export async function POST(req: NextRequest) {
 
         if (existingUser && existingUser.length > 0) {
           const row = existingUser[0];
-          const { data: authCheck } = await supabaseAdmin.auth.admin
-            .getUserById(row.id)
-            .catch(() => ({ data: { user: null } }));
+          const { data: authCheck, error: authError } = await supabaseAdmin.auth.admin.getUserById(row.id);
 
           if (authCheck?.user) {
             return NextResponse.json({
@@ -94,10 +93,13 @@ export async function POST(req: NextRequest) {
             });
           }
 
+          // Delete only when the login service says the account is gone, never on a failed lookup.
+          if (authError && authError.status !== 404) throw authError;
           await supabaseAdmin.from("users").delete().eq("id", row.id);
         }
       } catch (dbErr) {
         console.warn("[Check Account] website.users query warning:", dbErr);
+        lookupFailed = true;
       }
     }
 
@@ -131,9 +133,7 @@ export async function POST(req: NextRequest) {
             : null);
 
         if (matchedPatient) {
-          const { data: authCheck } = await supabaseAdmin.auth.admin
-            .getUserById(matchedPatient.user_id)
-            .catch(() => ({ data: { user: null } }));
+          const { data: authCheck, error: authError } = await supabaseAdmin.auth.admin.getUserById(matchedPatient.user_id);
 
           if (authCheck?.user) {
             return NextResponse.json({
@@ -144,6 +144,7 @@ export async function POST(req: NextRequest) {
             });
           }
 
+          if (authError && authError.status !== 404) throw authError;
           await supabaseAdmin
             .from("user_profiles")
             .delete()
@@ -171,6 +172,7 @@ export async function POST(req: NextRequest) {
         }
       } catch (dbErr) {
         console.warn("[Check Account] phone query warning:", dbErr);
+        lookupFailed = true;
       }
     }
 
@@ -182,6 +184,7 @@ export async function POST(req: NextRequest) {
         const { data: authData, error: authErr } =
           await supabaseAdmin.auth.admin.listUsers({ page, perPage });
 
+        if (authErr) lookupFailed = true;
         if (authErr || !authData?.users?.length) {
           break;
         }
@@ -226,8 +229,16 @@ export async function POST(req: NextRequest) {
       }
     } catch (adminErr) {
       console.warn("[Check Account] auth.admin.listUsers warning:", adminErr);
+      lookupFailed = true;
     }
 
+    // "No account" may only be answered when every lookup really ran.
+    if (lookupFailed) {
+      return NextResponse.json(
+        { exists: false, error: "Unable to check the account right now. Please try again." },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ exists: false });
   } catch (err: unknown) {
     console.error("[Check Email Exception]", err);
