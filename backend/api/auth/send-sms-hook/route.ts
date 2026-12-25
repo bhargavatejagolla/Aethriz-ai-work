@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { isGenuineHook } from "@backend/lib/hookSignature";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { errorMessage } from "@backend/lib/errorMessage";
@@ -31,9 +31,9 @@ export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
 
-    // In production every call must be signed by Supabase, or strangers could send SMS at our cost.
-    if (process.env.NODE_ENV === "production") {
-      const hookSecret = process.env.SUPABASE_AUTH_HOOK_SECRET;
+    // In production (or whenever a hook secret is configured) every call must be signed by Supabase.
+    const hookSecret = process.env.SUPABASE_AUTH_HOOK_SECRET;
+    if (process.env.NODE_ENV === "production" || hookSecret) {
       if (!hookSecret || !isGenuineHook(req.headers, rawBody, hookSecret)) {
         return NextResponse.json(
           { error: { http_code: 401, message: "Unauthorized: invalid hook signature" } },
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
     const isProduction = process.env.NODE_ENV === "production";
     const isDevLoggingEnabled =
-      process.env.ENABLE_DEV_OTP_LOGGING === "true" || !isProduction;
+      !isProduction && process.env.ENABLE_DEV_OTP_LOGGING === "true";
 
     // 1. Production Mode: Strict OTP security
     if (isProduction && !process.env.EXOTEL_ACCOUNT_SID) {
@@ -92,12 +92,12 @@ export async function POST(req: NextRequest) {
 
         if (!exotelRes.ok) {
           const errorText = await exotelRes.text();
-          console.error("[Exotel Gateway Error]", errorText);
+          console.error("[Exotel Gateway Error]", exotelRes.status, errorText);
           return NextResponse.json(
             {
               error: {
                 http_code: 502,
-                message: `Exotel SMS delivery failed: ${errorText}`,
+                message: "SMS delivery failed.",
               },
             },
             { status: 502 }
@@ -156,12 +156,14 @@ export async function POST(req: NextRequest) {
  */
 export async function GET() {
   const isProduction = process.env.NODE_ENV === "production";
+  if (isProduction) {
+    return NextResponse.json({ status: "active" });
+  }
   return NextResponse.json({
     status: "active",
     hook: "Supabase Auth Send SMS Hook (AETHRIZ Development Logger)",
     environment: process.env.NODE_ENV || "development",
-    devLoggingEnabled:
-      process.env.ENABLE_DEV_OTP_LOGGING === "true" || !isProduction,
+    devLoggingEnabled: process.env.ENABLE_DEV_OTP_LOGGING === "true",
     exotelConfigured: Boolean(process.env.EXOTEL_ACCOUNT_SID),
   });
 }

@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 
 interface DevOtpRecord {
   otp: string;
@@ -20,8 +21,8 @@ globalForOtp.__aethrizDevOtpStore = devOtpStore;
 
 function isDevOtpAllowed(): boolean {
   return (
-    process.env.NODE_ENV !== "production" &&
-    process.env.ENABLE_DEV_OTP_LOGGING !== "false"
+    process.env.NODE_ENV === "development" &&
+    process.env.ENABLE_DEV_OTP_LOGGING === "true"
   );
 }
 
@@ -36,8 +37,15 @@ function isDevOtpAllowed(): boolean {
 export async function POST(req: NextRequest) {
   if (!isDevOtpAllowed()) {
     return NextResponse.json(
-      { success: false, error: "Development OTP fallback is disabled in production." },
+      { success: false, error: "Development OTP fallback is disabled." },
       { status: 403 }
+    );
+  }
+
+  if (rateLimited(`dev-otp:${clientIp(req)}`, 10, 10 * 60_000)) {
+    return NextResponse.json(
+      { success: false, error: "Too many OTP requests. Please try again later." },
+      { status: 429 }
     );
   }
 
@@ -267,7 +275,7 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[Dev OTP API Error]", err);
     return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : "Failed to process dev OTP." },
+      { success: false, error: "Failed to process dev OTP." },
       { status: 500 }
     );
   }

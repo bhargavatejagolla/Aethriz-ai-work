@@ -8,9 +8,14 @@ import { useI18n } from "@/lib/i18n/I18nProvider";
 
 const SESSION_CACHE_TTL_MS = 120_000;
 const SESSION_STORAGE_KEY = "aethriz_verified_guard_v1";
-let verifiedSessionCache: { role: UserRole; checkedAt: number } | null = null;
+interface GuardCacheEntry {
+  userId?: string;
+  role: UserRole;
+  checkedAt: number;
+}
+let verifiedSessionCache: GuardCacheEntry | null = null;
 
-function readCachedGuard(): { role: UserRole; checkedAt: number } | null {
+function readCachedGuard(): GuardCacheEntry | null {
   if (verifiedSessionCache && Date.now() - verifiedSessionCache.checkedAt < SESSION_CACHE_TTL_MS) {
     return verifiedSessionCache;
   }
@@ -18,7 +23,7 @@ function readCachedGuard(): { role: UserRole; checkedAt: number } | null {
   try {
     const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { role: UserRole; checkedAt: number };
+    const parsed = JSON.parse(raw) as GuardCacheEntry;
     if (parsed?.role && Date.now() - parsed.checkedAt < SESSION_CACHE_TTL_MS) {
       verifiedSessionCache = parsed;
       return parsed;
@@ -29,7 +34,7 @@ function readCachedGuard(): { role: UserRole; checkedAt: number } | null {
   return null;
 }
 
-function writeCachedGuard(role: UserRole | null) {
+function writeCachedGuard(role: UserRole | null, userId?: string) {
   if (!role) {
     verifiedSessionCache = null;
     if (typeof window !== "undefined") {
@@ -41,7 +46,7 @@ function writeCachedGuard(role: UserRole | null) {
     }
     return;
   }
-  const entry = { role, checkedAt: Date.now() };
+  const entry: GuardCacheEntry = { userId, role, checkedAt: Date.now() };
   verifiedSessionCache = entry;
   if (typeof window !== "undefined") {
     try {
@@ -131,18 +136,23 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
     }
 
     const fresh = readCachedGuard();
+    const localSession = getSession();
     const isFresh =
       fresh !== null &&
       rolesForPath.includes(fresh.role) &&
-      getSession()?.role === fresh.role;
+      localSession?.role === fresh.role &&
+      (!fresh.userId || localSession.id === fresh.userId);
 
+    let isVerifying = false;
     const verify = async (forceRefresh = false) => {
+      if (isVerifying && forceRefresh) return;
       if (!forceRefresh) {
         await Promise.resolve();
         if (cancelled) return;
         setVerifiedRoles(isFresh ? rolesForPath : null);
         if (isFresh) return;
       }
+      isVerifying = true;
       try {
         // 1. Check httpOnly admin cookie first when visiting admin routes
         if (rolesForPath.includes("admin")) {
@@ -154,7 +164,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
             if (res.ok) {
               const data = await res.json();
               if (data?.authenticated && data?.user?.role === "admin") {
-                writeCachedGuard("admin");
+                writeCachedGuard("admin", data.user.id);
                 if (!cancelled) setVerifiedRoles(rolesForPath);
                 return;
               }
@@ -178,7 +188,7 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
           return;
         }
 
-        writeCachedGuard(serverUser.role);
+        writeCachedGuard(serverUser.role, serverUser.id);
 
         if (!rolesForPath.includes(serverUser.role)) {
           setVerifiedRoles(null);
@@ -193,16 +203,32 @@ export default function AuthRouteGuard({ children }: { children: React.ReactNode
           setVerifiedRoles(null);
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
         }
+      } finally {
+        isVerifying = false;
       }
     };
 
     void verify(false);
 
-    const handleSessionChange = () => {
+    const handleSessionChange = (evt: Event) => {
       try {
         if (sessionStorage.getItem("aethriz_logging_out") === "1") return;
       } catch {
         // ignore
+      }
+      // Profile refreshes (avatar/name/language) for the already-verified user/role do not need to wipe the guard cache
+      if (evt.type === "aethriz-session-change") {
+        const cached = readCachedGuard();
+        const current = getSession();
+        if (
+          cached &&
+          current &&
+          current.role === cached.role &&
+          (!cached.userId || current.id === cached.userId)
+        ) {
+          return;
+        }
+        if (isVerifying) return;
       }
       writeCachedGuard(null);
       void verify(true);

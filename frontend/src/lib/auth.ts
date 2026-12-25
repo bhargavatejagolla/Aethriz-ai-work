@@ -189,16 +189,19 @@ interface CurrentSession {
 }
 
 /** The request in progress, if any. Tied to its access token so a new sign-in never receives an older answer. */
-let pendingSession: { token: string; request: Promise<CurrentSession> } | null = null;
+let pendingSession: { token: string; includeCredits: boolean; request: Promise<CurrentSession> } | null = null;
 /** The last finished answer, only for callers that accept one a few seconds old. */
-let recentSession: { token: string; at: number; result: CurrentSession } | null = null;
+let recentSession: { token: string; hasCredits: boolean; at: number; result: CurrentSession } | null = null;
 
 /**
  * Loads the signed-in user from the server. The route guard, navbar and page all ask for this while a page
  * opens, so callers that overlap share one request. A finished answer is reused only when the caller
  * passes `maxAgeMs`; that is for display, never for access checks.
  */
-export async function fetchCurrentSession({ maxAgeMs = 0 }: { maxAgeMs?: number } = {}): Promise<CurrentSession> {
+export async function fetchCurrentSession({
+  maxAgeMs = 0,
+  includeCredits = false,
+}: { maxAgeMs?: number; includeCredits?: boolean } = {}): Promise<CurrentSession> {
   const supabase = getSupabaseClient();
   if (!supabase) {
     return { user: getSession(), credits: null };
@@ -209,23 +212,38 @@ export async function fetchCurrentSession({ maxAgeMs = 0 }: { maxAgeMs?: number 
     .then(({ data }) => data.session?.access_token)
     .catch(() => undefined);
   if (!token) return { user: null, credits: null };
-  if (pendingSession?.token === token) return pendingSession.request;
-  if (recentSession?.token === token && Date.now() - recentSession.at < maxAgeMs) return recentSession.result;
+  if (
+    pendingSession?.token === token &&
+    (!includeCredits || pendingSession.includeCredits)
+  ) {
+    return pendingSession.request;
+  }
+  if (
+    recentSession?.token === token &&
+    (!includeCredits || recentSession.hasCredits) &&
+    Date.now() - recentSession.at < maxAgeMs
+  ) {
+    return recentSession.result;
+  }
 
-  const request = loadCurrentSession(supabase)
+  const request = loadCurrentSession(supabase, token, { includeCredits })
     .then((result) => {
-      if (result.user && pendingSession?.request === request) recentSession = { token, at: Date.now(), result };
+      if (result.user && pendingSession?.request === request) {
+        recentSession = { token, hasCredits: includeCredits, at: Date.now(), result };
+      }
       return result;
     })
     .finally(() => {
       if (pendingSession?.request === request) pendingSession = null;
     });
-  pendingSession = { token, request };
+  pendingSession = { token, includeCredits, request };
   return request;
 }
 
 async function loadCurrentSession(
-  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  accessToken: string,
+  options: { includeCredits: boolean }
 ): Promise<CurrentSession> {
 
   try {
@@ -242,9 +260,6 @@ async function loadCurrentSession(
     if (!user) {
       return { user: null, credits: null };
     }
-
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
 
     const meta = user.user_metadata || {};
 
@@ -290,12 +305,21 @@ async function loadCurrentSession(
     }
 
     const languageChoice = currentChoice();
-    const patientApiRes = await fetch(`/api/patient/data?userId=${encodeURIComponent(user.id)}`, {
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
-      cache: "no-store",
-    })
-      .then((r) => r.json().catch(() => null))
-      .catch(() => null);
+    const creditsPromise: Promise<ClientCreditStatus | null> = options.includeCredits
+      ? invokeEdgeFunction<{ credits?: ClientCreditStatus }>("check-user-credits", { method: "GET" })
+          .then((res) => (res.ok ? res.data?.credits || null : null))
+          .catch(() => null)
+      : Promise.resolve(null);
+
+    const [patientApiRes, credits] = await Promise.all([
+      fetch(`/api/patient/data?userId=${encodeURIComponent(user.id)}`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+        cache: "no-store",
+      })
+        .then((r) => r.json().catch(() => null))
+        .catch(() => null),
+      creditsPromise,
+    ]);
 
     const pProf = patientApiRes?.profile;
     const pHealth = patientApiRes?.health;
@@ -337,18 +361,6 @@ async function loadCurrentSession(
     // Only when the profile really answered: a failed request says nothing about the preference.
     if (resolvedRole === "patient" && patientApiRes?.success) {
       applyAccountLanguage(user.id, pHealth?.languageIsSet ? pHealth.language : null, languageChoice);
-    }
-
-    let credits: ClientCreditStatus | null = null;
-    try {
-      const creditsRes = await invokeEdgeFunction<{
-        credits?: ClientCreditStatus;
-      }>("check-user-credits", { method: "GET" });
-      if (creditsRes.ok) {
-        credits = creditsRes.data?.credits || null;
-      }
-    } catch {
-      // Edge function may not be deployed yet; keep authenticated session intact
     }
 
     return {

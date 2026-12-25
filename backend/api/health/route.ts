@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { WEBSITE_DB_SCHEMA } from "@backend/lib/supabase/config";
 import { errorMessage } from "@backend/lib/errorMessage";
@@ -17,32 +17,14 @@ export async function GET() {
     const probe = await supabaseAdmin.from("users").select("id").limit(1);
 
     if (probe.error) {
-      const errMsg = probe.error.message || probe.error.code || "Schema probe failed";
-      return NextResponse.json(
-        {
-          ok: false,
-          schema: WEBSITE_DB_SCHEMA,
-          code: probe.error.code || null,
-          error: errMsg,
-          hint:
-            probe.error.code === "PGRST106" || errMsg.includes("Invalid schema")
-              ? "Run supabase/website_schema.sql in Supabase SQL Editor and add 'website' to Project Settings -> Data API -> Exposed schemas."
-              : "Ensure supabase/website_schema.sql has been executed in Supabase SQL Editor.",
-        },
-        { status: 503 }
-      );
+      console.error("[Health Check Error]:", probe.error.code, probe.error.message);
+      return NextResponse.json({ ok: false }, { status: 503 });
     }
 
     // Public endpoint: report that the database answers, never how many people use it.
     return NextResponse.json({ ok: true, schema: WEBSITE_DB_SCHEMA });
   } catch (err) {
-    return NextResponse.json(
-      {
-        ok: false,
-        schema: WEBSITE_DB_SCHEMA,
-        error: errorMessage(err, "Supabase configuration error"),
-      },
-      { status: 500 }
-    );
+    console.error("[Health Check Exception]:", errorMessage(err, "Supabase configuration error"));
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
 }

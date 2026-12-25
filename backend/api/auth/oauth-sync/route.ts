@@ -27,6 +27,13 @@ export async function POST(req: NextRequest) {
     }
 
     const authUser = userRes.user;
+    if (authUser.banned_until && new Date(authUser.banned_until).getTime() > Date.now()) {
+      return NextResponse.json(
+        { success: false, error: "This account is currently suspended." },
+        { status: 403 }
+      );
+    }
+
     const email = (authUser.email || "").trim().toLowerCase();
     const meta = (authUser.user_metadata || {}) as Record<string, unknown>;
     const fullName =
@@ -55,12 +62,22 @@ export async function POST(req: NextRequest) {
         .maybeSingle(),
       supabaseAdmin
         .from("users")
-        .select("id, email, role")
+        .select("id, email, role, status")
         .eq("id", authUser.id)
         .maybeSingle(),
     ]);
 
-    if (existingDoc || existingDbUser?.role === "doctor" || meta.role === "doctor") {
+    if (
+      existingDbUser?.status === "suspended" ||
+      existingDbUser?.status === "banned"
+    ) {
+      return NextResponse.json(
+        { success: false, error: "This account is currently suspended." },
+        { status: 403 }
+      );
+    }
+
+    if (existingDoc || existingDbUser?.role === "doctor" || (!existingDbUser && meta.role === "doctor")) {
       await supabaseAdmin.from("users").upsert(
         {
           id: authUser.id,

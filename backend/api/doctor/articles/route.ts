@@ -1,9 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
-import { getErrorMessage } from "@backend/lib/supabase/config";
+import { rateLimited } from "@backend/lib/rateLimit";
+import {
+  matchesAllowedMagicBytes,
+  sanitizeMultilineText,
+  sanitizeSafeHttpUrl,
+  stripControlChars,
+} from "@backend/lib/security";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const EXT_BY_IMAGE_MIME: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
 
 async function resolveAuthenticatedDoctor(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
@@ -20,12 +31,24 @@ async function resolveAuthenticatedDoctor(req: NextRequest) {
     return { error: "Invalid or expired session. Please sign in again.", status: 401 as const };
   }
 
-  const userId = userData.user.id;
-  const { data: doctorProfile, error: docErr } = await supabaseAdmin
-    .from("doctor_profiles")
-    .select("id, user_id, name, specialization, verification_status")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const authUser = userData.user;
+  if (authUser.banned_until && new Date(authUser.banned_until).getTime() > Date.now()) {
+    return { error: "This account is currently suspended.", status: 403 as const };
+  }
+
+  const userId = authUser.id;
+  const [{ data: dbUser }, { data: doctorProfile, error: docErr }] = await Promise.all([
+    supabaseAdmin.from("users").select("status").eq("id", userId).maybeSingle(),
+    supabaseAdmin
+      .from("doctor_profiles")
+      .select("id, user_id, name, specialization, verification_status")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
+
+  if (dbUser?.status === "suspended" || dbUser?.status === "banned") {
+    return { error: "This account is currently suspended.", status: 403 as const };
+  }
 
   if (docErr || !doctorProfile) {
     return { error: "Doctor profile not found for this account.", status: 403 as const };
@@ -50,7 +73,8 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: false });
 
     if (artErr) {
-      return NextResponse.json({ success: false, error: artErr.message }, { status: 500 });
+      console.error("[Doctor Articles DB Error]:", artErr.message);
+      return NextResponse.json({ success: false, error: "Failed to load doctor articles." }, { status: 500 });
     }
 
     const articleIds = (articlesData || []).map((a) => a.id);
@@ -104,7 +128,7 @@ export async function GET(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[Doctor Articles GET Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to load doctor articles.") },
+      { success: false, error: "Failed to load doctor articles." },
       { status: 500 }
     );
   }
@@ -119,6 +143,13 @@ export async function POST(req: NextRequest) {
 
     const { supabaseAdmin, userId, doctorProfile } = auth;
 
+    if (rateLimited(`doctor-articles:${userId}`, 10, 10 * 60_000)) {
+      return NextResponse.json(
+        { success: false, error: "Too many article submissions. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     if (doctorProfile.verification_status !== "verified") {
       return NextResponse.json(
         {
@@ -131,10 +162,10 @@ export async function POST(req: NextRequest) {
     }
 
     const formData = await req.formData();
-    const title = String(formData.get("title") || "").trim();
-    const category = String(formData.get("category") || "General health").trim();
-    const content = String(formData.get("content") || "").trim();
-    const coverImageUrlInput = String(formData.get("coverImageUrl") || "").trim();
+    const title = stripControlChars(formData.get("title"), 200);
+    const category = stripControlChars(formData.get("category") || "General health", 80) || "General health";
+    const content = sanitizeMultilineText(formData.get("content"), 25000);
+    const rawCoverImageUrl = String(formData.get("coverImageUrl") || "").trim();
     const imageFile = formData.get("image");
 
     if (title.length < 5) {
@@ -151,7 +182,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let finalCoverImage: string | null = coverImageUrlInput || null;
+    let finalCoverImage: string | null = null;
+    if (rawCoverImageUrl) {
+      const safeUrl = sanitizeSafeHttpUrl(rawCoverImageUrl);
+      if (!safeUrl) {
+        return NextResponse.json(
+          { success: false, error: "Cover image URL must be a valid http(s) link." },
+          { status: 400 }
+        );
+      }
+      finalCoverImage = safeUrl;
+    }
 
     if (imageFile instanceof File && imageFile.size > 0) {
       if (imageFile.size > MAX_IMAGE_BYTES) {
@@ -167,6 +208,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const buf = Buffer.from(await imageFile.arrayBuffer());
+      if (!matchesAllowedMagicBytes(buf, imageFile.type)) {
+        return NextResponse.json(
+          { success: false, error: "The uploaded file does not match a valid JPG, PNG, or WEBP image." },
+          { status: 400 }
+        );
+      }
+
       const { data: buckets } = await supabaseAdmin.storage.listBuckets();
       const hasBucket = (buckets || []).some((b) => b.id === "article-images");
       if (!hasBucket) {
@@ -177,9 +226,8 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const safeName = imageFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const storagePath = `${userId}/${Date.now()}-${safeName}`;
-      const buf = Buffer.from(await imageFile.arrayBuffer());
+      const ext = EXT_BY_IMAGE_MIME[imageFile.type] || "jpg";
+      const storagePath = `${userId}/${Date.now()}-cover.${ext}`;
 
       const { error: uploadErr } = await supabaseAdmin.storage
         .from("article-images")
@@ -189,8 +237,9 @@ export async function POST(req: NextRequest) {
         });
 
       if (uploadErr) {
+        console.error("[Doctor Articles Upload Error]:", uploadErr.message);
         return NextResponse.json(
-          { success: false, error: `Cover image upload failed: ${uploadErr.message}` },
+          { success: false, error: "Cover image upload failed." },
           { status: 500 }
         );
       }
@@ -215,8 +264,9 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (insertErr) {
+      console.error("[Doctor Articles Insert Error]:", insertErr.message);
       return NextResponse.json(
-        { success: false, error: insertErr.message },
+        { success: false, error: "Failed to submit article." },
         { status: 500 }
       );
     }
@@ -255,7 +305,7 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[Doctor Articles POST Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to submit article.") },
+      { success: false, error: "Failed to submit article." },
       { status: 500 }
     );
   }

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Sparkles, Loader2, RefreshCw } from "lucide-react";
+import { supabase } from "@backend/lib/supabase";
 
 export interface SummaryPatientData {
   id: string;
@@ -35,9 +36,14 @@ export default function PatientSummaryCard({ patient }: { patient: SummaryPatien
     setLoading(true);
     setErrorState(null);
     try {
+      const { data: sessData } = await supabase.auth.getSession();
+      const accessToken = sessData?.session?.access_token;
       const res = await fetch("/api/ai-chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: JSON.stringify({
           mode: "clinician_patient_summary",
           patient,

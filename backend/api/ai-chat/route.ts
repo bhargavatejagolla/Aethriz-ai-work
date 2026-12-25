@@ -1,6 +1,7 @@
 import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
+import { requireDoctor } from "@backend/lib/authGuard";
 import { getSupabasePublishableKey, getSupabaseUrl, WEBSITE_DB_SCHEMA } from "@backend/lib/supabase/config";
 import { createClient } from "@supabase/supabase-js";
 import { resolveAiLanguage } from "@backend/lib/aiLanguage";
@@ -267,6 +268,9 @@ export async function POST(req: NextRequest) {
       if (body?.useAi !== true) {
         return NextResponse.json({ recommendedSpecialty: matchSpecialtyByRules(report), reason: null, source: "rules" });
       }
+      if (rateLimited(`ai-chat:${clientIp(req)}`, 60, 10 * 60_000)) {
+        return NextResponse.json({ recommendedSpecialty: matchSpecialtyByRules(report), reason: null, source: "rules" }, { status: 429 });
+      }
       const match = await askGeminiInLanguage({
         system: `You are AETHRIZ Care Navigator. Based on the patient's health analysis and vitals, suggest ONE best-fit specialist from strictly this list: ${JSON.stringify(DOCTOR_SPECIALTIES)}. Return ONLY valid JSON: {"recommendedSpecialty": string, "reason": string}. Copy "recommendedSpecialty" from the list in English. Keep "reason" to 1-2 clear, empathetic sentences referencing their actual numbers/goals, and note it is only a suggestion.`,
         user: `Patient health analysis: ${JSON.stringify(report)}`,
@@ -290,6 +294,11 @@ export async function POST(req: NextRequest) {
     }
 
     if (mode === "clinician_patient_summary") {
+      const doctorAuth = await requireDoctor(req, { verifiedOnly: true });
+      if ("error" in doctorAuth) return doctorAuth.error;
+      if (rateLimited(`ai-chat:${doctorAuth.userId}`, 60, 10 * 60_000)) {
+        return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 429 });
+      }
       const patient = (body?.patient || {}) as ClinicianPatientPayload;
       const aiRes = await askClinicianAssistant(
         `You are AETHRIZ Clinical Copilot assisting a verified physician. Summarize the selected patient's vitals (BP, BMI, sleep, blood sugar), allergies, and medical history in 2-4 crisp, clinically accurate sentences. Highlight any out-of-range vitals or allergy precautions. Return strictly JSON: {"reply": string, "actionTips": string[]} with 2-3 short clinical action items.`,
@@ -299,6 +308,11 @@ export async function POST(req: NextRequest) {
     }
 
     if (mode === "clinician_article_assist") {
+      const doctorAuth = await requireDoctor(req, { verifiedOnly: true });
+      if ("error" in doctorAuth) return doctorAuth.error;
+      if (rateLimited(`ai-chat:${doctorAuth.userId}`, 60, 10 * 60_000)) {
+        return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 429 });
+      }
       const actionRaw = String(body?.action || "draft").toLowerCase();
       const action: "draft" | "simplify" | "structure" =
         actionRaw === "simplify" || actionRaw === "structure" ? actionRaw : "draft";

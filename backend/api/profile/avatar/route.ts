@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getErrorMessage } from "@backend/lib/supabase/config";
 import { requireAuthUser } from "@backend/lib/authGuard";
+import { rateLimited } from "@backend/lib/rateLimit";
+import { matchesAllowedMagicBytes } from "@backend/lib/security";
 import type { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 
 type SupabaseAdmin = ReturnType<typeof getSupabaseAdminClient>;
@@ -114,6 +115,13 @@ export async function POST(req: NextRequest) {
     if ("error" in auth) return auth.error;
 
     const { supabaseAdmin, userId } = auth;
+    if (rateLimited(`avatar:${userId}`, 15, 10 * 60_000)) {
+      return NextResponse.json(
+        { success: false, error: "Too many photo uploads. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const formData = await req.formData();
     const file = formData.get("file");
 
@@ -139,6 +147,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const buffer = Buffer.from(await file.arrayBuffer());
+    if (!matchesAllowedMagicBytes(buffer, mimeType)) {
+      return NextResponse.json(
+        { success: false, error: "The uploaded file does not match a valid JPG, PNG, or WEBP image." },
+        { status: 400 }
+      );
+    }
+
     // Ensure public avatars bucket exists
     const { data: existingBuckets } = await supabaseAdmin.storage.listBuckets();
     const hasBucket = (existingBuckets || []).some((b) => b.id === BUCKET_NAME);
@@ -152,7 +168,6 @@ export async function POST(req: NextRequest) {
 
     const ext = EXT_BY_MIME[mimeType] || "jpg";
     const storagePath = `${userId}/avatar-${Date.now()}.${ext}`;
-    const buffer = Buffer.from(await file.arrayBuffer());
 
     const { error: uploadError } = await supabaseAdmin.storage
       .from(BUCKET_NAME)
@@ -162,8 +177,9 @@ export async function POST(req: NextRequest) {
       });
 
     if (uploadError) {
+      console.error("[Profile Avatar Storage Error]:", uploadError.message);
       return NextResponse.json(
-        { success: false, error: `Upload failed: ${uploadError.message}` },
+        { success: false, error: "Failed to upload profile photo." },
         { status: 500 }
       );
     }
@@ -184,7 +200,7 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[Profile Avatar Upload Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to upload profile photo.") },
+      { success: false, error: "Failed to upload profile photo." },
       { status: 500 }
     );
   }
@@ -206,7 +222,7 @@ export async function DELETE(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[Profile Avatar Delete Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to remove profile photo.") },
+      { success: false, error: "Failed to remove profile photo." },
       { status: 500 }
     );
   }

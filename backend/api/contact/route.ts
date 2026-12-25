@@ -1,7 +1,7 @@
 import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
-import { getErrorMessage } from "@backend/lib/supabase/config";
+import { isValidEmail, sanitizeMultilineText, stripControlChars } from "@backend/lib/security";
 
 export async function POST(req: NextRequest) {
   if (rateLimited(`contact:${clientIp(req)}`, 5, 10 * 60_000)) {
@@ -13,15 +13,22 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const name = String(body?.name || "").trim();
-    const email = String(body?.email || "").trim().toLowerCase();
-    const phone = String(body?.phone || "").trim();
-    const subject = String(body?.subject || "General Inquiry").trim();
-    const message = String(body?.message || "").trim();
+    const name = stripControlChars(body?.name, 120);
+    const email = stripControlChars(body?.email, 254).toLowerCase();
+    const phone = stripControlChars(body?.phone, 30);
+    const subject = stripControlChars(body?.subject || "General Inquiry", 160) || "General Inquiry";
+    const message = sanitizeMultilineText(body?.message, 4000);
 
     if (!name || !email || !message) {
       return NextResponse.json(
         { success: false, error: "Name, email, and message are required." },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidEmail(email)) {
+      return NextResponse.json(
+        { success: false, error: "Please enter a valid email address." },
         { status: 400 }
       );
     }
@@ -49,8 +56,9 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) {
+      console.error("[Contact API DB Error]:", error.message);
       return NextResponse.json(
-        { success: false, error: error.message },
+        { success: false, error: "Failed to save inquiry. Please try again." },
         { status: 500 }
       );
     }
@@ -60,7 +68,6 @@ export async function POST(req: NextRequest) {
     const toEmail = process.env.CONTACT_TO_EMAIL?.trim() || "aethriz.careers@gmail.com";
     const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "AETHRIZ <onboarding@resend.dev>";
     let emailDelivered = false;
-    let emailError: string | undefined;
 
     if (resendApiKey) {
       try {
@@ -89,12 +96,10 @@ export async function POST(req: NextRequest) {
           emailDelivered = true;
         } else {
           const mailErrText = await mailRes.text().catch(() => "");
-          emailError = `Resend API error (${mailRes.status}): ${mailErrText}`;
-          console.error("[Contact API Email Error]:", emailError);
+          console.error(`[Contact API Email Error]: Resend API (${mailRes.status})`, mailErrText);
         }
       } catch (mailErr: unknown) {
-        emailError = getErrorMessage(mailErr, "Email delivery request failed.");
-        console.error("[Contact API Email Error]:", emailError);
+        console.error("[Contact API Email Error]:", mailErr);
       }
     }
 
@@ -103,15 +108,14 @@ export async function POST(req: NextRequest) {
       inquiryId: data?.id,
       createdAt: data?.created_at,
       emailDelivered,
-      ...(emailError ? { emailWarning: emailError } : {}),
-      ...(!resendApiKey
-        ? { emailWarning: "RESEND_API_KEY is not configured in .env; inquiry was saved to Supabase only." }
+      ...(!emailDelivered
+        ? { emailWarning: "Your message was saved, but email notification could not be sent right now." }
         : {}),
     });
   } catch (err: unknown) {
     console.error("[Contact API Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to submit inquiry.") },
+      { success: false, error: "Failed to submit inquiry." },
       { status: 500 }
     );
   }

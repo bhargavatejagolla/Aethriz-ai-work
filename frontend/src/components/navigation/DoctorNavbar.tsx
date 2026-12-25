@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { clearSession, getSession, type UserProfile } from "@/lib/auth";
 import NotificationBell from "./NotificationBell";
-import { fetchDoctorById, fetchAppointments, DoctorRecord, AppointmentRecord } from "@backend/lib/data";
+import { fetchDoctorById, DoctorRecord } from "@backend/lib/data";
 import { supabase } from "@backend/lib/supabase";
 import DoctorPendingConfirmation from "@/components/auth/DoctorPendingConfirmation";
 import AethrizLoader from "@/components/common/AethrizLoader";
@@ -78,7 +78,6 @@ export default function DoctorNavbar({ activeTab }: Props) {
   useDismiss(showNotifications, () => setShowNotifications(false), notificationsRef);
   const [session, setSession] = useState<UserProfile | null>(null);
   const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(null);
-  const [alerts, setAlerts] = useState<AppointmentRecord[]>([]);
   const [verificationState, setVerificationState] = useState<
     "checking" | "verified" | "pending" | "rejected"
   >("checking");
@@ -133,11 +132,6 @@ export default function DoctorNavbar({ activeTab }: Props) {
           setVerificationState(freshEntry.verificationState);
           setDoctorProfile(freshEntry.doctorProfile);
           setStatusMeta(freshEntry.statusMeta);
-          const [confirmedApts, rescheduledApts] = await Promise.all([
-            fetchAppointments({ userId: targetId, role: "doctor", status: "confirmed" }).catch(() => []),
-            fetchAppointments({ userId: targetId, role: "doctor", status: "rescheduled" }).catch(() => []),
-          ]);
-          setAlerts([...(rescheduledApts || []), ...(confirmedApts || [])]);
           return;
         }
 
@@ -182,13 +176,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
         }
         setVerificationState(nextVerification);
 
-        const [doc, confirmedApts, rescheduledApts] = await Promise.all([
-          fetchDoctorById(targetId),
-          fetchAppointments({ userId: targetId, role: "doctor", status: "confirmed" }).catch(() => []),
-          fetchAppointments({ userId: targetId, role: "doctor", status: "rescheduled" }).catch(() => []),
-        ]);
+        const doc = await fetchDoctorById(targetId);
         if (doc) setDoctorProfile(doc);
-        setAlerts([...(rescheduledApts || []), ...(confirmedApts || [])]);
 
         writeDoctorCache({
           userId: targetId,

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getErrorMessage } from "@backend/lib/supabase/config";
 import type { DoctorAvailability, Json } from "@backend/lib/supabase/database.types";
 import { requireAuthUser } from "@backend/lib/authGuard";
+import { rateLimited } from "@backend/lib/rateLimit";
+import { matchesAllowedMagicBytes, stripControlChars } from "@backend/lib/security";
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -10,6 +11,12 @@ const ALLOWED_TYPES = new Set([
   "image/jpeg",
   "image/webp",
 ]);
+const EXT_BY_DOC_MIME: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
 
 function parseAvailability(avail: DoctorAvailability | Json | null | undefined): DoctorAvailability {
   if (typeof avail === "object" && avail !== null && !Array.isArray(avail)) {
@@ -24,6 +31,13 @@ export async function POST(req: NextRequest) {
     if ("error" in auth) return auth.error;
 
     const { supabaseAdmin, userId } = auth;
+    if (rateLimited(`doc-upload:${userId}`, 10, 10 * 60_000)) {
+      return NextResponse.json(
+        { success: false, error: "Too many uploads. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const formData = await req.formData();
     const file = formData.get("file");
     const submittedUserId = String(formData.get("userId") || "").trim();
@@ -57,6 +71,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const buffer = Buffer.from(await file.arrayBuffer());
+    if (!matchesAllowedMagicBytes(buffer, mimeType)) {
+      return NextResponse.json(
+        { success: false, error: "The uploaded file content does not match a valid PDF, JPG, PNG, or WEBP file." },
+        { status: 400 }
+      );
+    }
+
     const resolvedUserId = userId;
 
     // Ensure private bucket exists
@@ -70,20 +92,21 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const storagePath = `${resolvedUserId}/${Date.now()}-${safeFileName}`;
-    const arrayBuffer = await file.arrayBuffer();
+    const ext = EXT_BY_DOC_MIME[mimeType] || "bin";
+    const displayDocName = stripControlChars(file.name, 160) || `credential.${ext}`;
+    const storagePath = `${resolvedUserId}/${Date.now()}-credential.${ext}`;
 
     const { error: uploadError } = await supabaseAdmin.storage
       .from("doctor-documents")
-      .upload(storagePath, Buffer.from(arrayBuffer), {
+      .upload(storagePath, buffer, {
         contentType: mimeType,
         upsert: false,
       });
 
     if (uploadError) {
+      console.error("[Doctor Document Storage Error]:", uploadError.message);
       return NextResponse.json(
-        { success: false, error: `Storage upload failed: ${uploadError.message}` },
+        { success: false, error: "Storage upload failed." },
         { status: 500 }
       );
     }
@@ -97,7 +120,7 @@ export async function POST(req: NextRequest) {
 
     const mergedAvailability: DoctorAvailability = {
       ...parseAvailability(existingProfile?.availability),
-      document: file.name,
+      document: displayDocName,
       documentPath: storagePath,
       documentMime: mimeType,
       documentUploadedAt: new Date().toISOString(),
@@ -110,8 +133,9 @@ export async function POST(req: NextRequest) {
         .eq("id", existingProfile.id);
 
       if (updateErr) {
+        console.error("[Doctor Document DB Update Error]:", updateErr.message);
         return NextResponse.json(
-          { success: false, error: updateErr.message },
+          { success: false, error: "Failed to save uploaded document metadata." },
           { status: 500 }
         );
       }
@@ -119,14 +143,14 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      document: file.name,
+      document: displayDocName,
       documentPath: storagePath,
       documentMime: mimeType,
     });
   } catch (err: unknown) {
     console.error("[Doctor Document Upload Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to upload verification document.") },
+      { success: false, error: "Failed to upload verification document." },
       { status: 500 }
     );
   }

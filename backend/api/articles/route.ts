@@ -1,7 +1,12 @@
 import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
-import { getErrorMessage } from "@backend/lib/supabase/config";
+import {
+  isUuid,
+  sanitizeMultilineText,
+  sanitizeSafeHttpUrl,
+  stripControlChars,
+} from "@backend/lib/security";
 
 export async function GET() {
   try {
@@ -13,11 +18,12 @@ export async function GET() {
       .order("created_at", { ascending: false });
 
     if (error) {
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+      console.error("[Articles GET DB Error]:", error.message);
+      return NextResponse.json({ success: false, error: "Failed to load published articles." }, { status: 500 });
     }
 
     const docIds = Array.from(
-      new Set((articles || []).map((a) => a.doctor_id).filter(Boolean) as string[])
+      new Set((articles || []).map((a) => a.doctor_id).filter((id): id is string => typeof id === "string" && isUuid(id)))
     );
 
     const { data: docs } =
@@ -56,8 +62,9 @@ export async function GET() {
 
     return NextResponse.json({ success: true, articles: formatted });
   } catch (err: unknown) {
+    console.error("[Articles GET Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to load published articles.") },
+      { success: false, error: "Failed to load published articles." },
       { status: 500 }
     );
   }
@@ -70,12 +77,18 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const title = String(body?.title || "").trim();
-    const category = String(body?.category || "General health").trim();
-    const content = String(body?.content || "").trim();
-    const coverImage = typeof body?.coverImage === "string" && body.coverImage.trim()
-      ? body.coverImage.trim()
-      : null;
+    const title = stripControlChars(body?.title, 200);
+    const category = stripControlChars(body?.category || "General health", 80) || "General health";
+    const content = sanitizeMultilineText(body?.content, 15000);
+    const rawCoverImage = typeof body?.coverImage === "string" ? body.coverImage.trim() : "";
+    const coverImage = rawCoverImage ? sanitizeSafeHttpUrl(rawCoverImage) : null;
+
+    if (rawCoverImage && !coverImage) {
+      return NextResponse.json(
+        { success: false, error: "Cover image URL must be a valid http(s) link." },
+        { status: 400 }
+      );
+    }
 
     if (title.length < 4 || content.length < 20) {
       return NextResponse.json(
@@ -99,8 +112,9 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) {
+      console.error("[Articles POST DB Error]:", error.message);
       return NextResponse.json(
-        { success: false, error: error.message },
+        { success: false, error: "Failed to submit story for moderation." },
         { status: 500 }
       );
     }
@@ -110,8 +124,9 @@ export async function POST(req: NextRequest) {
       article: created,
     });
   } catch (err: unknown) {
+    console.error("[Articles POST Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to submit story for moderation.") },
+      { success: false, error: "Failed to submit story for moderation." },
       { status: 500 }
     );
   }

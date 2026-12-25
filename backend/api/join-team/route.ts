@@ -1,7 +1,7 @@
 import { clientIp, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
-import { getErrorMessage } from "@backend/lib/supabase/config";
+import { isValidEmail, sanitizeMultilineText, stripControlChars } from "@backend/lib/security";
 
 export async function POST(req: NextRequest) {
   if (rateLimited(`join:${clientIp(req)}`, 3, 10 * 60_000)) {
@@ -10,19 +10,26 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const fullName = String(body?.fullName || "").trim();
-    const email = String(body?.email || "").trim().toLowerCase();
-    const phone = String(body?.phone || "").trim();
-    const role = String(body?.role || "Clinical Specialist").trim();
-    const licenseNo = String(body?.licenseNo || "").trim();
-    const hospitalAffiliation = String(body?.hospitalAffiliation || "").trim();
-    const yearsExperience = String(body?.yearsExperience || "").trim();
-    const cvFileName = String(body?.cvFileName || "").trim();
-    const statement = String(body?.statement || "").trim();
+    const fullName = stripControlChars(body?.fullName, 120);
+    const email = stripControlChars(body?.email, 254).toLowerCase();
+    const phone = stripControlChars(body?.phone, 30);
+    const role = stripControlChars(body?.role || "Clinical Specialist", 120) || "Clinical Specialist";
+    const licenseNo = stripControlChars(body?.licenseNo, 80);
+    const hospitalAffiliation = stripControlChars(body?.hospitalAffiliation, 200);
+    const yearsExperience = stripControlChars(body?.yearsExperience, 20);
+    const cvFileName = stripControlChars(body?.cvFileName, 200);
+    const statement = sanitizeMultilineText(body?.statement, 4000);
 
     if (!fullName || !email || !role) {
       return NextResponse.json(
         { success: false, error: "Full name, email, and clinical role are required." },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidEmail(email)) {
+      return NextResponse.json(
+        { success: false, error: "Please enter a valid email address." },
         { status: 400 }
       );
     }
@@ -54,8 +61,9 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) {
+      console.error("[Join Team API DB Error]:", error.message);
       return NextResponse.json(
-        { success: false, error: error.message },
+        { success: false, error: "Failed to submit team application." },
         { status: 500 }
       );
     }
@@ -68,7 +76,7 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[Join Team API Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Failed to submit team application.") },
+      { success: false, error: "Failed to submit team application." },
       { status: 500 }
     );
   }

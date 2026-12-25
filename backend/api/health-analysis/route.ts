@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthUser } from "@backend/lib/authGuard";
+import { rateLimited } from "@backend/lib/rateLimit";
+import { sanitizeMultilineText, stripControlChars } from "@backend/lib/security";
 import { resolveAiLanguage } from "@backend/lib/aiLanguage";
 import { askGeminiInLanguage } from "@backend/lib/gemini";
 import { parseAnalysis, readableAnalysis } from "@backend/lib/healthAnalysis";
@@ -30,6 +32,13 @@ export async function POST(req: NextRequest) {
     const auth = await requireAuthUser(req);
     if ("error" in auth) return auth.error;
 
+    if (rateLimited(`health-analysis:${auth.userId}`, 15, 10 * 60_000)) {
+      return NextResponse.json(
+        { success: false, error: "Too many analysis requests. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const body = (await req.json()) as Partial<AnalysisPayload>;
     const age = Number(body.age || 0);
     const heightCm = Number(body.heightCm || 0);
@@ -40,12 +49,14 @@ export async function POST(req: NextRequest) {
     const dailyWaterLiters = Number(body.dailyWaterLiters || 0);
     const sleepHours = Number(body.sleepHours || 0);
     const exerciseFrequencyPerWeek = Number(body.exerciseFrequencyPerWeek || 0);
-    const activityLevel = String(body.activityLevel || "moderate");
-    const dietaryPreferences = String(body.dietaryPreferences || "Not specified");
-    const foodPreferences = String(body.foodPreferences || "Not specified");
-    const lifestyleHabits = String(body.lifestyleHabits || "");
-    const healthGoals = Array.isArray(body.healthGoals) ? body.healthGoals.map(String) : [];
-    const symptoms = String(body.symptoms || "").trim();
+    const activityLevel = stripControlChars(body.activityLevel || "moderate", 60) || "moderate";
+    const dietaryPreferences = stripControlChars(body.dietaryPreferences || "Not specified", 120) || "Not specified";
+    const foodPreferences = stripControlChars(body.foodPreferences || "Not specified", 240) || "Not specified";
+    const lifestyleHabits = stripControlChars(body.lifestyleHabits || "", 400);
+    const healthGoals = Array.isArray(body.healthGoals)
+      ? body.healthGoals.slice(0, 12).map((g) => stripControlChars(g, 80)).filter(Boolean)
+      : [];
+    const symptoms = sanitizeMultilineText(body.symptoms || "", 1200);
     const language = resolveAiLanguage(body.language);
 
     const invalid = validateReadings({ ...body, height: body.heightCm, weight: body.weightKg });

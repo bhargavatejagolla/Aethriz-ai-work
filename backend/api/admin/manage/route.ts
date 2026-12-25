@@ -33,7 +33,10 @@ export async function PATCH(req: NextRequest) {
             .eq("id", id)
             .select("id");
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[Admin Manage DB Error]:", error.message);
+      return NextResponse.json({ success: false, error: "Unable to make the change." }, { status: 500 });
+    }
     if (!data?.length) {
       return NextResponse.json({ success: false, error: "Nothing was changed. The record may be closed or gone." }, { status: 409 });
     }

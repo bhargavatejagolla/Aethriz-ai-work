@@ -95,7 +95,7 @@ export default function HomeNavbar() {
         return;
       }
 
-      void fetchCurrentSession().then(({ user }) => {
+      void fetchCurrentSession({ maxAgeMs: 15_000 }).then(({ user }) => {
         if (!active) return;
         setSessionUser(user?.role ? user : null);
       });

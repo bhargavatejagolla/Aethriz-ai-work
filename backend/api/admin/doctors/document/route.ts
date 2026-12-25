@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient, verifyAdminRequest } from "@backend/lib/adminAuth";
-import { getErrorMessage } from "@backend/lib/supabase/config";
+import { sanitizeSafeHttpUrl } from "@backend/lib/security";
 import type { DoctorAvailability, Json } from "@backend/lib/supabase/database.types";
 
 function parseAvailability(avail: DoctorAvailability | Json | null | undefined): DoctorAvailability {
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
 
     if (error || !doc) {
       return NextResponse.json(
-        { success: false, error: error?.message || "Doctor profile not found." },
+        { success: false, error: "Doctor profile not found." },
         { status: 404 }
       );
     }
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     const fileName = avail.document || "";
     const documentPath = avail.documentPath || "";
     const mimeType = avail.documentMime || "";
-    const directUrl = avail.documentUrl || "";
+    const directUrl = sanitizeSafeHttpUrl(avail.documentUrl) || "";
 
     if (!documentPath && !directUrl) {
       return NextResponse.json({
@@ -78,10 +78,11 @@ export async function GET(req: NextRequest) {
       .createSignedUrl(documentPath, 900);
 
     if (signedErr || !signedData?.signedUrl) {
+      console.error("[Admin Doctor Document Signed URL Error]:", signedErr?.message);
       return NextResponse.json(
         {
           success: false,
-          error: signedErr?.message || "Failed to generate signed document URL.",
+          error: "Failed to generate signed document URL.",
         },
         { status: 500 }
       );
@@ -98,7 +99,7 @@ export async function GET(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[Admin Doctor Document API Error]:", err);
     return NextResponse.json(
-      { success: false, error: getErrorMessage(err, "Unable to retrieve verification document.") },
+      { success: false, error: "Unable to retrieve verification document." },
       { status: 500 }
     );
   }

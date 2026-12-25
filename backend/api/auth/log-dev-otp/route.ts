@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { errorMessage } from "@backend/lib/errorMessage";
 
@@ -9,9 +9,16 @@ import { errorMessage } from "@backend/lib/errorMessage";
  * and outputs them to the local dev server terminal.
  * Strictly disabled in production.
  */
+function isDevOtpLoggingEnabled(): boolean {
+  return (
+    process.env.NODE_ENV === "development" &&
+    process.env.ENABLE_DEV_OTP_LOGGING === "true"
+  );
+}
+
 export async function POST(req: NextRequest) {
-  if (process.env.NODE_ENV === "production") {
-    return NextResponse.json({ error: "Disabled in production" }, { status: 403 });
+  if (!isDevOtpLoggingEnabled()) {
+    return NextResponse.json({ error: "Disabled" }, { status: 403 });
   }
 
   try {
@@ -96,15 +103,15 @@ export async function POST(req: NextRequest) {
  * Health check & diagnostic query (dev only)
  */
 export async function GET() {
-  if (process.env.NODE_ENV === "production") {
-    return NextResponse.json({ error: "Disabled in production" }, { status: 403 });
+  if (!isDevOtpLoggingEnabled()) {
+    return NextResponse.json({ error: "Disabled" }, { status: 403 });
   }
 
   try {
     const supabaseAdmin = getSupabaseAdminClient();
     const { data, error } = await supabaseAdmin
       .from("dev_sms_logs")
-      .select("*")
+      .select("id, phone, otp, created_at")
       .order("created_at", { ascending: false })
       .limit(10);
 

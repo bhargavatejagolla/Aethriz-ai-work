@@ -24,8 +24,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // One shared client per page, so this value never changes between renders.
   const supabase = createClient();
 
-  const fetchSupabaseProfile = useCallback(async (userId: string, email: string) => {
+  const fetchSupabaseProfile = useCallback(async (userId: string, email: string, forceQuery = false) => {
     if (!supabase) return;
+    // Reuse already-fetched session profile written by login / fetchCurrentSession to avoid 3 duplicate queries
+    if (!forceQuery) {
+      try {
+        const rawSession = localStorage.getItem("aethriz_session");
+        if (rawSession) {
+          const parsed = JSON.parse(rawSession);
+          if (parsed?.id === userId && parsed?.role && parsed.role !== "admin") {
+            setUser({
+              id: userId,
+              email: parsed.email || email,
+              fullName: parsed.name || email.split("@")[0] || "User",
+              role: parsed.role as UserRole,
+              department: parsed.specialty || undefined,
+              licenseNo: parsed.medicalRegNo || undefined,
+            });
+            return;
+          }
+        }
+      } catch {
+        // fall through to Supabase query
+      }
+    }
     try {
       const [{ data: docProfile }, { data: userProfile }, { data: dbUser }] = await Promise.all([
         supabase
@@ -72,40 +94,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [supabase]);
 
   useEffect(() => {
-    const syncLocalSession = async () => {
-      try {
-        const res = await fetch("/api/auth/admin-login", { method: "GET" });
-        if (res.ok) {
-          const adminJson = await res.json();
-          if (adminJson.authenticated && adminJson.user) {
-            setUser({
-              id: adminJson.user.id,
-              email: adminJson.user.email,
-              fullName: adminJson.user.name,
-              role: "admin",
-              department: "Platform Governance & Compliance",
-            });
-            return true;
-          }
-        }
-      } catch {
-        // ignore admin check failure
-      }
-
+    const syncLocalSession = async (allowAdminProbe = true) => {
       try {
         const rawSession = localStorage.getItem("aethriz_session");
         if (rawSession) {
           const parsed = JSON.parse(rawSession);
-          if (parsed?.email && parsed?.role !== "admin") {
+          if (parsed?.email && parsed?.role && parsed.role !== "admin") {
             setUser({
               id: parsed.id || "usr-session",
               email: parsed.email,
               fullName: parsed.name || parsed.email.split("@")[0],
               role: parsed.role as UserRole,
+              department: parsed.specialty || undefined,
+              licenseNo: parsed.medicalRegNo || undefined,
             });
             return true;
           }
         }
+      } catch {
+        // storage error
+      }
+
+      if (allowAdminProbe) {
+        try {
+          const res = await fetch("/api/auth/admin-login", { method: "GET" });
+          if (res.ok) {
+            const adminJson = await res.json();
+            if (adminJson.authenticated && adminJson.user) {
+              setUser({
+                id: adminJson.user.id,
+                email: adminJson.user.email,
+                fullName: adminJson.user.name,
+                role: "admin",
+                department: "Platform Governance & Compliance",
+              });
+              return true;
+            }
+          }
+        } catch {
+          // ignore admin check failure
+        }
+      }
+
+      try {
         const stored = localStorage.getItem("aethriz_auth_user");
         if (stored) {
           setUser(JSON.parse(stored));
@@ -126,17 +157,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Token refreshes and returning to the tab repeat the event for a user who is already loaded.
           if (session.user.id === loadedUserId && event !== "USER_UPDATED") return;
           loadedUserId = session.user.id;
-          fetchSupabaseProfile(session.user.id, session.user.email || "");
+          void fetchSupabaseProfile(session.user.id, session.user.email || "", event === "USER_UPDATED");
         } else {
           loadedUserId = null;
-          syncLocalSession().then((hasLocal) => {
+          syncLocalSession(true).then((hasLocal) => {
             if (!hasLocal) setUser(null);
           });
         }
       });
 
       const handleSessionEvent = () => {
-        syncLocalSession();
+        void syncLocalSession(true);
       };
       window.addEventListener("aethriz-session-change", handleSessionEvent);
 
@@ -147,9 +178,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 2. Fallback to local storage persistence
-    syncLocalSession();
+    void syncLocalSession(true);
     const handleSessionEvent = () => {
-      syncLocalSession();
+      void syncLocalSession(true);
     };
     window.addEventListener("aethriz-session-change", handleSessionEvent);
     return () => {

@@ -100,6 +100,7 @@ export async function DELETE() {
     sameSite: "lax",
     path: "/",
     maxAge: 0,
+    secure: process.env.NODE_ENV === "production",
   });
   return res;
 }

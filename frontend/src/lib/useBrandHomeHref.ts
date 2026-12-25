@@ -31,7 +31,7 @@ export function useBrandHomeHref(fallbackHref: string = "/"): string {
         return;
       }
 
-      void fetchCurrentSession().then(({ user }) => {
+      void fetchCurrentSession({ maxAgeMs: 15_000 }).then(({ user }) => {
         if (!active) return;
         setHref(user?.role ? getRoleHomePath(user.role) : fallbackHref);
       });

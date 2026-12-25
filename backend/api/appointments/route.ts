@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 import { getDoctorProfileByUserId, requireAuthUser } from "@backend/lib/authGuard";
+import { rateLimited } from "@backend/lib/rateLimit";
+import { isUuid, sanitizeMultilineText } from "@backend/lib/security";
 import {
   parseAppointmentNotes,
   serializeAppointmentNotes,
@@ -22,6 +24,9 @@ export async function GET(req: NextRequest) {
     const requestedPatientId = (searchParams.get("patientId") || searchParams.get("userId") || "").trim();
 
     if (doctorId) {
+      if (!isUuid(doctorId)) {
+        return NextResponse.json({ success: false, error: "Invalid doctor identifier." }, { status: 400 });
+      }
       const supabaseAdmin = getSupabaseAdminClient();
       const { data: docRow } = await supabaseAdmin
         .from("doctor_profiles")
@@ -30,7 +35,7 @@ export async function GET(req: NextRequest) {
         .maybeSingle();
 
       const ids = Array.from(
-        new Set([doctorId, docRow?.id, docRow?.user_id].filter(Boolean) as string[])
+        new Set([doctorId, docRow?.id, docRow?.user_id].filter((id): id is string => typeof id === "string" && isUuid(id)))
       );
 
       const { data: docAppts, error: docErr } = await supabaseAdmin
@@ -40,7 +45,8 @@ export async function GET(req: NextRequest) {
         .neq("status", "cancelled");
 
       if (docErr) {
-        return NextResponse.json({ success: false, error: docErr.message }, { status: 500 });
+        console.error("[Appointments Slots DB Error]:", docErr.message);
+        return NextResponse.json({ success: false, error: "Failed to load booked slots." }, { status: 500 });
       }
 
       return NextResponse.json({
@@ -69,8 +75,9 @@ export async function GET(req: NextRequest) {
       .order("appointment_date", { ascending: false });
 
     if (error) {
+      console.error("[Appointments GET DB Error]:", error.message);
       return NextResponse.json(
-        { success: false, error: error.message },
+        { success: false, error: "Failed to load appointments." },
         { status: 500 }
       );
     }
@@ -112,7 +119,11 @@ export async function GET(req: NextRequest) {
     );
 
     const docIds = Array.from(
-      new Set(syncedAppts.map((a) => a.doctor_id).filter(Boolean) as string[])
+      new Set(
+        syncedAppts
+          .map((a) => a.doctor_id)
+          .filter((id): id is string => typeof id === "string" && isUuid(id))
+      )
     );
     const { data: docs } =
       docIds.length > 0
@@ -165,6 +176,13 @@ export async function POST(req: NextRequest) {
     const auth = await requireAuthUser(req);
     if ("error" in auth) return auth.error;
 
+    if (rateLimited(`appt-create:${auth.userId}`, 20, 10 * 60_000)) {
+      return NextResponse.json(
+        { success: false, error: "Too many booking requests. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const { supabaseAdmin } = auth;
     const body = (await req.json()) as Record<string, unknown>;
     const requestedUserId = typeof body.userId === "string" ? body.userId.trim() : "";
@@ -187,11 +205,11 @@ export async function POST(req: NextRequest) {
     if (badSlot) {
       return NextResponse.json({ success: false, error: badSlot }, { status: 400 });
     }
-    const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+    const notes = typeof body.notes === "string" ? sanitizeMultilineText(body.notes, 2000) : "";
 
     // Resolve UUID doctor_profiles.id and enforce verified status
     let resolvedDoctor: { id: string; verification_status: string | null; availability?: unknown } | null = null;
-    if (/^[0-9a-f-]{36}$/i.test(rawDoctorId)) {
+    if (isUuid(rawDoctorId)) {
       const { data: docById } = await supabaseAdmin
         .from("doctor_profiles")
         .select("id, verification_status, availability")

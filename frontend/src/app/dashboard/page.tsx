@@ -128,7 +128,7 @@ export default function DashboardPage() {
       if (latestReport) setHealthReport(latestReport);
     });
 
-    fetchCurrentSession({ maxAgeMs: 5000 }).then(({ user: serverUser, credits: serverCredits }) => {
+    fetchCurrentSession({ maxAgeMs: 5000, includeCredits: true }).then(({ user: serverUser, credits: serverCredits }) => {
       if (serverUser) {
         setUser(serverUser);
         if (serverUser.id) {
