@@ -217,8 +217,8 @@ export default function DoctorAppointmentsPage() {
     });
 
     if (activeTab === "triage") {
-      const weight = { Attention: 0, Watch: 1, Optimal: 2 } as const;
-      list.sort((a, b) => weight[a.patient.severity] - weight[b.patient.severity]);
+      const weight = { Attention: 0, Watch: 1, Optimal: 2, Unknown: 3 } as const;
+      list.sort((a, b) => (weight[a.patient.severity] ?? 3) - (weight[b.patient.severity] ?? 3));
     } else {
       list.sort(
         (a, b) =>

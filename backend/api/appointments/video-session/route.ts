@@ -289,7 +289,7 @@ export async function POST(req: NextRequest) {
         .eq("id", appointmentId);
     }
     if (resolvedWaiting) {
-      await resolveNotificationsForAppointment(supabaseAdmin, appointment.id, [
+      await resolveNotificationsForAppointment(supabaseAdmin, appointmentId, [
         "patient_waiting",
       ]).catch(() => {});
     }
@@ -456,7 +456,7 @@ export async function PATCH(req: NextRequest) {
         .from("appointments")
         .update({ status: "in_progress", updated_at: nowIso })
         .eq("id", appointmentId);
-      await resolveNotificationsForAppointment(supabaseAdmin, appointment.id, [
+      await resolveNotificationsForAppointment(supabaseAdmin, appointmentId, [
         "patient_waiting",
       ]).catch(() => {});
     }
