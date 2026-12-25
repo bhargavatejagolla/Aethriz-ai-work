@@ -1,6 +1,5 @@
 "use client";
 
-import LoadError from "@/components/common/LoadError";
 import DialogBehavior from "@/components/common/DialogBehavior";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
@@ -157,13 +156,11 @@ export default function DoctorAppointmentsPage() {
   const [clinicalNotes, setClinicalNotes] = useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
-  const [bannerIsError, setBannerIsError] = useState(false);
   const [showRecordsModal, setShowRecordsModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [rescheduleDayOffset, setRescheduleDayOffset] = useState(0);
   const [rescheduleSlotIdx, setRescheduleSlotIdx] = useState(0);
   const [rescheduleError, setRescheduleError] = useState("");
-  const [loadFailed, setLoadFailed] = useState(false);
   const [callTargetApt, setCallTargetApt] = useState<WorkspaceAppointment | null>(null);
   const [rescheduleTargetApt, setRescheduleTargetApt] = useState<WorkspaceAppointment | null>(null);
 
@@ -172,9 +169,6 @@ export default function DoctorAppointmentsPage() {
     try {
       const data = await fetchDoctorWorkspace();
       setWorkspace(data);
-      setLoadFailed(false);
-    } catch {
-      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -223,7 +217,7 @@ export default function DoctorAppointmentsPage() {
     });
 
     if (activeTab === "triage") {
-      const weight = { Attention: 0, Watch: 1, Unknown: 2, Optimal: 3 } as const;
+      const weight = { Attention: 0, Watch: 1, Optimal: 2 } as const;
       list.sort((a, b) => weight[a.patient.severity] - weight[b.patient.severity]);
     } else {
       list.sort(
@@ -280,21 +274,18 @@ export default function DoctorAppointmentsPage() {
   };
 
   const closeDrawer = () => {
-    const unsaved = currentApt && clinicalNotes !== parseAppointmentNotes(currentApt.notes).cleanNotes;
-    if (unsaved && !window.confirm("Discard the notes you have not saved?")) return;
     setDrawerAptId(null);
   };
 
-  const triggerBanner = (msg: string, isError = false) => {
-    setBannerIsError(isError);
+  const triggerBanner = (msg: string) => {
     setActionBanner(msg);
-    window.setTimeout(() => setActionBanner(null), isError ? 8000 : 3200);
+    window.setTimeout(() => setActionBanner(null), 3200);
   };
 
   const handleAddToNotes = () => {
     if (!currentApt) return;
     const copilot = buildCopilotInsights(currentApt);
-    const noteText = `[Summary · ${new Date().toLocaleTimeString()}]: ${copilot.headline}. ${copilot.summary}`;
+    const noteText = `[AI Note · ${new Date().toLocaleTimeString()}]: ${copilot.headline}. ${copilot.summary}`;
     setClinicalNotes((prev) => (prev ? `${prev}\n\n${noteText}` : noteText));
     setNotesAdded(true);
     window.setTimeout(() => setNotesAdded(false), 2500);
@@ -312,7 +303,7 @@ export default function DoctorAppointmentsPage() {
       triggerBanner("Clinical notes saved.");
       await loadWorkspace();
     } else {
-      triggerBanner(res.error || "Unable to save notes.", true);
+      triggerBanner(res.error || "Unable to save notes.");
     }
   };
 
@@ -329,7 +320,7 @@ export default function DoctorAppointmentsPage() {
       setCallTargetApt(null);
       await loadWorkspace();
     } else {
-      triggerBanner(res.error || "Unable to update status.", true);
+      triggerBanner(res.error || "Unable to update status.");
     }
   };
 
@@ -388,21 +379,16 @@ export default function DoctorAppointmentsPage() {
           </div>
         </motion.header>
 
-        {loadFailed && <LoadError />}
-
         {/* Toast Banner */}
         <AnimatePresence>
-          {actionBanner && !(bannerIsError && currentApt) && (
+          {actionBanner && (
             <motion.div
-              role={bannerIsError ? "alert" : "status"}
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className={`px-4 py-3 rounded-2xl border text-xs font-semibold flex items-center gap-2 ${
-                bannerIsError ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"
-              }`}
+              className="px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2"
             >
-              {!bannerIsError && <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />}
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
               <span>{actionBanner}</span>
             </motion.div>
           )}
@@ -457,7 +443,6 @@ export default function DoctorAppointmentsPage() {
             <Search className="w-3.5 h-3.5 text-[#586577] absolute left-3 top-0 h-[calc(100%-0.5rem)] sm:h-[calc(100%-0.625rem)] pointer-events-none" />
             <input
               type="text"
-              aria-label="Search appointments"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search patient or ID…"
@@ -590,9 +575,7 @@ export default function DoctorAppointmentsPage() {
                               <div
                                 className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-xs flex-shrink-0 ring-2 ring-offset-2 ${apt.patient.severity === "Attention"
                                   ? "bg-rose-50 text-[#C8161F] ring-rose-200"
-                                  : apt.patient.severity === "Unknown"
-                                    ? "bg-slate-50 text-slate-700 ring-slate-200"
-                                          : apt.patient.severity === "Watch"
+                                  : apt.patient.severity === "Watch"
                                     ? "bg-amber-50 text-amber-700 ring-amber-200"
                                     : "bg-slate-100 text-[#1D1F22] ring-slate-200/70"
                                   }`}
@@ -735,9 +718,7 @@ export default function DoctorAppointmentsPage() {
                                     <p
                                       className={`text-xs font-semibold mt-0.5 ${apt.patient.severity === "Attention"
                                         ? "text-[#C8161F]"
-                                        : apt.patient.severity === "Unknown"
-                                          ? "text-slate-700"
-                                          : apt.patient.severity === "Watch"
+                                        : apt.patient.severity === "Watch"
                                           ? "text-amber-700"
                                           : "text-emerald-700"
                                         }`}
@@ -874,12 +855,6 @@ export default function DoctorAppointmentsPage() {
                 </button>
               </div>
 
-              {actionBanner && bannerIsError && (
-                <p role="alert" className="mx-6 mt-3 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
-                  {actionBanner}
-                </p>
-              )}
-
               {/* Drawer Scrollable Body */}
               <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
                 {(() => {
@@ -1011,9 +986,7 @@ export default function DoctorAppointmentsPage() {
                             <p
                               className={`text-sm font-semibold mt-0.5 ${currentApt.patient.severity === "Attention"
                                 ? "text-[#C8161F]"
-                                : currentApt.patient.severity === "Unknown"
-                                  ? "text-slate-600"
-                                          : currentApt.patient.severity === "Watch"
+                                : currentApt.patient.severity === "Watch"
                                   ? "text-amber-600"
                                   : "text-emerald-700"
                                 }`}
@@ -1030,7 +1003,7 @@ export default function DoctorAppointmentsPage() {
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-semibold text-[#C8161F] inline-flex items-center gap-1.5">
                               <Sparkles className="w-3.5 h-3.5" />
-                              Visit summary
+                              AI Summary
                             </span>
                             <button
                               type="button"
@@ -1057,7 +1030,7 @@ export default function DoctorAppointmentsPage() {
                           onClick={() => setCopilotDismissed(false)}
                           className="text-xs font-semibold text-[#C8161F] hover:underline cursor-pointer"
                         >
-                          Show visit summary
+                          Show AI Summary
                         </button>
                       )}
 
@@ -1093,7 +1066,6 @@ export default function DoctorAppointmentsPage() {
                           </button>
                         </div>
                         <textarea
-                          aria-label="Visit notes"
                           value={clinicalNotes}
                           onChange={(e) => setClinicalNotes(e.target.value)}
                           placeholder="Write visit notes, guidance, or follow-up instructions…"
@@ -1212,7 +1184,7 @@ export default function DoctorAppointmentsPage() {
                 <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 space-y-1">
                   <strong className="block text-[#1D1F22]">History &amp; Allergies</strong>
                   <p>History: {currentApt.patient.medicalHistory || "None recorded"}</p>
-                  <p>Allergies: {currentApt.patient.allergies || "Not recorded"}</p>
+                  <p>Allergies: {currentApt.patient.allergies || "None reported"}</p>
                   {currentApt.patient.goals.length > 0 && (
                     <p>Goals: {currentApt.patient.goals.join(", ")}</p>
                   )}
