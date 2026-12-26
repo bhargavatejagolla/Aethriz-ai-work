@@ -140,7 +140,7 @@ export default function NotificationBell({ role }: { role: "doctor" | "patient" 
           onClick={() => setOpen((v) => !v)}
           title="Notifications"
           aria-label="Notifications"
-          className="relative p-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+          className="relative w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
         >
           <Bell className="w-[17px] h-[17px]" />
           {unreadCount > 0 && (

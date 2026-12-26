@@ -7,6 +7,7 @@ import { keepVisitRecord, overlaps, slotError } from "../backend/lib/booking.ts"
 import { parseAppointmentNotes, serializeAppointmentNotes } from "../frontend/src/lib/appointmentAttendance.ts";
 import { rateLimited } from "../backend/lib/rateLimit.ts";
 import { isGenuineHook } from "../backend/lib/hookSignature.ts";
+import { concernsFor, matchesFilter, specialtyArea } from "../frontend/src/lib/specialtyArea.ts";
 import {
   ageGroupFor,
   isEmergencyMessage,
@@ -188,4 +189,28 @@ test("heart and chest pain is an emergency however it is worded", () => {
 test("a reported emergency symptom gets an urgent warning even with normal readings", () => {
   expect(urgentWarnings({ sys: 118, dia: 76, symptoms: "pain in heart" }).join(" ")).toContain("112");
   expect(urgentWarnings({ symptoms: "mild headache after work" })).toEqual([]);
+});
+
+test("a doctor's long specialty is filed under its short filter name", () => {
+  expect(specialtyArea("Cardiology & Cardiovascular Medicine")).toBe("Cardiology");
+  expect(specialtyArea("Endocrinology & Metabolic Health")).toBe("Endocrinology");
+  expect(specialtyArea("Neurology & Cognitive Health")).toBe("Neurology");
+  expect(specialtyArea("Cardiology")).toBe("Cardiology");
+  expect(specialtyArea("Ear, Nose & Throat")).toBe("Ear, Nose & Throat");
+});
+
+test("a health concern shows the doctors who treat it", () => {
+  expect(matchesFilter("Cardiology & Cardiovascular Medicine", "Blood pressure")).toBe(true);
+  expect(matchesFilter("Endocrinology & Metabolic Health", "Diabetes")).toBe(true);
+  expect(matchesFilter("Pulmonology & Respiratory Care", "Cough")).toBe(true);
+  expect(matchesFilter("Neurology & Cognitive Health", "Headache")).toBe(true);
+  expect(matchesFilter("Neurology & Cognitive Health", "Diabetes")).toBe(false);
+  // Specialty names and "All" still work as filters.
+  expect(matchesFilter("Cardiology & Cardiovascular Medicine", "Cardiology")).toBe(true);
+  expect(matchesFilter("Neurology & Cognitive Health", "All")).toBe(true);
+});
+
+test("only concerns with a matching doctor are offered", () => {
+  expect(concernsFor(["Cardiology & Cardiovascular Medicine"])).toEqual(["Heart", "Blood pressure"]);
+  expect(concernsFor([])).toEqual([]);
 });

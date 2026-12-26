@@ -3,6 +3,7 @@
 import LoadError from "@/components/common/LoadError";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { concernsFor, matchesFilter, specialtyArea } from "@/lib/specialtyArea";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import { fetchDoctors, DoctorRecord } from "@backend/lib/data";
 import { getSession, getAuthHeaders } from "@/lib/auth";
@@ -30,7 +31,9 @@ export interface Doctor {
   bio: string;
 }
 
-const SPECIALTY_OPTIONS = ["All", "Endocrinology", "Cardiology", "Nutrition", "Thyroid", "General Physician"];
+
+/** Phones get one row to swipe; wider screens wrap. */
+const CHIP_ROW = "-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0";
 
 export default function FindDoctorsPage() {
   const { t, tv, preference, simple } = useI18n();
@@ -184,7 +187,7 @@ export default function FindDoctorsPage() {
   const filteredDoctors = useMemo(() => {
     return doctorsList.filter((doc) => {
       // Specialty filter
-      if (selectedSpecialty !== "All" && doc.specialty !== selectedSpecialty) {
+      if (!matchesFilter(doc.specialty, selectedSpecialty)) {
         return false;
       }
 
@@ -200,22 +203,23 @@ export default function FindDoctorsPage() {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesName = doc.name.toLowerCase().includes(q);
-        const matchesSpecialty = `${doc.specialty} ${tv(doc.specialty)}`.toLowerCase().includes(q);
+        const matchesSpecialty = [doc.specialty, ...concernsFor([doc.specialty])]
+          .some((word) => `${word} ${tv(word)}`.toLowerCase().includes(q));
         const matchesLanguages = doc.languages.some((l) => l.toLowerCase().includes(q));
         const matchesLocation = doc.location.toLowerCase().includes(q);
         const matchesBio = doc.bio.toLowerCase().includes(q);
 
         // Common condition aliases
         const isSugar = q.includes("sugar") || q.includes("glucose") || q.includes("diabetes") || q.includes("hba1c");
-        if (isSugar && (doc.specialty === "Endocrinology" || doc.specialty === "Nutrition")) {
+        if (isSugar && ["Endocrinology", "Nutrition"].includes(specialtyArea(doc.specialty))) {
           return true;
         }
         const isHeart = q.includes("heart") || q.includes("bp") || q.includes("cholesterol") || q.includes("cardio");
-        if (isHeart && doc.specialty === "Cardiology") {
+        if (isHeart && specialtyArea(doc.specialty) === "Cardiology") {
           return true;
         }
         const isThyroid = q.includes("thyroid") || q.includes("tsh") || q.includes("goitre");
-        if (isThyroid && (doc.specialty === "Thyroid" || doc.specialty === "Endocrinology")) {
+        if (isThyroid && ["Thyroid", "Endocrinology"].includes(specialtyArea(doc.specialty))) {
           return true;
         }
 
@@ -228,6 +232,27 @@ export default function FindDoctorsPage() {
       return a.consultFee - b.consultFee;
     });
   }, [doctorsList, searchQuery, selectedSpecialty, selectedMode, sortBy, tv]);
+
+  const concerns = concernsFor(doctorsList.map((d) => d.specialty));
+
+  const chip = (value: string) => {
+    const isActive = selectedSpecialty === value;
+    return (
+      <button
+        key={value}
+        type="button"
+        aria-pressed={isActive}
+        onClick={() => setSelectedSpecialty(value)}
+        className={`h-10 flex-shrink-0 whitespace-nowrap px-4 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer ${
+          isActive
+            ? "bg-[#18191E] border-[#18191E] text-white"
+            : "bg-white border-slate-200 text-[#475569] hover:bg-slate-100"
+        }`}
+      >
+        {tv(value)}
+      </button>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[#F4F5F8] text-[#1D1F22] font-sans antialiased selection:bg-[#E3202B] selection:text-white pb-24 relative overflow-x-clip">
@@ -254,7 +279,7 @@ export default function FindDoctorsPage() {
           </div>
 
           {/* Mode Switcher Pill: All | Video | In-clinic */}
-          <div className="flex max-w-full items-center bg-[#E5E7EB]/70 p-1 rounded-full text-xs font-medium shadow-inner self-start md:self-auto">
+          <div className="grid w-full grid-cols-3 items-center bg-[#E5E7EB]/70 p-1 rounded-full text-[13px] font-medium shadow-inner md:flex md:w-auto [&>button]:min-h-9">
             <button
               type="button"
               onClick={() => setSelectedMode("All")}
@@ -312,7 +337,7 @@ export default function FindDoctorsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t("doc.search")}
-            className="w-full bg-transparent text-sm sm:text-base text-[#1D1F22] placeholder:text-[#586577] focus:outline-none pr-2"
+            className="w-full min-w-0 truncate bg-transparent text-sm sm:text-base text-[#1D1F22] placeholder:text-[#586577] focus:outline-none pr-2"
           />
 
           {searchQuery && (
@@ -330,25 +355,17 @@ export default function FindDoctorsPage() {
 
         </div>
 
-        {/* ============ SPECIALTY FILTER PILLS ============ */}
-        <div className="flex flex-wrap items-center gap-2">
-          {Array.from(new Set([...SPECIALTY_OPTIONS, ...doctorsList.map((d) => d.specialty)])).map((spec) => {
-            const isActive = selectedSpecialty === spec;
-            return (
-              <button
-                key={spec}
-                type="button"
-                onClick={() => setSelectedSpecialty(spec)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  isActive
-                    ? "bg-[#18191E] text-white shadow-xs"
-                    : "bg-white text-[#475569] hover:bg-slate-100 border border-slate-200/80"
-                }`}
-              >
-                {tv(spec)}
-              </button>
-            );
-          })}
+        {/* ============ SPECIALTY & HEALTH CONCERN FILTERS ============ */}
+        <div className="space-y-3">
+          <div className={CHIP_ROW}>
+            {["All", ...new Set(doctorsList.map((d) => specialtyArea(d.specialty)))].map(chip)}
+          </div>
+          {concerns.length > 0 && (
+            <div role="group" aria-labelledby="doctor-concerns" className="space-y-2">
+              <p id="doctor-concerns" className="text-xs font-medium text-[#586577]">{t("doc.concern")}</p>
+              <div className={CHIP_ROW}>{concerns.map(chip)}</div>
+            </div>
+          )}
         </div>
 
         {/* ============ AI CLINICAL RECOMMENDATION OBSIDIAN CARD ============ */}
@@ -499,7 +516,7 @@ export default function FindDoctorsPage() {
                               {t("doc.booked")}
                             </span>
                           )}
-                          {!aiRecommendation.loading && doc.specialty === aiRecommendation.specialty && (
+                          {!aiRecommendation.loading && specialtyArea(doc.specialty) === aiRecommendation.specialty && (
                             <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-[#C8161F] border border-red-200/80 bg-red-50/50">
                               {t("doc.match")}
                             </span>

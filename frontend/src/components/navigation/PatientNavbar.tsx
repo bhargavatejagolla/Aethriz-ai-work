@@ -86,10 +86,10 @@ export default function PatientNavbar({ activeTab }: Props) {
       .slice(0, 2) || "–";
 
   return (
-    <header ref={headerRef} className="nav-sticky nav-shell z-40 w-full">
+    <header ref={headerRef} className="nav-sticky nav-shell z-40 w-full max-lg:!top-0 max-lg:!px-0">
       <nav
         aria-label={t("nav.main_navigation")}
-        className="relative max-w-[900px] mx-auto p-1.5 sm:p-2 pl-3 sm:pl-5 flex items-center justify-between gap-2 sm:gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[900px] mx-auto flex items-center justify-between gap-2 sm:gap-3 bg-white border-slate-200/80 max-lg:max-w-none max-lg:border-b max-lg:pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] max-lg:pb-2 max-lg:pl-4 max-lg:pr-2 sm:max-lg:px-6 lg:p-2 lg:pl-5 lg:rounded-full lg:border lg:shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
         <Link href={user?.role ? getRoleHomePath(user.role) : "/dashboard"} className="tap flex items-center gap-2.5 group flex-shrink-0">
@@ -135,8 +135,8 @@ export default function PatientNavbar({ activeTab }: Props) {
         </div>
 
         {/* Right Action: Notifications, Profile & Logout */}
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
-          <LanguagePicker compact />
+        <div className="flex items-center gap-1 sm:gap-2.5 flex-shrink-0">
+          <LanguagePicker compact className="max-sm:!h-10 max-sm:!w-10 max-sm:!border-0" />
 
           {/* Actionable Notifications Bell (with × dismiss & reschedule requests) */}
           <NotificationBell role="patient" />
@@ -144,17 +144,17 @@ export default function PatientNavbar({ activeTab }: Props) {
           {/* User Profile Pill Capsule */}
           <Link
             href={user?.role === "doctor" ? "/doctor-portal" : "/profile"}
-            className="tap flex items-center justify-center gap-2 px-2 sm:px-3 py-1.5 rounded-full bg-[#FCECEE] hover:bg-[#F9DFE2] border border-[#F6C6CC] text-xs font-semibold text-[#1D1F22] transition-all cursor-pointer shadow-2xs group"
+            className="tap flex items-center justify-center gap-2 max-sm:h-10 max-sm:w-10 sm:px-3 sm:py-1.5 rounded-full sm:bg-[#FCECEE] sm:hover:bg-[#F9DFE2] sm:border border-[#F6C6CC] text-xs font-semibold text-[#1D1F22] transition-all cursor-pointer shadow-2xs group"
           >
             {user?.avatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={user.avatar}
                 alt={cleanName}
-                className="w-6 h-6 rounded-full object-cover transition-transform group-hover:scale-105 flex-shrink-0"
+                className="w-8 h-8 sm:w-6 sm:h-6 rounded-full object-cover transition-transform group-hover:scale-105 flex-shrink-0"
               />
             ) : (
-              <div aria-hidden="true" className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[11px] transition-transform group-hover:scale-105">
+              <div aria-hidden="true" className="w-8 h-8 sm:w-6 sm:h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[11px] transition-transform group-hover:scale-105">
                 {initials}
               </div>
             )}
@@ -182,7 +182,7 @@ export default function PatientNavbar({ activeTab }: Props) {
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={t("nav.toggle")}
             aria-expanded={mobileMenuOpen}
-            className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#1D1F22] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="lg:hidden w-10 h-10 rounded-full flex items-center justify-center text-[#1D1F22] hover:bg-slate-100 transition-colors cursor-pointer"
           >
             {mobileMenuOpen ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
