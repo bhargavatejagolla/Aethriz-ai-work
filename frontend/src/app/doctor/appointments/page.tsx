@@ -538,7 +538,7 @@ export default function DoctorAppointmentsPage() {
                         hour12: true,
                       });
                     const badge = getStatusBadge(apt.status);
-                    const joinWindow = getJoinWindowState(apt.appointmentDate, nowMs);
+                    const joinWindow = getJoinWindowState(apt.appointmentDate, nowMs, apt.status);
                     const isOnline = apt.type === "online";
                     const cleanNote = parseAppointmentNotes(apt.notes).cleanNotes;
                     const isDrawerOpen = drawerAptId === apt.id;
@@ -886,7 +886,7 @@ export default function DoctorAppointmentsPage() {
                     status: currentApt.status,
                     notes: currentApt.notes,
                   });
-                  const joinWindow = getJoinWindowState(currentApt.appointmentDate, nowMs);
+                  const joinWindow = getJoinWindowState(currentApt.appointmentDate, nowMs, currentApt.status);
                   const badge = getStatusBadge(currentApt.status);
                   const feedbackMeta = parseAppointmentNotes(currentApt.notes).meta;
                   const scheduledDisplay = new Date(currentApt.appointmentDate).toLocaleString("en-IN", {

@@ -4,7 +4,7 @@ import { updateWithRetry } from "../backend/lib/updateWithRetry.ts";
 import { findConcept } from "../frontend/src/components/anatomy/findConcept.ts";
 import { expect, test } from "@playwright/test";
 import { keepVisitRecord, overlaps, slotError } from "../backend/lib/booking.ts";
-import { parseAppointmentNotes, serializeAppointmentNotes } from "../frontend/src/lib/appointmentAttendance.ts";
+import { getJoinWindowState, parseAppointmentNotes, serializeAppointmentNotes } from "../frontend/src/lib/appointmentAttendance.ts";
 import { rateLimited } from "../backend/lib/rateLimit.ts";
 import { isGenuineHook } from "../backend/lib/hookSignature.ts";
 import { concernsFor, matchesFilter, specialtyArea } from "../frontend/src/lib/specialtyArea.ts";
@@ -236,4 +236,12 @@ test("a health concern shows the doctors who treat it", () => {
 test("only concerns with a matching doctor are offered", () => {
   expect(concernsFor(["Cardiology & Cardiovascular Medicine"])).toEqual(["Heart", "Blood pressure"]);
   expect(concernsFor([])).toEqual([]);
+});
+
+test("the join check refuses completed and cancelled bookings even inside the join window", () => {
+  const now = Date.parse("2026-12-27T10:00:00+05:30");
+  const scheduled = new Date(now + 2 * 60 * 1000).toISOString();
+  expect(getJoinWindowState(scheduled, now, "completed").canJoin).toBe(false);
+  expect(getJoinWindowState(scheduled, now, "cancelled").canJoin).toBe(false);
+  expect(getJoinWindowState(scheduled, now, "confirmed").canJoin).toBe(true);
 });

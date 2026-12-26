@@ -563,7 +563,7 @@ function BookingPageContent() {
                               </p>
                             )}
                             {b.type !== "offline" && b.status !== "cancelled" && b.status !== "completed" && (() => {
-                              const joinWindow = getJoinWindowState(b.scheduledAt, nowMs);
+                              const joinWindow = getJoinWindowState(b.scheduledAt, nowMs, b.status);
                               return (
                                 <div className="pt-1">
                                   <button
