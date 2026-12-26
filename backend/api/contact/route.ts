@@ -6,7 +6,7 @@ import { isValidEmail, sanitizeMultilineText, stripControlChars } from "@backend
 export async function POST(req: NextRequest) {
   if (rateLimited(`contact:${clientIp(req)}`, 5, 10 * 60_000)) {
     return NextResponse.json(
-      { success: false, error: "Too many messages. Please try again in a few minutes." },
+      { success: false, code: "RATE_LIMITED", error: "Too many messages. Please try again in a few minutes." },
       { status: 429 }
     );
   }
@@ -21,14 +21,14 @@ export async function POST(req: NextRequest) {
 
     if (!name || !email || !message) {
       return NextResponse.json(
-        { success: false, error: "Name, email, and message are required." },
+        { success: false, code: "FIELDS_MISSING", error: "Name, email, and message are required." },
         { status: 400 }
       );
     }
 
     if (!isValidEmail(email)) {
       return NextResponse.json(
-        { success: false, error: "Please enter a valid email address." },
+        { success: false, code: "EMAIL_INVALID", error: "Please enter a valid email address." },
         { status: 400 }
       );
     }
@@ -69,7 +69,9 @@ export async function POST(req: NextRequest) {
     const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "AETHRIZ <onboarding@resend.dev>";
     let emailDelivered = false;
 
-    if (resendApiKey) {
+    if (!resendApiKey) {
+      console.warn("[Contact API]: RESEND_API_KEY is not set. The message is saved for the admin panel; no email was sent.");
+    } else {
       try {
         const mailRes = await fetch("https://api.resend.com/emails", {
           method: "POST",

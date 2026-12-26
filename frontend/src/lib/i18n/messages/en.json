@@ -194,6 +194,8 @@
   "contact.details_ph": "Provide details regarding your clinical enquiry...",
   "contact.send": "Send Message",
   "contact.e_send": "Unable to send your message. Please try again.",
+  "contact.e_limit": "Too many messages. Please wait 10 minutes and try again.",
+  "contact.e_missing": "Please fill in your name, email and message.",
   "opt.vegetarian": "Vegetarian",
   "opt.eggetarian": "Eggetarian",
   "opt.non_vegetarian": "Non-vegetarian",

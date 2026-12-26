@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { catalog } from "./support/i18n.mjs";
 import { open } from "./support/open.mjs";
 
 /** What people see when a load or a save fails, or when they are about to lose work. */
@@ -74,4 +75,62 @@ test("admin can cancel a booking after confirming", async ({ page }) => {
   await page.getByRole("button", { name: "Cancel booking" }).first().click();
   await expect.poll(() => sent[0]?.type).toBe("appointment");
   expect(sent[0].action).toBe("cancel");
+});
+
+/** [what went wrong, how the server answers, the message the visitor should read] */
+const CONTACT_FAILURES = [
+  ["too many messages", { status: 429, code: "RATE_LIMITED" }, "contact.e_limit"],
+  ["a rejected email address", { status: 400, code: "EMAIL_INVALID" }, "common.v_email"],
+  ["a missing field", { status: 400, code: "FIELDS_MISSING" }, "contact.e_missing"],
+  ["a server error", { status: 500 }, "contact.e_send"],
+  ["no connection", null, "common.e_network"],
+];
+for (const code of ["en", "hi"]) {
+  for (const [name, answer, key] of CONTACT_FAILURES) {
+    test(`contact form explains ${name} in ${code}`, async ({ page }) => {
+      await page.context().addInitScript((lang) => localStorage.setItem("aethriz_preferred_language", lang), code);
+      await page.route("**/api/contact", (route) =>
+        answer
+          ? route.fulfill({
+              status: answer.status,
+              contentType: "application/json",
+              body: JSON.stringify({ success: false, code: answer.code, error: "server wording" }),
+            })
+          : route.abort("internetdisconnected"),
+      );
+      await open(page, "/contact");
+      await expect(page.locator("html")).toHaveAttribute("lang", code);
+      await page.locator("#landing-contactsection-full-name").fill("Test Person");
+      await page.locator("#landing-contactsection-email-address").fill("test@example.com");
+      await page.locator("textarea").fill("Hello");
+      await page.locator('form button[type="submit"]').click();
+      await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveText(catalog(code)[key], { timeout: 5_000 });
+      await expect(page.locator("textarea")).toHaveValue("Hello");
+    });
+  }
+}
+
+test("a sent contact message is confirmed to screen readers", async ({ page }) => {
+  await page.route("**/api/contact", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true }) }),
+  );
+  await open(page, "/contact");
+  await page.locator("#landing-contactsection-full-name").fill("Test Person");
+  await page.locator("#landing-contactsection-email-address").fill("test@example.com");
+  await page.locator("textarea").fill("Hello");
+  await page.locator('form button[type="submit"]').click();
+  await expect(page.getByRole("status").filter({ hasText: catalog("en")["common.message_sent"] })).toBeVisible();
+});
+
+test("admin booking notes never show the hidden attendance record", async ({ page }) => {
+  await page.route("**/api/admin/data", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.appointments[0].notes = 'Consultation | Video consult <!--AETHRIZ_META:{"rescheduledFrom":"2026-12-06T11:00:00+00:00"}-->';
+    await route.fulfill({ response, json });
+  });
+  await open(page, "/admin", "admin");
+  await page.getByRole("button", { name: /Bookings & Oversight/ }).click();
+  await expect(page.getByRole("cell", { name: "Consultation | Video consult" }).first()).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("AETHRIZ_META");
 });

@@ -184,6 +184,7 @@ export async function updateDoctorAppointment(payload: {
   const session = getSession();
   const token = await getAccessToken();
 
+  // A dropped connection resolves as a failed save, so the page can report it.
   const res = await fetch("/api/doctor/workspace", {
     method: "PATCH",
     headers: {
@@ -194,7 +195,8 @@ export async function updateDoctorAppointment(payload: {
       ...payload,
       userId: session?.id || undefined,
     }),
-  });
+  }).catch(() => null);
+  if (!res) return { success: false };
   const json = await res.json().catch(() => ({}));
   return {
     success: Boolean(res.ok && json.success),

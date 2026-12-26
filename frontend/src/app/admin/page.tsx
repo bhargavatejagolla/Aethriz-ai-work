@@ -35,6 +35,7 @@ import Footer from "@/components/navigation/Footer";
 import AethrizLoader from "@/components/common/AethrizLoader";
 import { useAuth } from "@/context/AuthContext";
 import { saveSession, clearSession } from "@/lib/auth";
+import { parseAppointmentNotes } from "@/lib/appointmentAttendance";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 
 interface AdminUserItem {
@@ -1648,7 +1649,7 @@ export default function AdminDashboardPage() {
                               </button>
                             )}
                           </td>
-                          <td data-label="Notes" className="py-3 text-[#586577] max-w-xs truncate">{appt.notes || "—"}</td>
+                          <td data-label="Notes" className="py-3 text-[#586577] max-w-xs truncate">{parseAppointmentNotes(appt.notes).cleanNotes || "—"}</td>
                         </tr>
                       ))}
                     </tbody>

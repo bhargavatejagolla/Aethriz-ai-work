@@ -7,12 +7,20 @@ import { Mail, Phone, MapPin, Send, Check, Clock, Loader2 } from "lucide-react";
 import AethrizLogo from "@/components/ui/AethrizLogo/AethrizLogo";
 import ScrollReveal from "@/components/ui/ScrollReveal";
 import { useI18n } from "@/lib/i18n/I18nProvider";
+import type { MessageKey } from "@/lib/i18n/catalog";
+
+/** What the server says went wrong, and the message to show for it. */
+const CONTACT_ERRORS: Record<string, MessageKey> = {
+  RATE_LIMITED: "contact.e_limit",
+  EMAIL_INVALID: "common.v_email",
+  FIELDS_MISSING: "contact.e_missing",
+};
 
 export default function ContactSection() {
   const { t } = useI18n();
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
+  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -23,7 +31,7 @@ export default function ContactSection() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg("");
+    setErrorKey(null);
     setSubmitting(true);
     try {
       const res = await fetch("/api/contact", {
@@ -33,13 +41,12 @@ export default function ContactSection() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
-        throw new Error(json?.error || "Unable to send your message. Please try again.");
+        setErrorKey(CONTACT_ERRORS[json?.code] ?? "contact.e_send");
+        return;
       }
       setSubmitted(true);
-    } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Network error while sending inquiry."
-      );
+    } catch {
+      setErrorKey("common.e_network");
     } finally {
       setSubmitting(false);
     }
@@ -128,6 +135,7 @@ export default function ContactSection() {
             {submitted ? (
               <motion.div
                 key="contact-sent"
+                role="status"
                 initial={{ opacity: 0, scale: 0.94, y: 16 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.96, y: -12 }}
@@ -284,9 +292,9 @@ export default function ContactSection() {
                   />
                 </div>
 
-                {errorMsg && (
-                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
-                    {errorMsg}
+                {errorKey && (
+                  <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+                    {t(errorKey)}
                   </div>
                 )}
 
