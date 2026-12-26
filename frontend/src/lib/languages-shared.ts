@@ -5,7 +5,7 @@ export interface SupportedLanguage {
 }
 
 /** Languages the website itself is available in: each one has a message catalog in lib/i18n/messages. */
-export const WEBSITE_LANGUAGE_CODES = ["en", "hi", "bn", "mr", "te", "ta", "gu"] as const;
+export const WEBSITE_LANGUAGE_CODES = ["en", "hi", "bn", "mr", "te", "ta", "gu", "or", "kn", "ml", "pa", "as"] as const;
 export type WebsiteLanguage = (typeof WEBSITE_LANGUAGE_CODES)[number];
 
 /**

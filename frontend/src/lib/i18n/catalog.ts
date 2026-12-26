@@ -12,6 +12,11 @@ const loaders: Record<Exclude<WebsiteLanguage, "en">, () => Promise<{ default: M
   te: () => import("./messages/te.json"),
   ta: () => import("./messages/ta.json"),
   gu: () => import("./messages/gu.json"),
+  or: () => import("./messages/or.json"),
+  kn: () => import("./messages/kn.json"),
+  ml: () => import("./messages/ml.json"),
+  pa: () => import("./messages/pa.json"),
+  as: () => import("./messages/as.json"),
 };
 
 const loaded = new Map<WebsiteLanguage, Messages>([["en", en]]);

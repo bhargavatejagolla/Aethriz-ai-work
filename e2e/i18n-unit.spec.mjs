@@ -31,7 +31,7 @@ test("unsupported and unreviewed languages are never presented as finished", () 
     expect(isWebsiteLanguage(code)).toBe(false);
     expect(normalizeLanguage(code)).toBe("en");
   }
-  expect(getLanguageStatus("kn")).toBe("listed");
+  expect(getLanguageStatus("ur")).toBe("listed");
   for (const code of TRANSLATED) expect(getLanguageStatus(code)).toBe("draft");
 });
 
@@ -175,6 +175,45 @@ test.describe("AI routes", () => {
       expect(status).toBe(200);
       expect(body.data).toMatchObject({ language: code, wellnessScore: 71, lifestyleAnalysis: AI_SENTENCES[code], bmi: 24.2 });
       expect(prompts[0]).toContain("145/95 mmHg");
+    });
+  }
+
+  test("a busy AI service is asked again before giving up", async () => {
+    replies = [() => new Response("busy", { status: 503 }), says({ reply: AI_SENTENCES.kn })];
+    expect((await chat("kn")).body.reply).toBe(AI_SENTENCES.kn);
+    expect(prompts).toHaveLength(2);
+  });
+
+  test("a word broken by stray Latin letters is not accepted as that language", () => {
+    expect(isInLanguage(["ನಿmsಮ ರಕ್ತದೊತ್ತಡ ಹೆಚ್ಚಾಗಿದೆ"], "kn")).toBe(false);
+    expect(isInLanguage(["आपका रक्तचाप अdhिक है"], "hi")).toBe(false);
+    expect(isInLanguage(["ನಿಮ್ಮ ರಕ್ತದೊತ್ತಡ 145/95 mmHgಗಿಂತ ಹೆಚ್ಚು, BPಯನ್ನು ಗಮನಿಸಿ"], "kn")).toBe(true);
+  });
+
+  async function doctorTool(body) {
+    const { POST } = await import("../backend/api/ai-chat/route.ts");
+    const res = await POST(
+      new Request("http://local/api/ai-chat", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${sessionFor(ACCOUNTS.doctor).access_token}` },
+        body: JSON.stringify(body),
+      })
+    );
+    return { status: res.status, body: await res.json() };
+  }
+  const tools = {
+    "patient summary": { mode: "clinician_patient_summary", patient: { name: "Test", bp: "145/95" } },
+    "article writer": { mode: "clinician_article_assist", action: "draft", title: "Blood pressure" },
+  };
+  for (const [name, request] of Object.entries(tools)) {
+    test(`the doctor's ${name} answers in the chosen language`, async () => {
+      replies = [says({ reply: AI_SENTENCES.kn, actionTips: [AI_SENTENCES.kn] })];
+      expect(await doctorTool({ ...request, language: "kn" })).toMatchObject({ status: 200, body: { reply: AI_SENTENCES.kn } });
+      expect(prompts[0]).toContain("Kannada");
+      // An English stand-in must never be shown as if it were the chosen language.
+      replies = [() => new Response("quota", { status: 429 })];
+      expect(await doctorTool({ ...request, language: "kn" })).toEqual({ status: 503, body: { code: "AI_UNAVAILABLE" } });
+      expect(await doctorTool({ ...request, language: "en" })).toMatchObject({ status: 200 });
     });
   }
 

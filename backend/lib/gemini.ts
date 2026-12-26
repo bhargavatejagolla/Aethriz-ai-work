@@ -8,6 +8,8 @@ export type AiResult<T> = { ok: true; data: T } | { ok: false; code: AiFailureCo
 
 const DEFAULT_MODEL = "gemini-flash-lite-latest";
 const TIMEOUT_MS = 20_000;
+/** Gemini often answers "busy" (5xx) for a moment, so the same request is made again after these waits. */
+const BUSY_RETRY_DELAYS_MS = [700, 2000];
 
 function readEnvVar(key: string): string {
   const direct = process.env[key]?.trim();
@@ -54,19 +56,27 @@ export async function askGemini({ system, user, temperature = 0.4 }: GeminiPromp
   let code: AiFailureCode = "AI_UNAVAILABLE";
   for (const model of new Set([readEnvVar("GEMINI_MODEL") || DEFAULT_MODEL, DEFAULT_MODEL])) {
     try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents: [{ role: "user", parts: [{ text: user }] }],
-            generationConfig: { temperature, responseMimeType: "application/json" },
-          }),
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        }
-      );
+      const request = () =>
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: system }] },
+              contents: [{ role: "user", parts: [{ text: user }] }],
+              generationConfig: { temperature, responseMimeType: "application/json" },
+            }),
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+          }
+        );
+      let res = await request();
+      for (const delay of BUSY_RETRY_DELAYS_MS) {
+        if (res.status < 500) break;
+        console.error("[Gemini] busy, trying again:", model, res.status);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        res = await request();
+      }
       if (!res.ok) {
         console.error("[Gemini] request failed:", model, res.status);
         if (res.status !== 404 && res.status !== 429 && res.status < 500) break;

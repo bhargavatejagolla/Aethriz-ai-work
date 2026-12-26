@@ -228,7 +228,7 @@ export default function DashboardPage() {
             transition={{ duration: 0.4, delay: 0.05 }}
             className="lg:col-span-5 bg-white rounded-[28px] p-6 sm:p-7 border border-slate-200/80 shadow-[0_8px_30px_rgba(29,31,34,0.04)] flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="text-base font-bold text-[#1D1F22]">{t("dash.upcoming")}</h2>
                 <p className="text-xs text-[#545B61]">{t("dash.upcoming_d")}</p>

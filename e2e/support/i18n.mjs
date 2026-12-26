@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { open } from "./open.mjs";
 
-export const WEBSITE_LANGUAGES = ["en", "hi", "bn", "mr", "te", "ta", "gu"];
+export const WEBSITE_LANGUAGES = ["en", "hi", "bn", "mr", "te", "ta", "gu", "or", "kn", "ml", "pa", "as"];
 export const TRANSLATED = WEBSITE_LANGUAGES.filter((code) => code !== "en");
 
 export const catalog = (code) =>
@@ -28,6 +28,11 @@ export const AI_SENTENCES = {
   te: "మీ రక్తపోటు 145/95 mmHg మరియు HbA1c 6.1% ఉంది, కాబట్టి డాక్టర్‌తో మాట్లాడండి, 30 నిమిషాలు నడవండి.",
   ta: "உங்கள் இரத்த அழுத்தம் 145/95 mmHg மற்றும் HbA1c 6.1% உள்ளது, எனவே மருத்துவரிடம் பேசுங்கள், 30 நிமிடங்கள் நடங்கள்.",
   gu: "તમારું બ્લડ પ્રેશર 145/95 mmHg અને HbA1c 6.1% છે, તેથી ડૉક્ટર સાથે વાત કરો અને 30 મિનિટ ચાલો.",
+  or: "ଆପଣଙ୍କ ରକ୍ତଚାପ 145/95 mmHg ଏବଂ HbA1c 6.1% ଅଛି, ତେଣୁ ଡାକ୍ତରଙ୍କ ସହ କଥା ହୁଅନ୍ତୁ ଏବଂ 30 ମିନିଟ୍ ଚାଲନ୍ତୁ।",
+  kn: "ನಿಮ್ಮ ರಕ್ತದೊತ್ತಡ 145/95 mmHg ಮತ್ತು HbA1c 6.1% ಇದೆ, ಆದ್ದರಿಂದ ವೈದ್ಯರೊಂದಿಗೆ ಮಾತನಾಡಿ ಮತ್ತು 30 ನಿಮಿಷ ನಡೆಯಿರಿ.",
+  ml: "നിങ്ങളുടെ രക്തസമ്മർദ്ദം 145/95 mmHg, HbA1c 6.1% ആണ്, അതിനാൽ ഡോക്ടറോട് സംസാരിക്കുകയും 30 മിനിറ്റ് നടക്കുകയും ചെയ്യുക.",
+  pa: "ਤੁਹਾਡਾ ਬਲੱਡ ਪ੍ਰੈਸ਼ਰ 145/95 mmHg ਅਤੇ HbA1c 6.1% ਹੈ, ਇਸ ਲਈ ਡਾਕਟਰ ਨਾਲ ਗੱਲ ਕਰੋ ਅਤੇ 30 ਮਿੰਟ ਸੈਰ ਕਰੋ।",
+  as: "আপোনাৰ ৰক্তচাপ 145/95 mmHg আৰু HbA1c 6.1%, সেয়ে চিকিৎসকৰ সৈতে কথা পাতক আৰু 30 মিনিট খোজ কাঢ়ক।",
 };
 
 export function analysisReply(code) {

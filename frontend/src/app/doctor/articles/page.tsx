@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
 import { getSession } from "@/lib/auth";
 import { supabase } from "@backend/lib/supabase";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 import { getErrorMessage } from "@backend/lib/supabase/config";
 import {
   FileText,
@@ -56,6 +57,7 @@ const CATEGORIES = [
 ];
 
 export default function DoctorArticlesPage() {
+  const { preference } = useI18n();
   const router = useRouter();
   const [doctor, setDoctor] = useState<DoctorMeta | null>(null);
   const [articles, setArticles] = useState<DoctorArticleItem[]>([]);
@@ -212,6 +214,7 @@ export default function DoctorArticlesPage() {
           title,
           category,
           content,
+          language: preference,
         }),
       });
       const json = await res.json().catch(() => ({}));

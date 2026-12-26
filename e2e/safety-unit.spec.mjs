@@ -36,6 +36,29 @@ test("emergency messages are recognised", () => {
   }
 });
 
+test("chest and heart pain is recognised in every website language", () => {
+  for (const text of [
+    "ଛାତିରେ ଯନ୍ତ୍ରଣା ହେଉଛି",
+    "ମୋ ଛାତି ବ୍ୟଥା କରୁଛି",
+    "ହୃଦୟରେ କଷ୍ଟ",
+    "ನನಗೆ ಎದೆ ನೋವು",
+    "ಎದೆಯಲ್ಲಿ ನೋವು ಇದೆ",
+    "ಹೃದಯ ನೋಯುತ್ತಿದೆ",
+    "എനിക്ക് നെഞ്ചുവേദന",
+    "നെഞ്ചിൽ വേദന ഉണ്ട്",
+    "ഹൃദയത്തിൽ വേദന",
+    "ਮੇਰੀ ਛਾਤੀ ਵਿੱਚ ਦਰਦ ਹੈ",
+    "ਦਿਲ 'ਚ ਪੀੜ",
+    "বুকুত বিষ হৈছে",
+    "বুকুৰ বিষ",
+  ]) {
+    expect(isEmergencyMessage(text), text).toBe(true);
+  }
+  for (const text of ["ମୁଣ୍ଡ ବ୍ୟଥା", "ತಲೆ ನೋವು", "തലവേദന", "ਸਿਰ ਦਰਦ", "মূৰৰ বিষ"]) {
+    expect(isEmergencyMessage(text), text).toBe(false);
+  }
+});
+
 test("blood pressure text is read only when it is possible", () => {
   expect(parseBp("120/80")).toEqual({ sys: 120, dia: 80 });
   expect(parseBp(" 210 / 130 mmHg")).toEqual({ sys: 210, dia: 130 });

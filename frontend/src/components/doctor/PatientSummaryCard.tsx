@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Sparkles, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "@backend/lib/supabase";
+import { useI18n } from "@/lib/i18n/I18nProvider";
 
 export interface SummaryPatientData {
   id: string;
@@ -21,6 +22,7 @@ export interface SummaryPatientData {
 }
 
 export default function PatientSummaryCard({ patient }: { patient: SummaryPatientData }) {
+  const { preference } = useI18n();
   const [loading, setLoading] = useState(false);
   const [summaryState, setSummaryState] = useState<{
     patientId: string;
@@ -47,6 +49,7 @@ export default function PatientSummaryCard({ patient }: { patient: SummaryPatien
         body: JSON.stringify({
           mode: "clinician_patient_summary",
           patient,
+          language: preference,
         }),
       });
       const json = await res.json().catch(() => ({}));

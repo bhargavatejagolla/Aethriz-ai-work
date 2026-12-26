@@ -29,6 +29,10 @@ const COMMON_WORDS: Record<string, Set<string>> = {
   mr: new Set(["आहे", "आहेत", "आणि", "नाही", "करा", "तुमचा", "तुमची", "तुमचे", "तुमच्या", "घ्या", "किंवा", "व"]),
 };
 
+/** Assamese shares the Bengali script but writes "ra" and "wa" with its own letters. */
+const ASSAMESE_LETTERS = /[ৰৱ]/g;
+const BENGALI_RA = /র/g;
+
 /** Shares of a reply's letters that must be in the expected script. The rest leaves room for names such as "HbA1c". */
 const MIN_OVERALL_SHARE = 0.6;
 const MIN_FIELD_SHARE = 0.4;
@@ -76,7 +80,7 @@ function countWords(text: string, words: Set<string>): number {
 
 /**
  * Whether the reply is written in the requested language. It judges the script, plus common words for Hindi and
- * Marathi, so it catches English or mixed replies. It cannot judge grammar or medical accuracy.
+ * Marathi and the letters that separate Bengali from Assamese, so it catches English or mixed replies. It cannot judge grammar or medical accuracy.
  */
 export function isInLanguage(fields: string[], language: string): boolean {
   const script = SCRIPTS[language] ?? DEVANAGARI;
@@ -88,7 +92,16 @@ export function isInLanguage(fields: string[], language: string): boolean {
     return letters <= SHORT_FIELD_LETTERS || share >= MIN_FIELD_SHARE;
   });
   if (!everyFieldMatches) return false;
+  // The model sometimes drops stray Latin letters into the middle of a word. Suffixes after "BP" or "mmHg" are fine.
+  if (!script.test("a")) {
+    const broken = new RegExp(`(?:${script.source})\\p{Script=Latin}+(?:${script.source})`, "u");
+    if (broken.test(text)) return false;
+  }
   if (language === "hi") return countWords(text, COMMON_WORDS.mr) <= countWords(text, COMMON_WORDS.hi);
   if (language === "mr") return countWords(text, COMMON_WORDS.hi) <= countWords(text, COMMON_WORDS.mr);
+  const assamese = (text.match(ASSAMESE_LETTERS) ?? []).length;
+  const bengaliRa = (text.match(BENGALI_RA) ?? []).length;
+  if (language === "as") return assamese > bengaliRa;
+  if (language === "bn") return assamese <= bengaliRa;
   return true;
 }

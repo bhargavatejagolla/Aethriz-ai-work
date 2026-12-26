@@ -349,7 +349,7 @@ export default function HealthCheckInPage() {
                 </div>
 
                 <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-gray-200/80">
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
                     <label htmlFor="health-check-in-sugar-level" className="text-[11px] font-semibold text-[#1D1F22]">
                       {t("checkin.sugar")}
                     </label>
@@ -357,7 +357,7 @@ export default function HealthCheckInPage() {
                       aria-label={t("checkin.sugar_ctx")}
                       value={sugarType}
                       onChange={(e) => setSugarType(e.target.value as SugarContext)}
-                      className="text-[11px] font-semibold text-[#BE123C] bg-white border border-gray-200 rounded-lg px-2 py-0.5 outline-none cursor-pointer"
+                      className="max-w-full text-[11px] font-semibold text-[#BE123C] bg-white border border-gray-200 rounded-lg px-2 py-0.5 outline-none cursor-pointer"
                     >
                       <option value="Fasting">{t("opt.fasting")}</option>
                       <option value="Post-meal">{t("opt.post_meal")}</option>

@@ -217,9 +217,28 @@ function parseReply(json: Record<string, unknown>): { reply: string; actionTips:
   return { reply, actionTips: tips.slice(0, 4) };
 }
 
-async function askClinicianAssistant(system: string, user: string) {
-  const result = await askGemini({ system, user });
-  return result.ok ? parseReply(result.data) : null;
+/** English keeps its built-in stand-in text. Any other language gets a reply in that language, or an error. */
+async function clinicianReply(
+  system: string,
+  user: string,
+  language: string,
+  standIn: () => { reply: string; actionTips: string[] }
+) {
+  if (language === "en") {
+    const result = await askGemini({ system, user });
+    return NextResponse.json((result.ok ? parseReply(result.data) : null) ?? standIn());
+  }
+  const answer = await askGeminiInLanguage({
+    system,
+    user,
+    language,
+    parse: parseReply,
+    readable: (data) => [data.reply, ...data.actionTips],
+  });
+  if (!answer.ok) {
+    return NextResponse.json({ code: answer.code }, { status: answer.code === "AI_UNAVAILABLE" ? 503 : 502 });
+  }
+  return NextResponse.json({ ...answer.data, language });
 }
 
 const DOCTOR_SPECIALTIES = [
@@ -300,11 +319,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 429 });
       }
       const patient = (body?.patient || {}) as ClinicianPatientPayload;
-      const aiRes = await askClinicianAssistant(
+      return clinicianReply(
         `You are AETHRIZ Clinical Copilot assisting a verified physician. Summarize the selected patient's vitals (BP, BMI, sleep, blood sugar), allergies, and medical history in 2-4 crisp, clinically accurate sentences. Highlight any out-of-range vitals or allergy precautions. Return strictly JSON: {"reply": string, "actionTips": string[]} with 2-3 short clinical action items.`,
-        `Patient record: ${JSON.stringify(patient)}`
+        `Patient record: ${JSON.stringify(patient)}`,
+        language,
+        () => buildClinicianPatientSummary(patient)
       );
-      return NextResponse.json(aiRes ?? buildClinicianPatientSummary(patient));
     }
 
     if (mode === "clinician_article_assist") {
@@ -327,11 +347,12 @@ export async function POST(req: NextRequest) {
           ? `Rewrite the provided medical article in plain, empathetic patient-friendly language while preserving clinical accuracy. Add a short "What this means for you" bullet section.`
           : `Restructure the provided medical article into clean clinical sections: 1. Clinical Overview, 2. Key Insights, and 3. Actionable Next Steps for Patients.`;
 
-      const aiRes = await askClinicianAssistant(
+      return clinicianReply(
         `You are AETHRIZ Clinical Editorial Assistant helping verified doctors write patient-ready medical articles. ${taskInstruction} Return strictly JSON: {"reply": string, "actionTips": string[]} where "reply" is the complete article text and "actionTips" has 2 short editorial notes.`,
-        `Title: ${title}\nCategory: ${category}\nExisting Content:\n${content || "(none)"}`
+        `Title: ${title}\nCategory: ${category}\nExisting Content:\n${content || "(none)"}`,
+        language,
+        () => buildClinicianArticleAssist(action, title, category, content)
       );
-      return NextResponse.json(aiRes ?? buildClinicianArticleAssist(action, title, category, content));
     }
 
     const message = String(body?.message || "").trim();
