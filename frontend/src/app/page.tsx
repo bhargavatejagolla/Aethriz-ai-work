@@ -8,7 +8,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import HomeNavbar from "@/components/navigation/HomeNavbar";
 import { usePauseOffscreenAnimations } from "@/hooks/usePauseOffscreenAnimations";
 import { useI18n } from "@/lib/i18n/I18nProvider";
-import LanguagePicker from "@/components/i18n/LanguagePicker";
 import SafetyText from "@/components/i18n/SafetyText";
 import { getLanguageOptionLabel, isWebsiteLanguage, SUPPORTED_LANGUAGES } from "@/lib/languages-shared";
 
@@ -139,10 +138,8 @@ AETHRIZ turns your{" "}
             )}
           </p>
 
-          <LanguagePicker className="ae-in mt-7 w-full max-w-[260px]" />
-
           <div
-            className="ae-in mt-6 flex flex-wrap gap-3"
+            className="ae-in mt-7 flex flex-wrap gap-3"
             style={{ animationDelay: ".3s" }}
           >
             <Link

@@ -279,7 +279,7 @@ export default function FindDoctorsPage() {
           </div>
 
           {/* Mode Switcher Pill: All | Video | In-clinic */}
-          <div className="grid w-full grid-cols-3 items-center bg-[#E5E7EB]/70 p-1 rounded-full text-[13px] font-medium shadow-inner md:flex md:w-auto [&>button]:min-h-9">
+          <div className="grid w-full grid-cols-3 items-center bg-[#E5E7EB]/70 p-1 rounded-full text-[13px] font-medium shadow-inner md:flex md:w-auto">
             <button
               type="button"
               onClick={() => setSelectedMode("All")}
