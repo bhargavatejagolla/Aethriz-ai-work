@@ -4,7 +4,8 @@ import { updateWithRetry } from "../backend/lib/updateWithRetry.ts";
 import { findConcept } from "../frontend/src/components/anatomy/findConcept.ts";
 import { expect, test } from "@playwright/test";
 import { keepVisitRecord, overlaps, slotError } from "../backend/lib/booking.ts";
-import { getJoinWindowState, parseAppointmentNotes, serializeAppointmentNotes } from "../frontend/src/lib/appointmentAttendance.ts";
+import { cancelReasonFrom, getJoinWindowState, parseAppointmentNotes, serializeAppointmentNotes, withCancelReason } from "../frontend/src/lib/appointmentAttendance.ts";
+import { emergencyTriagePatient, triageAckKey } from "../frontend/src/lib/triageAlerts.ts";
 import { rateLimited } from "../backend/lib/rateLimit.ts";
 import { isGenuineHook } from "../backend/lib/hookSignature.ts";
 import { concernsFor, matchesFilter, specialtyArea } from "../frontend/src/lib/specialtyArea.ts";
@@ -244,4 +245,23 @@ test("the join check refuses completed and cancelled bookings even inside the jo
   expect(getJoinWindowState(scheduled, now, "completed").canJoin).toBe(false);
   expect(getJoinWindowState(scheduled, now, "cancelled").canJoin).toBe(false);
   expect(getJoinWindowState(scheduled, now, "confirmed").canJoin).toBe(true);
+});
+
+test("the doctor's cancel note is saved with the booking and read back for the patient", () => {
+  const stored = serializeAppointmentNotes("Consultation | Video consult", { patientJoinedAt: "2026-12-27T04:00:00Z" });
+  const saved = withCancelReason(stored, "Equipment fault, please rebook", "2026-12-27T03:00:00Z");
+  expect(cancelReasonFrom(saved)).toBe("Equipment fault, please rebook");
+  expect(parseAppointmentNotes(saved).cleanNotes).toBe("Consultation | Video consult");
+  expect(parseAppointmentNotes(saved).meta.patientJoinedAt).toBe("2026-12-27T04:00:00Z");
+  expect(cancelReasonFrom(null)).toBe("");
+});
+
+test("the triage card shows only emergency patients and stays hidden once acknowledged", () => {
+  const patient = (id, severity, bp) => ({ id, name: id, code: id, severity, bp });
+  const patients = [patient("ok1", "Optimal", "120/80"), patient("watch1", "Watch", "150/95"), patient("er1", "Attention", "190/120")];
+  expect(emergencyTriagePatient(patients, new Set())?.id).toBe("er1");
+  expect(emergencyTriagePatient([patient("ok1", "Optimal", "120/80")], new Set())).toBeNull();
+  expect(emergencyTriagePatient(patients, new Set([triageAckKey(patients[2])]))).toBeNull();
+  // A new emergency reading brings the card back even after an earlier acknowledgement.
+  expect(emergencyTriagePatient([patient("er1", "Attention", "200/130")], new Set([triageAckKey(patients[2])]))?.id).toBe("er1");
 });

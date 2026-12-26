@@ -40,6 +40,8 @@ export interface AppointmentAttendanceMeta {
   patientFeedbackPublic?: boolean;
   missedBy?: MissedByRole;
   doctorReason?: string;
+  cancelReason?: string;
+  cancelledAt?: string;
   doctorNotifiedAt?: string;
   patientReason?: string;
   patientNotifiedAt?: string;
@@ -442,4 +444,19 @@ export function evaluateAppointmentAttendance(input: {
     waitingStartedAt: meta.waitingStartedAt || null,
     minutesPastScheduled: minutesPast,
   };
+}
+
+/** Saves the doctor's reason for cancelling, keeping the rest of the booking note. */
+export function withCancelReason(
+  rawNotes: string | null | undefined,
+  reason: string,
+  cancelledAt: string
+): string {
+  const { cleanNotes, meta } = parseAppointmentNotes(rawNotes);
+  return serializeAppointmentNotes(cleanNotes, { ...meta, cancelReason: reason.trim(), cancelledAt });
+}
+
+/** The doctor's cancel reason, or "" when none was given. */
+export function cancelReasonFrom(rawNotes: string | null | undefined): string {
+  return (parseAppointmentNotes(rawNotes).meta.cancelReason || "").trim();
 }

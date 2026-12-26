@@ -180,6 +180,8 @@ export async function updateDoctorAppointment(payload: {
   appointmentId: string;
   status?: DoctorAppointmentStatus;
   notes?: string;
+  /** Shown to the patient when the status is "cancelled". */
+  cancelReason?: string;
 }): Promise<{ success: boolean; error?: string }> {
   const session = getSession();
   const token = await getAccessToken();

@@ -24,6 +24,7 @@ import {
   ClientCreditStatus,
 } from "@/lib/auth";
 import { getLatestHealthReport, type PatientHealthReport } from "@/lib/patientStore";
+import { formatJoinOpenTime, getJoinWindowState } from "@/lib/appointmentAttendance";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
@@ -79,6 +80,12 @@ export default function DashboardPage() {
   const [upcomingBookings, setUpcomingBookings] = useState<UpcomingAppointmentItem[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(true);
   const [activeVideoAppt, setActiveVideoAppt] = useState<UpcomingAppointmentItem | null>(null);
+  // Ticks so the join buttons switch on by themselves at the 5-minute mark.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 15000);
+    return () => window.clearInterval(id);
+  }, []);
   const [healthReport, setHealthReport] = useState<PatientHealthReport | null>(null);
   /** Only readings the patient actually saved; nothing is filled in. */
   const [liveVitals, setLiveVitals] = useState<{ bp?: string; bmi?: number; sleepHours?: number } | null>(null);
@@ -312,16 +319,29 @@ export default function DashboardPage() {
                               {isOnline ? t("opt.video") : t("dash.clinic")}
                             </span>
 
-                            {isOnline && (
-                              <button
-                                type="button"
-                                onClick={() => setActiveVideoAppt(appt)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E3202B] hover:bg-[#C8161F] text-white text-[11px] font-semibold transition-colors cursor-pointer"
-                              >
-                                <Video className="w-3 h-3" />
-                                <span>{t("dash.join")}</span>
-                              </button>
-                            )}
+                            {isOnline && (() => {
+                              // Enabled from 5 minutes before the scheduled time, same as the other join buttons.
+                              const joinWindow = getJoinWindowState(appt.scheduledAt, nowMs, appt.status);
+                              const opensAt = formatJoinOpenTime(appt.scheduledAt);
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={!joinWindow.canJoin}
+                                  onClick={() => {
+                                    if (joinWindow.canJoin) setActiveVideoAppt(appt);
+                                  }}
+                                  title={joinWindow.canJoin ? undefined : `Opens 5 minutes before (${opensAt})`}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                                    joinWindow.canJoin
+                                      ? "bg-[#E3202B] hover:bg-[#C8161F] text-white cursor-pointer"
+                                      : "bg-slate-200 text-slate-500 cursor-not-allowed"
+                                  }`}
+                                >
+                                  <Video className="w-3 h-3" />
+                                  <span>{joinWindow.canJoin ? t("dash.join") : `Opens ${opensAt}`}</span>
+                                </button>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

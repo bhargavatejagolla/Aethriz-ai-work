@@ -134,3 +134,32 @@ test("admin booking notes never show the hidden attendance record", async ({ pag
   await expect(page.getByRole("cell", { name: "Consultation | Video consult" }).first()).toBeVisible();
   await expect(page.locator("body")).not.toContainText("AETHRIZ_META");
 });
+
+test("the dashboard join button stays disabled until 5 minutes before the call", async ({ page }) => {
+  await page.request.patch("http://127.0.0.1:54321/rest/v1/appointments?id=eq.00000000-0000-4000-8000-000000000706", {
+    data: { appointment_date: new Date(Date.now() + 30 * 60 * 1000).toISOString(), status: "confirmed", type: "online", notes: "Follow-up" },
+  });
+  await open(page, "/dashboard", "patient");
+  const join = page.getByRole("button", { name: /^Opens / }).first();
+  await expect(join).toBeDisabled();
+});
+
+test("a doctor's cancel reason is saved on the booking", async ({ page }) => {
+  await open(page, "/doctor/appointments", "doctor");
+  await page.getByText("Test Patient 2").first().click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+  await page.getByLabel("Reason for cancelling (the patient will see this)").fill("Emergency case, please rebook");
+  await page.getByRole("button", { name: "Confirm cancel" }).click();
+  await expect(page.getByText(/Marked .* as cancelled/)).toBeVisible();
+  const rows = await (await page.request.get("http://127.0.0.1:54321/rest/v1/appointments?select=status,notes")).json();
+  expect(rows.some((r) => r.status === "cancelled" && String(r.notes).includes("Emergency case, please rebook"))).toBe(true);
+});
+
+test("acknowledging an emergency reading removes it from the doctor dashboard", async ({ page }) => {
+  await open(page, "/doctor-portal", "doctor");
+  await expect(page.getByRole("button", { name: "Acknowledge" })).toBeVisible();
+  await page.getByRole("button", { name: "Acknowledge" }).click();
+  await expect(page.getByText("No alerts right now")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("No alerts right now")).toBeVisible();
+});

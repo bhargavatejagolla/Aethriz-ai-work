@@ -39,6 +39,9 @@ import {
   updateDoctorSettings,
   type DoctorWorkspaceData,
 } from "@/lib/doctorWorkspace";
+import { emergencyTriagePatient, triageAckKey } from "@/lib/triageAlerts";
+
+const TRIAGE_ACK_STORAGE_KEY = "aethriz.triageAcks";
 
 type WorkspaceTab = "overview" | "patients" | "schedule";
 
@@ -89,7 +92,6 @@ export default function DoctorPortalPage() {
   const [patientSearch, setPatientSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState<"All" | "Attention" | "Watch" | "Optimal" | "Unknown">("All");
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
-  const [triageAcknowledged, setTriageAcknowledged] = useState(false);
   const [greeting, setGreeting] = useState("Welcome");
   const [dateLabel, setDateLabel] = useState("Today");
   const [doctorName, setDoctorName] = useState("Doctor");
@@ -177,15 +179,28 @@ export default function DoctorPortalPage() {
 
   const nextAppointment = upcomingAppointments[0] || null;
 
-  const flaggedPatients = useMemo(
-    () =>
-      consultPatients.filter(
-        (p) => p.severity === "Attention" || p.severity === "Watch"
-      ),
-    [consultPatients]
-  );
+  // Emergency readings the doctor has acknowledged. Saved on this device, per reading.
+  const [triageAcks, setTriageAcks] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(TRIAGE_ACK_STORAGE_KEY);
+      if (raw) setTriageAcks(new Set(JSON.parse(raw) as string[]));
+    } catch {
+      // ignore unreadable storage
+    }
+  }, []);
 
-  const topTriagePatient = flaggedPatients[0] || consultPatients[0] || null;
+  const topTriagePatient = emergencyTriagePatient(consultPatients, triageAcks);
+
+  const acknowledgeTriage = (patient: { id: string; bp: string }) => {
+    const next = new Set(triageAcks).add(triageAckKey(patient));
+    setTriageAcks(next);
+    try {
+      window.localStorage.setItem(TRIAGE_ACK_STORAGE_KEY, JSON.stringify([...next]));
+    } catch {
+      // storage full or blocked: the card still hides for this visit
+    }
+  };
 
   const filteredPatients = useMemo(() => {
     const q = patientSearch.trim().toLowerCase();
@@ -613,15 +628,10 @@ export default function DoctorPortalPage() {
                       <div className="flex items-center gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() => setTriageAcknowledged((v) => !v)}
-                          className={`flex-1 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                            triageAcknowledged
-                              ? "bg-emerald-600 text-white"
-                              : "bg-white text-[#1D1F22] hover:bg-slate-100"
-                          }`}
+                          onClick={() => acknowledgeTriage(topTriagePatient)}
+                          className="flex-1 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 bg-white text-[#1D1F22] hover:bg-slate-100"
                         >
-                          {triageAcknowledged && <Check className="w-3.5 h-3.5" />}
-                          <span>{triageAcknowledged ? "Acknowledged" : "Acknowledge"}</span>
+                          <span>Acknowledge</span>
                         </button>
                         <Link
                           href="/doctor/patients"

@@ -9,7 +9,7 @@ import PatientNavbar from "@/components/navigation/PatientNavbar";
 import PatientMissedConsultBanner from "@/components/appointments/PatientMissedConsultBanner";
 import ConsultationVideoRoom from "@/components/appointments/ConsultationVideoRoom";
 import DoctorFeedbackModal from "@/components/appointments/DoctorFeedbackModal";
-import { getJoinWindowState, JOIN_EARLY_MINUTES, parseAppointmentNotes, parseSlotLabel, sortSlotLabels } from "@/lib/appointmentAttendance";
+import { cancelReasonFrom, getJoinWindowState, JOIN_EARLY_MINUTES, parseAppointmentNotes, parseSlotLabel, sortSlotLabels } from "@/lib/appointmentAttendance";
 import { getSession, getAuthHeaders, UserProfile } from "@/lib/auth";
 import {
   getLatestHealthReport,
@@ -560,6 +560,11 @@ function BookingPageContent() {
                             {parseAppointmentNotes(b.notes).cleanNotes && (
                               <p className="text-[11px] text-[#475569] line-clamp-2">
                                 {parseAppointmentNotes(b.notes).cleanNotes}
+                              </p>
+                            )}
+                            {b.status === "cancelled" && cancelReasonFrom(b.notes) && (
+                              <p className="text-[11px] font-medium text-[#C8161F]">
+                                Doctor&apos;s note: {cancelReasonFrom(b.notes)}
                               </p>
                             )}
                             {b.type !== "offline" && b.status !== "cancelled" && b.status !== "completed" && (() => {

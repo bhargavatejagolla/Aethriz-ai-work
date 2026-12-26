@@ -7,6 +7,7 @@ import {
   parseAppointmentNotes,
   serializeAppointmentNotes,
   shouldAutoMarkRescheduled,
+  withCancelReason,
   RESCHEDULED_NOTIFICATION_MESSAGE,
 } from "@/lib/appointmentAttendance";
 import { processDueWaitingAlerts } from "@backend/lib/consultationNotifications";
@@ -520,6 +521,8 @@ export async function PATCH(req: NextRequest) {
     const appointmentId = typeof body.appointmentId === "string" ? body.appointmentId.trim() : "";
     const status = typeof body.status === "string" ? body.status.trim() : undefined;
     const notes = typeof body.notes === "string" ? body.notes : undefined;
+    const cancelReason =
+      status === "cancelled" && typeof body.cancelReason === "string" ? body.cancelReason.trim() : "";
     const explicitUserId = typeof body.userId === "string" ? body.userId.trim() : "";
 
     if (!appointmentId) {
@@ -555,7 +558,7 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    if (typeof updates.notes === "string") {
+    if (typeof notes === "string" || cancelReason) {
       const { data: current, error: readErr } = await supabaseAdmin
         .from("appointments")
         .select("notes")
@@ -565,7 +568,17 @@ export async function PATCH(req: NextRequest) {
       if (readErr) {
         return NextResponse.json({ success: false, error: "Unable to save notes. Please try again." }, { status: 500 });
       }
-      updates.notes = keepVisitRecord(current?.notes ?? null, updates.notes);
+      if (typeof notes === "string") {
+        updates.notes = keepVisitRecord(current?.notes ?? null, notes);
+      }
+      if (cancelReason) {
+        // The patient reads this on their booking page, so it is kept with the booking note.
+        updates.notes = withCancelReason(
+          (updates.notes as string | undefined) ?? current?.notes ?? null,
+          cancelReason,
+          new Date().toISOString()
+        );
+      }
     }
 
     const { data: updated, error } = await supabaseAdmin

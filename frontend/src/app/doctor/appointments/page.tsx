@@ -159,6 +159,8 @@ export default function DoctorAppointmentsPage() {
   const [actionBanner, setActionBanner] = useState<string | null>(null);
   const [bannerIsError, setBannerIsError] = useState(false);
   const [showRecordsModal, setShowRecordsModal] = useState(false);
+  // Reason typed before cancelling; null means the cancel box is closed.
+  const [cancelDraft, setCancelDraft] = useState<string | null>(null);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [rescheduleDayOffset, setRescheduleDayOffset] = useState(0);
   const [rescheduleSlotIdx, setRescheduleSlotIdx] = useState(0);
@@ -316,16 +318,22 @@ export default function DoctorAppointmentsPage() {
     }
   };
 
-  const handleStatusChange = async (apt: WorkspaceAppointment, status: DoctorAppointmentStatus) => {
+  const handleStatusChange = async (
+    apt: WorkspaceAppointment,
+    status: DoctorAppointmentStatus,
+    cancelReason?: string
+  ) => {
     setIsSaving(true);
     const res = await updateDoctorAppointment({
       appointmentId: apt.id,
       status,
       ...(currentApt?.id === apt.id ? { notes: clinicalNotes } : {}),
+      ...(status === "cancelled" && cancelReason ? { cancelReason } : {}),
     });
     setIsSaving(false);
     if (res.success) {
       triggerBanner(`Marked ${apt.patient.name} as ${status}.`);
+      setCancelDraft(null);
       setCallTargetApt(null);
       await loadWorkspace();
     } else {
@@ -1107,25 +1115,63 @@ export default function DoctorAppointmentsPage() {
 
               {/* Drawer Footer Status Actions */}
               {currentApt.status !== "completed" && (
-                <div className="px-6 py-4 border-t border-slate-100 bg-[#FAFBFD] flex items-center gap-2.5 flex-shrink-0">
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => void handleStatusChange(currentApt, "completed")}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    Mark Completed
-                  </button>
-                  {currentApt.status !== "cancelled" && (
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={() => void handleStatusChange(currentApt, "cancelled")}
-                      className="px-5 py-2.5 rounded-full bg-white hover:bg-rose-50 text-[#C8161F] border border-rose-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
+                <div className="px-6 py-4 border-t border-slate-100 bg-[#FAFBFD] flex flex-col gap-2.5 flex-shrink-0">
+                  {cancelDraft !== null && (
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-[#1D1F22]" htmlFor="cancel-reason">
+                        Reason for cancelling (the patient will see this)
+                      </label>
+                      <textarea
+                        id="cancel-reason"
+                        value={cancelDraft}
+                        onChange={(e) => setCancelDraft(e.target.value)}
+                        rows={3}
+                        maxLength={500}
+                        placeholder="For example: emergency case, please book another time."
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                      />
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          disabled={isSaving || cancelDraft.trim().length === 0}
+                          onClick={() => void handleStatusChange(currentApt, "cancelled", cancelDraft.trim())}
+                          className="flex-1 py-2.5 rounded-full bg-[#C8161F] hover:bg-[#A8121A] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          Confirm cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => setCancelDraft(null)}
+                          className="px-5 py-2.5 rounded-full bg-white text-[#1D1F22] border border-slate-200 text-xs font-semibold cursor-pointer"
+                        >
+                          Back
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {cancelDraft === null && (
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => void handleStatusChange(currentApt, "completed")}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        Mark Completed
+                      </button>
+                      {currentApt.status !== "cancelled" && (
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => setCancelDraft("")}
+                          className="px-5 py-2.5 rounded-full bg-white hover:bg-rose-50 text-[#C8161F] border border-rose-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
