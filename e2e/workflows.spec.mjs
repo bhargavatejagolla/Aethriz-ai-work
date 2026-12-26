@@ -138,13 +138,17 @@ test("patient reads an article in a dialog", async ({ page }) => {
 test("doctor navigation fits and every control works", async ({ page }) => {
   await open(page, "/doctor-portal", "doctor");
   const bell = page.getByRole("button", { name: /Notifications/ });
-  for (const control of [bell, page.getByRole("button", { name: "Sign out" }), page.getByRole("link", { name: "Profile" }).first()]) await expect(control).toBeInViewport({ ratio: 1 });
+  const toggle = page.getByRole("button", { name: "Toggle navigation menu" });
+  for (const control of [bell, toggle, page.getByRole("link", { name: "Profile" }).first()]) await expect(control).toBeInViewport({ ratio: 1 });
   await bell.click();
   const panel = page.getByText("Clinical Alerts");
   await expect(panel).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  await page.getByRole("navigation", { name: "Doctor sections" }).getByRole("link", { name: "Articles" }).click();
+  await toggle.click();
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport();
+  await menu.getByRole("link", { name: "Articles" }).click();
   await expect(page).toHaveURL(/\/doctor\/articles/);
 });
 

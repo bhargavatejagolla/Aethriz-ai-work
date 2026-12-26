@@ -134,7 +134,7 @@ export default function NotificationBell({ role }: { role: "doctor" | "patient" 
 
   return (
     <>
-      <div ref={wrapRef} className="relative">
+      <div ref={wrapRef} className="sm:relative">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -151,7 +151,7 @@ export default function NotificationBell({ role }: { role: "doctor" | "patient" 
         </button>
 
         {open && (
-          <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-96 max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 z-50 text-xs">
+          <div className="absolute inset-x-2 sm:left-auto sm:right-0 top-full mt-2 sm:w-96 sm:max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 z-50 text-xs">
             <div className="flex items-center justify-between pb-2.5 px-1 border-b border-slate-100">
               <span className="font-bold text-[#1D1F22]">
                 {role === "doctor" ? "Clinical Alerts" : "Notifications"}

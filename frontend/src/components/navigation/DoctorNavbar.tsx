@@ -76,6 +76,9 @@ export default function DoctorNavbar({ activeTab }: Props) {
   const [showNotifications, setShowNotifications] = useState(false);
   const notificationsRef = useRef<HTMLDivElement>(null);
   useDismiss(showNotifications, () => setShowNotifications(false), notificationsRef);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  useDismiss(mobileMenuOpen, () => setMobileMenuOpen(false), headerRef);
   const [session, setSession] = useState<UserProfile | null>(null);
   const [doctorProfile, setDoctorProfile] = useState<DoctorRecord | null>(null);
   const [verificationState, setVerificationState] = useState<
@@ -299,10 +302,10 @@ export default function DoctorNavbar({ activeTab }: Props) {
   ];
 
   return (
-    <header className="nav-sticky nav-shell z-40 w-full">
+    <header ref={headerRef} className="nav-sticky nav-shell z-40 w-full max-lg:!top-0 max-lg:!px-0">
       <nav
         aria-label="Doctor Navigation"
-        className="relative max-w-[960px] mx-auto p-1.5 sm:p-2 pl-3 sm:pl-5 flex items-center justify-between gap-2 sm:gap-3 rounded-full border border-slate-200/80 bg-white shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[960px] mx-auto flex items-center justify-between gap-2 sm:gap-3 bg-white border-slate-200/80 max-lg:max-w-none max-lg:border-b max-lg:pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] max-lg:pb-2 max-lg:pl-4 max-lg:pr-2 sm:max-lg:px-6 lg:p-2 lg:pl-5 lg:rounded-full lg:border lg:shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Left: Brand Logo */}
         <div className="flex items-center gap-2.5 flex-shrink-0">
@@ -367,17 +370,17 @@ export default function DoctorNavbar({ activeTab }: Props) {
           <Link
             href={profileHref}
             title={`${docDisplayName} · ${specialty}`}
-            className="tap relative inline-flex items-center justify-center gap-1.5 px-1 sm:pr-2.5 py-1 rounded-full bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200/70 transition-colors cursor-pointer flex-shrink-0"
+            className="tap relative inline-flex items-center justify-center gap-1.5 max-sm:w-10 max-sm:h-10 sm:px-1 sm:pr-2.5 sm:py-1 rounded-full sm:bg-rose-50/70 sm:hover:bg-rose-100/70 sm:border border-rose-200/70 transition-colors cursor-pointer flex-shrink-0"
           >
             {navAvatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={navAvatar}
                 alt={docDisplayName}
-                className="w-6 h-6 rounded-full object-cover shadow-2xs flex-shrink-0"
+                className="w-8 h-8 sm:w-6 sm:h-6 rounded-full object-cover shadow-2xs flex-shrink-0"
               />
             ) : (
-              <span aria-hidden="true" className="w-6 h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[11px] shadow-2xs">
+              <span aria-hidden="true" className="w-8 h-8 sm:w-6 sm:h-6 rounded-full bg-[#E3202B] text-white flex items-center justify-center font-bold text-[11px] shadow-2xs">
                 {initials}
               </span>
             )}
@@ -393,41 +396,62 @@ export default function DoctorNavbar({ activeTab }: Props) {
             onClick={handleLogout}
             title="Sign out of doctor portal"
             aria-label="Sign out"
-            className="tap inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-xs font-semibold text-[#C8161F] shadow-2xs transition-all cursor-pointer flex-shrink-0"
+            className="tap hidden sm:inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-xs font-semibold text-[#C8161F] shadow-2xs transition-all cursor-pointer flex-shrink-0"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
             </svg>
             <span className="hidden md:inline">Logout</span>
           </button>
+
+          {/* Mobile & Tablet Menu Button */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
+            className="lg:hidden w-10 h-10 rounded-full flex items-center justify-center text-[#1D1F22] hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d={mobileMenuOpen ? "M18 6L6 18M6 6l12 12" : "M4 7h16M4 12h16M4 17h16"} />
+            </svg>
+          </button>
         </div>
       </nav>
 
-      {/* Mobile & Tablet Horizontal Scrollable Navigation Strip */}
-      <nav aria-label="Doctor sections" className="lg:hidden max-w-[900px] mx-auto mt-2 overflow-x-auto no-scrollbar rounded-full">
-        <div className="flex w-max min-w-full sm:min-w-0 items-center gap-1 p-1 rounded-full bg-white/95 border border-slate-200/80 shadow-xs text-xs font-medium text-[#545B61] whitespace-nowrap">
-          {(
-            [
-              { tab: "dashboard", href: "/doctor-portal", label: "Dashboard" },
-              { tab: "patients", href: "/doctor/patients", label: "Patients" },
-              { tab: "appointments", href: "/doctor/appointments", label: "Appointments" },
-              { tab: "articles", href: "/doctor/articles", label: "Articles" },
-            ] as const
-          ).map((item) => (
+      {/* Mobile & Tablet Dropdown Menu, the same as the patient side */}
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Menu"
+          className="lg:hidden absolute inset-x-3 sm:inset-x-6 top-full max-w-[900px] mx-auto mt-2 p-3 rounded-3xl bg-white border border-slate-200/80 shadow-xl flex flex-col gap-1.5 text-sm max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain"
+        >
+          {navItems.map((item) => (
             <Link
-              key={item.tab}
+              key={item.href}
               href={item.href}
+              onClick={() => setMobileMenuOpen(false)}
               aria-current={activeTab === item.tab ? "page" : undefined}
-              className={`tap flex-1 inline-flex items-center justify-center px-1.5 min-[360px]:px-2.5 sm:px-3 max-[359px]:text-[11px] py-1.5 rounded-full transition-all ${activeTab === item.tab
+              className={`tap px-4 py-2.5 rounded-2xl font-medium transition-colors flex items-center justify-between ${
+                activeTab === item.tab
                   ? "bg-[#1D1F22] text-white font-semibold"
-                  : "hover:text-[#1D1F22] hover:bg-slate-100"
-                }`}
+                  : "bg-slate-50/80 text-[#1D1F22] hover:bg-slate-100"
+              }`}
             >
-              {item.label}
+              <span>{item.label}</span>
+              {activeTab === item.tab && <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />}
             </Link>
           ))}
-        </div>
-      </nav>
+          <div className="mt-1 pt-2 border-t border-slate-100 flex items-center justify-end px-1">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-3.5 py-1.5 rounded-full bg-red-50 text-[#C8161F] text-xs font-semibold hover:bg-red-100 transition-colors cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        </nav>
+      )}
     </header>
   );
 }
