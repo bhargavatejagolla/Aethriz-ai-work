@@ -260,7 +260,11 @@ test("the picker works with the keyboard and says what is a draft", async ({ pag
   const select = picker(page);
   await expect(select).toHaveAccessibleName("Choose language");
   await select.focus();
+  // Open the menu, move to the next language, choose it. Arrowing alone does not switch the page.
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(documentLanguage(page)).toHaveAttribute("lang", "en");
+  await page.keyboard.press("Enter");
   await expect(documentLanguage(page)).toHaveAttribute("lang", "hi");
   await expect(page.getByTestId("language-notice")).toContainText(wording("hi")("lang.draft_note"));
 });

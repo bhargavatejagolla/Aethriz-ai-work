@@ -757,6 +757,9 @@ export default function HealthLifestylePanel() {
             placeholder={t("an.symptoms_ph")}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#DC2626] resize-y"
           />
+          <div className="mt-2 empty:hidden">
+            <UrgentWarnings symptoms={moreHealthDetails} />
+          </div>
         </div>
 
         <div className="md:col-span-3">
@@ -897,6 +900,8 @@ export default function HealthLifestylePanel() {
             transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
             className="pt-7 border-t border-slate-100 space-y-6"
           >
+            <UrgentWarnings sys={systolicBp} dia={diastolicBp} symptoms={result.symptoms} />
+
             {/* Editorial Report Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
@@ -919,9 +924,6 @@ export default function HealthLifestylePanel() {
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{t("an.followup")}</span>
                 </button>
-                <div className="w-full">
-                  <UrgentWarnings sys={systolicBp} dia={diastolicBp} />
-                </div>
                 {needsDoctorCheck && (
                   <Link
                     href="/doctors"

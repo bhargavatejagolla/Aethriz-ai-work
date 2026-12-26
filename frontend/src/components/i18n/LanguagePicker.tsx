@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import { Languages } from "lucide-react";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import { getLanguageOptionLabel, isWebsiteLanguage, SUPPORTED_LANGUAGES } from "@/lib/language";
@@ -17,7 +17,7 @@ export default function LanguagePicker({ className = "", compact = false }: { cl
 
   return (
     <div
-      className={`relative inline-flex items-center min-w-0 ${
+      className={`lang-picker relative inline-flex items-center min-w-0 ${
         compact
           ? "h-9 w-9 flex-shrink-0 justify-center rounded-full border border-slate-300 bg-white focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#C8161F]"
           : ""
@@ -41,8 +41,8 @@ export default function LanguagePicker({ className = "", compact = false }: { cl
             : "min-h-11 w-full min-w-0 cursor-pointer truncate rounded-full border border-slate-300 bg-white pl-8 pr-2 text-xs font-semibold text-[#1D1F22] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8161F]"
         }
       >
-        {options.map((l) => (
-          <option key={l.code} value={l.code} lang={l.code}>
+        {options.map((l, i) => (
+          <option key={l.code} value={l.code} lang={l.code} style={{ "--i": i } as CSSProperties}>
             {getLanguageOptionLabel(l)}
           </option>
         ))}

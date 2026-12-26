@@ -5,13 +5,19 @@
 export type Severity = "Attention" | "Watch" | "Optimal" | "Unknown";
 
 const EMERGENCY = [
-  /chest (pain|pressure|tightness)|crushing.{0,20}chest|heart attack/i,
+  // Chest or heart pain, in either word order: "chest is paining", "pain in my heart".
+  /\b(chest|heart)( is| was| feels?)? ?(pain|hurt|ache|aching|pressure|tight|discomfort|heaviness)/i,
+  /\b(pain|paining|pressure|tightness|discomfort|heaviness|ache)s?\s+(in|on|around|near)\s+(my |the )?(chest|heart)\b/i,
+  /crushing.{0,20}chest|heart attack/i,
   /(can ?not|can'?t|unable to|struggling to|difficulty|trouble) breath|short(ness)? of breath|not breathing|choking/i,
   /(face|mouth).{0,15}droop|slurred speech|speech is slurred|\bstroke\b|sudden (weakness|numbness)/i,
   /suicid|kill (myself|my self)|end my life|want to die|self[- ]?harm/i,
   /(heavy|severe|uncontrolled) bleeding|bleeding (heavily|badly)|bleeding.{0,30}(not|won'?t) stop/i,
   /unconscious|not responding|passed out|seizure|overdose|poisoned|anaphyla/i,
   /सीने में दर्द|सांस नहीं|आत्महत्या|बेहोश/,
+  // Chest and heart pain in the website's other languages. Needs review by native speakers.
+  /(छाती|दिल) में दर्द|বুকে ব্যথা|হার্টে ব্যথা|छातीत (दुख|वेदना)/,
+  /(ఛాతీ|గుండె)(లో)? ?నొప్పి|(நெஞ்சு|நெஞ்சில்|மார்பு|இதய) வலி|છાતીમાં (દુઃ?ખ|દર્દ)/,
 ];
 
 export const EMERGENCY_REPLY =
@@ -31,8 +37,9 @@ export function parseBp(value: unknown): { sys: number; dia: number } | null {
   return inRange(sys, 50, 300) && inRange(dia, 30, 200) && sys > dia ? { sys, dia } : null;
 }
 
-export function urgentWarnings({ sys, dia, sugar }: { sys?: number; dia?: number; sugar?: number }): string[] {
+export function urgentWarnings({ sys, dia, sugar, symptoms }: { sys?: number; dia?: number; sugar?: number; symptoms?: string }): string[] {
   const warnings: string[] = [];
+  if (symptoms && isEmergencyMessage(symptoms)) warnings.push(EMERGENCY_REPLY);
   if ((sys && sys >= 180) || (dia && dia >= 120)) {
     warnings.push("Your blood pressure is dangerously high. Rest and measure again in 5 minutes. If it is still this high, or you have chest pain, breathlessness, weakness or vision changes, call 112.");
   } else if ((sys && sys < 90) || (dia && dia < 60)) {

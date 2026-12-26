@@ -160,3 +160,32 @@ test("two sides writing the video signal at once both survive", async () => {
   await updateWithRetry(read, (value) => [...value, "patient"], write);
   expect(row.value).toEqual(["doctor", "patient"]);
 });
+
+test("heart and chest pain is an emergency however it is worded", () => {
+  for (const text of [
+    "i am getting some pain in heart",
+    "pain in my chest",
+    "my chest hurts",
+    "chest is paining since morning",
+    "heart pain",
+    "pressure on the chest",
+    "छाती में दर्द",
+    "दिल में दर्द है",
+    "বুকে ব্যথা করছে",
+    "छातीत दुखत आहे",
+    "ఛాతీలో నొప్పి",
+    "గుండె నొప్పి",
+    "நெஞ்சு வலி",
+    "છાતીમાં દુખાવો",
+  ]) {
+    expect(isEmergencyMessage(text), text).toBe(true);
+  }
+  for (const text of ["heartburn after spicy food", "how do I keep my heart healthy", "my heart rate is 72", "a chest workout plan"]) {
+    expect(isEmergencyMessage(text), text).toBe(false);
+  }
+});
+
+test("a reported emergency symptom gets an urgent warning even with normal readings", () => {
+  expect(urgentWarnings({ sys: 118, dia: 76, symptoms: "pain in heart" }).join(" ")).toContain("112");
+  expect(urgentWarnings({ symptoms: "mild headache after work" })).toEqual([]);
+});
