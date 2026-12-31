@@ -96,6 +96,8 @@ test.describe("AI routes", () => {
   /** Answers Gemini requests from `replies` (the last one repeats) and lets everything else through. */
   test.beforeEach(() => {
     Object.assign(process.env, E2E_ENV, { GEMINI_API_KEY: "e2e-not-a-real-key" });
+    // Rate limits are counted in memory. Start each test with none, or one account runs out after two languages.
+    globalThis.__aethrizHits?.clear();
     replies = [];
     prompts = [];
     globalThis.fetch = async (input, init) => {

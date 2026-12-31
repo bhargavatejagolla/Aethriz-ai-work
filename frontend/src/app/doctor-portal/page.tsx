@@ -13,7 +13,6 @@ import {
   Clock,
   FileText,
   ArrowRight,
-  Check,
   Plus,
   Sparkles,
   Stethoscope,

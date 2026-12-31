@@ -23,7 +23,6 @@ import {
   type EvaluatedAttendance,
 } from "@/lib/appointmentAttendance";
 import { useI18n } from "@/lib/i18n/I18nProvider";
-import SafetyText from "@/components/i18n/SafetyText";
 
 export interface PatientApptItem {
   id: string;
