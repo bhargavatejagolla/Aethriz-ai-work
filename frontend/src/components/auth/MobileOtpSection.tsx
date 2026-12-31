@@ -17,6 +17,8 @@ interface MobileOtpSectionProps {
   totalSteps?: number;
   onResendOtp?: () => Promise<void>;
   statusMessage?: string;
+  /** "h1" where this step is the page's own main heading. */
+  headingAs?: "h1" | "h2";
 }
 
 export default function MobileOtpSection({
@@ -32,6 +34,7 @@ export default function MobileOtpSection({
   totalSteps = 4,
   onResendOtp,
   statusMessage,
+  headingAs: Heading = "h2",
 }: MobileOtpSectionProps) {
   const { t, te } = useI18n();
   const [countdown, setCountdown] = useState(30);
@@ -75,12 +78,12 @@ export default function MobileOtpSection({
         <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
           {t("reg.step", { n: stepNumber, total: totalSteps })} · {t("otp.sms")}
         </span>
-        <h2
+        <Heading
           className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
           style={{ fontFamily: "'Inter Tight', sans-serif" }}
         >
           {t("otp.verify_title")}
-        </h2>
+        </Heading>
         <p className="text-sm text-[#586577]">
           {t("otp.lead")}
         </p>

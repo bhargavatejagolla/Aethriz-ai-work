@@ -1,15 +1,35 @@
-import { clientIp, rateLimited } from "@backend/lib/rateLimit";
+import { guestLimited } from "@backend/lib/rateLimit";
+import { readForm, textFieldsError } from "@backend/lib/fieldChecks";
+import { isPersonName, PERSON_NAME_ERROR } from "@/lib/nameRule";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { isValidEmail, sanitizeMultilineText, stripControlChars } from "@backend/lib/security";
 
+/** Returns why an application is too thin to review, or null when it can be saved. */
+function applicationError(a: Record<"fullName" | "phone" | "licenseNo" | "hospitalAffiliation" | "yearsExperience" | "statement", string>): string | null {
+  if (!isPersonName(a.fullName)) return PERSON_NAME_ERROR;
+  if (a.phone && (!/^\+?[\d\s().-]{7,25}$/.test(a.phone) || a.phone.replace(/\D/g, "").length > 15)) return "Please enter a valid phone number.";
+  if (a.licenseNo.length < 4 || !/\d/.test(a.licenseNo)) return "Please enter your registration number.";
+  if ((a.hospitalAffiliation.match(/\p{L}/gu)?.length ?? 0) < 3) return "Please enter your hospital or institution.";
+  if (a.yearsExperience && !(Number(a.yearsExperience) >= 0 && Number(a.yearsExperience) <= 70)) return "Years of experience must be between 0 and 70.";
+  if (a.statement.length < 20) return "Please tell us about your experience in at least 20 characters.";
+  return null;
+}
+
 export async function POST(req: NextRequest) {
-  if (rateLimited(`join:${clientIp(req)}`, 3, 10 * 60_000)) {
+  if (guestLimited("join", req, 3, 30, 10 * 60_000)) {
     return NextResponse.json({ success: false, error: "Too many applications. Please try again later." }, { status: 429 });
   }
 
   try {
-    const body = await req.json();
+    const body = await readForm(req);
+    const badFields = body
+      ? textFieldsError(body, { fullName: 120, email: 254, phone: 30, role: 120, licenseNo: 80, hospitalAffiliation: 200, yearsExperience: 20, cvFileName: 200, statement: 4000 })
+      : "The form could not be read.";
+    if (!body || badFields) {
+      return NextResponse.json({ success: false, error: badFields }, { status: 400 });
+    }
+
     const fullName = stripControlChars(body?.fullName, 120);
     const email = stripControlChars(body?.email, 254).toLowerCase();
     const phone = stripControlChars(body?.phone, 30);
@@ -33,6 +53,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const junk = applicationError({ fullName, phone, licenseNo, hospitalAffiliation, yearsExperience, statement });
+    if (junk) return NextResponse.json({ success: false, error: junk }, { status: 400 });
 
     const supabaseAdmin = getSupabaseAdminClient();
     const { data, error } = await supabaseAdmin

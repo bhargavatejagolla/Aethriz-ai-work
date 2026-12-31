@@ -37,6 +37,7 @@ import {
   parseAppointmentNotes,
   parseSlotLabel,
   sortSlotLabels,
+  visitNotesFrom,
 } from "@/lib/appointmentAttendance";
 import { getAuthHeaders, getSession } from "@/lib/auth";
 import {
@@ -276,13 +277,20 @@ export default function DoctorAppointmentsPage() {
 
   const openDrawer = (apt: WorkspaceAppointment) => {
     setDrawerAptId(apt.id);
-    setClinicalNotes(parseAppointmentNotes(apt.notes).cleanNotes);
+    setCancelDraft(null);
+    setClinicalNotes(visitNotesFrom(apt.notes));
     setCopilotDismissed(false);
     setNotesAdded(false);
   };
 
+  /** Declining asks for a reason, which the drawer already collects for a cancellation. */
+  const declineRequest = (apt: WorkspaceAppointment) => {
+    openDrawer(apt);
+    setCancelDraft("");
+  };
+
   const closeDrawer = () => {
-    const unsaved = currentApt && clinicalNotes !== parseAppointmentNotes(currentApt.notes).cleanNotes;
+    const unsaved = currentApt && clinicalNotes !== visitNotesFrom(currentApt.notes);
     if (unsaved && !window.confirm("Discard the notes you have not saved?")) return;
     setDrawerAptId(null);
   };
@@ -686,6 +694,28 @@ export default function DoctorAppointmentsPage() {
                                   </button>
                                 </>
                               )}
+
+                            {apt.status === "pending" && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => void handleStatusChange(apt, "confirmed")}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>Confirm</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() => declineRequest(apt)}
+                                  className="inline-flex items-center px-3.5 py-2 rounded-full bg-white hover:bg-rose-50 border border-rose-200 text-[#C8161F] text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  Decline
+                                </button>
+                              </>
+                            )}
 
                             <button
                               type="button"
@@ -1100,6 +1130,7 @@ export default function DoctorAppointmentsPage() {
                         </div>
                         <textarea
                           aria-label="Visit notes"
+                          maxLength={5000}
                           value={clinicalNotes}
                           onChange={(e) => setClinicalNotes(e.target.value)}
                           placeholder="Write visit notes, guidance, or follow-up instructions…"
@@ -1114,7 +1145,7 @@ export default function DoctorAppointmentsPage() {
               </div>
 
               {/* Drawer Footer Status Actions */}
-              {currentApt.status !== "completed" && (
+              {currentApt.status !== "completed" && currentApt.status !== "cancelled" && (
                 <div className="px-6 py-4 border-t border-slate-100 bg-[#FAFBFD] flex flex-col gap-2.5 flex-shrink-0">
                   {cancelDraft !== null && (
                     <div className="space-y-2">
@@ -1150,27 +1181,39 @@ export default function DoctorAppointmentsPage() {
                       </div>
                     </div>
                   )}
+                  {cancelDraft === null && currentApt.status === "pending" && (
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => void handleStatusChange(currentApt, "confirmed")}
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      Confirm booking
+                    </button>
+                  )}
                   {cancelDraft === null && (
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        disabled={isSaving}
-                        onClick={() => void handleStatusChange(currentApt, "completed")}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        Mark Completed
-                      </button>
-                      {currentApt.status !== "cancelled" && (
+                    <div className="flex items-center justify-end gap-2.5">
+                      {/* A visit cannot be finished before it starts. */}
+                      {new Date(currentApt.appointmentDate).getTime() <= nowMs + 5 * 60_000 && (
                         <button
                           type="button"
                           disabled={isSaving}
-                          onClick={() => setCancelDraft("")}
-                          className="px-5 py-2.5 rounded-full bg-white hover:bg-rose-50 text-[#C8161F] border border-rose-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          onClick={() => void handleStatusChange(currentApt, "completed")}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                         >
-                          Cancel
+                          <Check className="w-3.5 h-3.5" />
+                          Mark Completed
                         </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => setCancelDraft("")}
+                        className="px-5 py-2.5 rounded-full bg-white hover:bg-rose-50 text-[#C8161F] border border-rose-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
                     </div>
                   )}
                 </div>

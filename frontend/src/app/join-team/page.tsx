@@ -102,6 +102,7 @@ export default function JoinTeamPage() {
                   <input id="join-team-physician-full-name"
                     type="text"
                     required
+                    maxLength={120}
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     placeholder="e.g. Dr. Sarah Lin, MD, FACC"
@@ -154,6 +155,8 @@ export default function JoinTeamPage() {
                   <input id="join-team-npi-mci-registration-num"
                     type="text"
                     required
+                    minLength={4}
+                    maxLength={80}
                     value={formData.licenseNo}
                     onChange={(e) => setFormData({ ...formData, licenseNo: e.target.value })}
                     placeholder="e.g. NPI: 1849204918 or MCI-49201"
@@ -172,6 +175,8 @@ export default function JoinTeamPage() {
                   <input id="join-team-primary-hospital-academi"
                     type="text"
                     required
+                    minLength={3}
+                    maxLength={200}
                     value={formData.hospitalAffiliation}
                     onChange={(e) => setFormData({ ...formData, hospitalAffiliation: e.target.value })}
                     placeholder="e.g. Stanford Medicine / Apollo Hospitals"
@@ -186,6 +191,8 @@ export default function JoinTeamPage() {
                   </label>
                   <input id="join-team-years-of-post-residency-"
                     type="number"
+                    min={0}
+                    max={70}
                     value={formData.yearsExperience}
                     onChange={(e) => setFormData({ ...formData, yearsExperience: e.target.value })}
                     suppressHydrationWarning
@@ -202,6 +209,8 @@ export default function JoinTeamPage() {
                 <textarea id="join-team-clinical-expertise-bio-a"
                   rows={4}
                   required
+                  minLength={20}
+                  maxLength={4000}
                   value={formData.statement}
                   onChange={(e) => setFormData({ ...formData, statement: e.target.value })}
                   placeholder="Detail your clinical sub-specialties, research publications, or tele-health consulting experience..."

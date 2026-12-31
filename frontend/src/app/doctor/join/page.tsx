@@ -1,5 +1,7 @@
 "use client";
 
+import { isPersonName, PERSON_NAME_ERROR } from "@/lib/nameRule";
+import { isAcceptablePassword } from "@/lib/passwordRule";
 import React, { useState } from "react";
 import HomeNavbar from "@/components/navigation/HomeNavbar";
 import MobileOtpSection from "@/components/auth/MobileOtpSection";
@@ -113,7 +115,7 @@ export default function DoctorJoinPage() {
   const isDetailsReady =
     Boolean(fullName.trim()) &&
     Boolean(email.trim()) &&
-    password.length >= 6 &&
+    isAcceptablePassword(password) &&
     Boolean(regNo.trim()) &&
     Boolean(qualification.trim()) &&
     Boolean(hospital.trim()) &&
@@ -129,8 +131,12 @@ export default function DoctorJoinPage() {
       setErrorMsg("Please enter your full name and valid email address.");
       return;
     }
-    if (password.length < 6) {
-      setErrorMsg("Please create a portal password of at least 6 characters.");
+    if (!isPersonName(fullName)) {
+      setErrorMsg(PERSON_NAME_ERROR);
+      return;
+    }
+    if (!isAcceptablePassword(password)) {
+      setErrorMsg("Create a portal password of 8+ characters with a number and a symbol.");
       return;
     }
     if (!regNo.trim() || !qualification.trim() || !hospital.trim() || !experience) {
@@ -596,13 +602,13 @@ export default function DoctorJoinPage() {
 
                 <div className="space-y-1.5">
                   <label htmlFor="doctor-join-portal-password" className="block text-xs font-semibold text-[#1D1F22]">
-                    Portal password (6+ characters)
+                    Portal password (8+ characters, a number and a symbol)
                   </label>
                   <div className="relative">
                     <input id="doctor-join-portal-password"
                       type={showPassword ? "text" : "password"}
                       required
-                      minLength={6}
+                      minLength={8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Create a strong password"

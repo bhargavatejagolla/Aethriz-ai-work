@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { createServerSideClient } from "@backend/lib/supabase/server";
+import { isSuspendedStatus } from "@/lib/accountStatus";
 
 export type SupabaseAdminClient = ReturnType<typeof getSupabaseAdminClient>;
 
@@ -32,7 +33,7 @@ export function extractBearerToken(req: NextRequest): string {
 /** True when an administrator has suspended the account. */
 async function isSuspended(supabaseAdmin: SupabaseAdminClient, userId: string): Promise<boolean> {
   const { data } = await supabaseAdmin.from("users").select("status").eq("id", userId).maybeSingle();
-  return ["suspended", "banned", "blocked", "inactive"].includes(String(data?.status ?? "").toLowerCase());
+  return isSuspendedStatus(data?.status);
 }
 
 const suspended = () => ({

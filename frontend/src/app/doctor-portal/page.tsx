@@ -38,10 +38,10 @@ import {
   fetchDoctorWorkspace,
   updateDoctorSettings,
   type DoctorWorkspaceData,
+  fetchTriageAcks,
+  saveTriageAck,
 } from "@/lib/doctorWorkspace";
 import { emergencyTriagePatient, triageAckKey } from "@/lib/triageAlerts";
-
-const TRIAGE_ACK_STORAGE_KEY = "aethriz.triageAcks";
 
 type WorkspaceTab = "overview" | "patients" | "schedule";
 
@@ -179,27 +179,30 @@ export default function DoctorPortalPage() {
 
   const nextAppointment = upcomingAppointments[0] || null;
 
-  // Emergency readings the doctor has acknowledged. Saved on this device, per reading.
+  // Emergency readings the doctor has acknowledged, loaded from the server.
   const [triageAcks, setTriageAcks] = useState<Set<string>>(new Set());
+  const [triageAckFailed, setTriageAckFailed] = useState(false);
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(TRIAGE_ACK_STORAGE_KEY);
-      if (raw) setTriageAcks(new Set(JSON.parse(raw) as string[]));
-    } catch {
-      // ignore unreadable storage
-    }
+    let cancelled = false;
+    fetchTriageAcks().then((keys) => {
+      // Merge, so a click made while this was loading is not lost.
+      if (!cancelled) setTriageAcks((prev) => new Set([...prev, ...keys]));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const topTriagePatient = emergencyTriagePatient(consultPatients, triageAcks);
 
-  const acknowledgeTriage = (patient: { id: string; bp: string }) => {
-    const next = new Set(triageAcks).add(triageAckKey(patient));
-    setTriageAcks(next);
-    try {
-      window.localStorage.setItem(TRIAGE_ACK_STORAGE_KEY, JSON.stringify([...next]));
-    } catch {
-      // storage full or blocked: the card still hides for this visit
-    }
+  const acknowledgeTriage = async (patient: { id: string; bp: string }) => {
+    const key = triageAckKey(patient);
+    setTriageAckFailed(false);
+    // Hide it straight away, and bring it back if the server did not save it.
+    setTriageAcks((prev) => new Set(prev).add(key));
+    if (await saveTriageAck(patient.id, key)) return;
+    setTriageAcks((prev) => new Set([...prev].filter((k) => k !== key)));
+    setTriageAckFailed(true);
   };
 
   const filteredPatients = useMemo(() => {
@@ -313,7 +316,7 @@ export default function DoctorPortalPage() {
     {
       label: "Triage Flags",
       value: String(metrics.flaggedTriage),
-      meta: `${metrics.articlesPublished} published articles`,
+      meta: "Patients with urgent vitals",
       icon: Activity,
       tint: "bg-amber-50 text-amber-600",
     },
@@ -612,6 +615,11 @@ export default function DoctorPortalPage() {
                     </span>
                   </div>
 
+                  {triageAckFailed && (
+                    <p role="alert" className="relative z-10 mb-3 text-xs text-rose-300">
+                      The acknowledgement could not be saved. Please try again.
+                    </p>
+                  )}
                   {topTriagePatient ? (
                     <div className="relative z-10 space-y-3">
                       <div>
@@ -628,7 +636,7 @@ export default function DoctorPortalPage() {
                       <div className="flex items-center gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() => acknowledgeTriage(topTriagePatient)}
+                          onClick={() => void acknowledgeTriage(topTriagePatient)}
                           className="flex-1 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 bg-white text-[#1D1F22] hover:bg-slate-100"
                         >
                           <span>Acknowledge</span>

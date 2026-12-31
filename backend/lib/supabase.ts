@@ -491,6 +491,7 @@ export async function savePatientDatabaseProfile(
         if (!syncRes.ok) {
           const errJson = await syncRes.json().catch(() => ({}));
           serverError = errJson.error || "Failed to save patient profile.";
+          if ([400, 401, 403, 429].includes(syncRes.status)) return { success: false, error: serverError };
         }
       } catch (e: unknown) {
         syncedOnServer = false;
@@ -700,6 +701,7 @@ export async function saveDoctorDatabaseProfile(
         if (!syncRes.ok) {
           const errJson = await syncRes.json().catch(() => ({}));
           serverError = errJson.error || "Failed to save doctor profile.";
+          if ([400, 401, 403, 429].includes(syncRes.status)) return { success: false, error: serverError };
         }
       } catch (e: unknown) {
         syncedOnServer = false;

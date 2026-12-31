@@ -3,42 +3,14 @@ import {
   getSupabaseAdminClient,
   isAuthorizedAdminEmail,
 } from "@backend/lib/adminAuth";
-
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 20;
-
-const globalForRate = globalThis as unknown as {
-  __aethrizCheckEmailRate?: Map<string, number[]>;
-};
-const rateMap =
-  globalForRate.__aethrizCheckEmailRate || new Map<string, number[]>();
-globalForRate.__aethrizCheckEmailRate = rateMap;
-
-function isRateLimited(req: NextRequest): boolean {
-  const forwarded = req.headers.get("x-forwarded-for") || "";
-  const ip =
-    forwarded.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
-  const now = Date.now();
-  const timestamps = (rateMap.get(ip) || []).filter(
-    (ts) => now - ts < RATE_WINDOW_MS
-  );
-  if (timestamps.length >= RATE_MAX_REQUESTS) {
-    rateMap.set(ip, timestamps);
-    return true;
-  }
-  timestamps.push(now);
-  rateMap.set(ip, timestamps);
-  return false;
-}
+import { guestLimited } from "@backend/lib/rateLimit";
 
 /**
  * Check if an email or phone number is already registered across `website.users` and Supabase Auth.
  * Enforces the "One Email One User" constraint without disclosing user roles.
  */
 export async function POST(req: NextRequest) {
-  if (isRateLimited(req)) {
+  if (guestLimited("check-email", req, 20, 300, 60_000)) {
     return NextResponse.json(
       { exists: false, error: "Too many verification checks. Please wait a minute and try again." },
       { status: 429 }
@@ -63,7 +35,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           exists: true,
-          message: "This email is reserved for platform administration.",
+          conflictField: "email",
+          message: "An account with this email is already registered.",
         },
         { status: 200 }
       );
@@ -72,7 +45,7 @@ export async function POST(req: NextRequest) {
     const supabaseAdmin = getSupabaseAdminClient();
     let lookupFailed = false;
 
-    // 1. Check website.users by email (and cleanup orphan rows whose auth user was deleted)
+    // 1. Check website.users by email. Nothing is deleted here: anyone can call this without signing in.
     if (email) {
       try {
         const { data: existingUser } = await supabaseAdmin
@@ -93,9 +66,8 @@ export async function POST(req: NextRequest) {
             });
           }
 
-          // Delete only when the login service says the account is gone, never on a failed lookup.
+          // A leftover row for a deleted account is not a registration; sign-up clears it.
           if (authError && authError.status !== 404) throw authError;
-          await supabaseAdmin.from("users").delete().eq("id", row.id);
         }
       } catch (dbErr) {
         console.warn("[Check Account] website.users query warning:", dbErr);
@@ -145,14 +117,6 @@ export async function POST(req: NextRequest) {
           }
 
           if (authError && authError.status !== 404) throw authError;
-          await supabaseAdmin
-            .from("user_profiles")
-            .delete()
-            .eq("user_id", matchedPatient.user_id);
-          await supabaseAdmin
-            .from("patients")
-            .delete()
-            .eq("user_id", matchedPatient.user_id);
         }
 
         if (docProfiles && docProfiles.length > 0) {

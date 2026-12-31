@@ -5,7 +5,7 @@ import Link from "next/link";
 import PatientNavbar from "@/components/navigation/PatientNavbar";
 import CreditBadge from "@/components/ai/CreditBadge";
 import type { ClientCreditStatus } from "@/lib/auth";
-import { invokeEdgeFunction } from "@/lib/supabase/client";
+import { getSupabaseClient, invokeEdgeFunction } from "@/lib/supabase/client";
 
 interface PlanItem {
   id: string;
@@ -59,6 +59,9 @@ export default function SubscriptionPage() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [usageHistory, setUsageHistory] = useState<UsageRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [signedIn, setSignedIn] = useState(false);
+  const [creditsFailed, setCreditsFailed] = useState(false);
+  const [plansFailed, setPlansFailed] = useState(false);
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
@@ -69,6 +72,10 @@ export default function SubscriptionPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
+      // Whether someone is signed in comes from their session, never from whether the credit service answered.
+      const client = getSupabaseClient();
+      const hasSession = Boolean(client && (await client.auth.getSession()).data.session);
+      setSignedIn(hasSession);
       const [plansRes, subRes, creditsRes] = await Promise.all([
         invokeEdgeFunction<{ plans?: PlanItem[]; paymentMode?: "test" | "razorpay" }>(
           "get-subscription-plans",
@@ -82,6 +89,9 @@ export default function SubscriptionPage() {
           { method: "GET" }
         ),
       ]);
+
+      setPlansFailed(!plansRes.ok);
+      setCreditsFailed(hasSession && !creditsRes.ok);
 
       if (plansRes.ok && plansRes.data) {
         setPlans((plansRes.data.plans || []).filter((p) => p.id !== "free"));
@@ -97,7 +107,8 @@ export default function SubscriptionPage() {
         setUsageHistory(creditsRes.data.history || []);
       }
     } catch {
-      // ignore
+      setPlansFailed(true);
+      setCreditsFailed(true);
     } finally {
       setLoading(false);
     }
@@ -277,7 +288,20 @@ export default function SubscriptionPage() {
         {/* Current Status Card */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-5">
-            <CreditBadge credits={credits} />
+            {creditsFailed ? (
+              <div role="alert" className="bg-white rounded-[24px] p-6 border border-rose-200 space-y-3">
+                <p className="text-sm font-semibold text-[#1D1F22]">Could not load your credits.</p>
+                <button
+                  type="button"
+                  onClick={() => void loadData()}
+                  className="px-4 py-2 rounded-full bg-[#1D1F22] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : (
+              <CreditBadge credits={credits} isSignedIn={signedIn} />
+            )}
           </div>
 
           <div className="lg:col-span-7 bg-white rounded-[24px] p-6 border border-slate-200/80 shadow-[0_8px_24px_rgba(29,31,34,0.04)] flex flex-col justify-between gap-4">
@@ -336,7 +360,7 @@ export default function SubscriptionPage() {
                     Choose any plan below to unlock 100 AI credits every month and higher API rate limits.
                   </p>
                 </div>
-                {!credits && (
+                {!credits && !signedIn && !loading && (
                   <Link
                     href="/login"
                     className="tap inline-flex items-center justify-center px-5 py-2.5 rounded-full text-xs font-semibold text-white bg-[#1D1F22] hover:bg-[#32363A] self-start sm:self-center"
@@ -357,6 +381,14 @@ export default function SubscriptionPage() {
           >
             Choose Your Plan
           </h2>
+          {plansFailed && !loading && (
+            <p role="alert" className="text-sm text-rose-700 mb-4">
+              Could not load the plans.{" "}
+              <button type="button" onClick={() => void loadData()} className="underline font-semibold cursor-pointer">
+                Reload plans
+              </button>
+            </p>
+          )}
 
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">

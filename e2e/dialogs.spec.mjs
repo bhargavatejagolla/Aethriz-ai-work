@@ -81,7 +81,7 @@ for (const { name, viewport } of SIZES) {
       await page.getByRole("button", { name: "Join Video Call" }).first().click();
       const room = page.getByRole("dialog", { name: "Video consultation" });
       await expectUsable(page, room);
-      await room.getByRole("button", { name: /Leave Lobby|End Call/ }).click();
+      await room.getByRole("button", { name: /Leave Call|End Call/ }).click();
       await expect(room).toBeHidden();
     });
   });

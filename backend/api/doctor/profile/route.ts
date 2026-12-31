@@ -1,3 +1,5 @@
+import { detailsError } from "@backend/lib/fieldChecks";
+import { isPersonName, PERSON_NAME_ERROR } from "@/lib/nameRule";
 import { changesVerifiedIdentity, VERIFIED_IDENTITY_ERROR } from "@backend/lib/safety";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient, verifyAdminRequest } from "@backend/lib/adminAuth";
@@ -178,6 +180,22 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    // Only an account that registered as a doctor may start a doctor profile.
+    if (!existingDoc) {
+      const { data: account } = await supabaseAdmin.from("users").select("role").eq("id", userId).maybeSingle();
+      if (account?.role !== "doctor") {
+        return NextResponse.json(
+          { success: false, error: "Only doctor accounts can create a doctor profile. Please register as a doctor." },
+          { status: 403 }
+        );
+      }
+    }
+
+    const newName = typeof body.name === "string" ? body.name.trim() : "";
+    const invalid =
+      detailsError(body) || (newName && newName !== existingDoc?.name && !isPersonName(newName) ? PERSON_NAME_ERROR : null);
+    if (invalid) return NextResponse.json({ success: false, error: invalid }, { status: 400 });
+
     const targetUserId = userId;
     const existingAvail = parseAvailability(existingDoc?.availability);
 
@@ -187,6 +205,7 @@ export async function PATCH(req: NextRequest) {
       ...(body.location !== undefined ? { location: String(body.location || "") } : {}),
       ...(body.phone !== undefined ? { phone: String(body.phone || "") } : {}),
       ...(Array.isArray(body.languages) ? { languages: body.languages } : {}),
+      ...(typeof body.acceptingBookings === "boolean" ? { doctorPaused: !body.acceptingBookings } : {}),
       ...(body.experienceLabel !== undefined
         ? { experienceLabel: String(body.experienceLabel || "") }
         : typeof body.experience === "string" && body.experience.trim()

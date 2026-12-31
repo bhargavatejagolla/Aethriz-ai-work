@@ -1,10 +1,11 @@
 "use client";
 
+import { updateDoctorSettings } from "@/lib/doctorWorkspace";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { clearSession, getSession, type UserProfile } from "@/lib/auth";
+import { clearSession, fetchCurrentSession, getSession, type UserProfile } from "@/lib/auth";
 import NotificationBell from "./NotificationBell";
 import { fetchDoctorById, DoctorRecord } from "@backend/lib/data";
 import { supabase } from "@backend/lib/supabase";
@@ -200,6 +201,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      // Signs a suspended doctor out, as the patient navbar does.
+      void fetchCurrentSession({ maxAgeMs: 5000 });
       void checkVerification(false);
     }, 0);
     const syncSession = () => {
@@ -233,6 +236,45 @@ export default function DoctorNavbar({ activeTab }: Props) {
     void supabase.auth.signOut({ scope: "local" }).catch(() => {});
     window.location.replace("/login");
   };
+
+  const acceptingBookings = doctorProfile?.acceptingBookings !== false;
+  const [savingAccepting, setSavingAccepting] = useState(false);
+
+  /** Pauses or resumes new bookings; visits already booked are not touched. */
+  const toggleAccepting = async () => {
+    const next = !acceptingBookings;
+    setSavingAccepting(true);
+    const saved = await updateDoctorSettings({ acceptingBookings: next }).catch(() => ({ success: false, error: "" }));
+    setSavingAccepting(false);
+    if (!saved.success) {
+      window.alert(saved.error || "Could not change your availability. Please try again.");
+      return;
+    }
+    if (!doctorProfile) return;
+    const updated = { ...doctorProfile, acceptingBookings: next };
+    setDoctorProfile(updated);
+    // Other portal pages draw their top bar from this cache.
+    const cached = readDoctorCache();
+    if (cached) writeDoctorCache({ ...cached, doctorProfile: updated });
+  };
+
+  const availabilitySwitch = (className: string) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={acceptingBookings}
+      aria-label="Accepting new bookings"
+      title={acceptingBookings ? "Pause new bookings" : "Resume new bookings"}
+      disabled={savingAccepting || !doctorProfile}
+      onClick={() => void toggleAccepting()}
+      className={`${className} tap justify-center items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border shadow-2xs cursor-pointer disabled:opacity-60 ${
+        acceptingBookings ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-300"
+      }`}
+    >
+      <span className={`w-2 h-2 rounded-full ${acceptingBookings ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
+      <span>{acceptingBookings ? "Available" : "Paused"}</span>
+    </button>
+  );
 
   // Formatted doctor display values
   const docDisplayName = doctorProfile?.name
@@ -357,11 +399,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
 
         {/* Right Action: Status Pill, Notifications & Doctor Profile with Logout */}
         <div className="flex items-center gap-1 sm:gap-3 flex-shrink-0">
-          {/* Status pill; on phones the dot on the avatar shows the same status */}
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Available</span>
-          </span>
+          {/* Availability switch; on phones it sits in the menu and the dot on the avatar shows its state */}
+          {availabilitySwitch("hidden sm:inline-flex")}
 
           {/* Actionable Notifications Bell (with × dismiss & 10-min waiting alerts) */}
           <NotificationBell role="doctor" />
@@ -384,7 +423,10 @@ export default function DoctorNavbar({ activeTab }: Props) {
                 {initials}
               </span>
             )}
-            <span aria-hidden="true" className="sm:hidden absolute bottom-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
+            <span
+              aria-hidden="true"
+              className={`sm:hidden absolute bottom-0.5 right-0.5 w-3 h-3 rounded-full border-2 border-white ${acceptingBookings ? "bg-emerald-500" : "bg-amber-500"}`}
+            />
             <span className="sr-only sm:not-sr-only text-xs font-semibold text-[#1D1F22]">
               Profile
             </span>
@@ -441,7 +483,8 @@ export default function DoctorNavbar({ activeTab }: Props) {
               {activeTab === item.tab && <span className="w-1.5 h-1.5 rounded-full bg-[#E3202B]" />}
             </Link>
           ))}
-          <div className="mt-1 pt-2 border-t border-slate-100 flex items-center justify-end px-1">
+          <div className="mt-1 pt-2 border-t border-slate-100 flex items-center justify-end gap-2 px-1">
+            {availabilitySwitch("inline-flex sm:hidden mr-auto")}
             <button
               type="button"
               onClick={handleLogout}

@@ -163,3 +163,80 @@ test("acknowledging an emergency reading removes it from the doctor dashboard", 
   await page.reload();
   await expect(page.getByText("No alerts right now")).toBeVisible();
 });
+
+test("a patient never receives the doctor's visit notes, and moving the visit keeps them", async ({ page }) => {
+  const DB = "http://127.0.0.1:54321/rest/v1/appointments";
+  // A visit of its own, so tests running alongside are not affected.
+  const id = "00000000-0000-4000-8000-000000000790";
+  const [source] = await (await page.request.get(`${DB}?id=eq.00000000-0000-4000-8000-000000000706`)).json();
+  const on = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+  await page.request.post(DB, {
+    data: {
+      ...source,
+      id,
+      status: "confirmed",
+      type: "online",
+      appointment_date: `${on}T05:00:00.000Z`,
+      notes: 'Follow-up\n<!--AETHRIZ_META:{"visitNotes":"Suspected angina"}-->',
+    },
+  });
+  try {
+    const listed = page.waitForResponse((r) => r.url().includes("/api/appointments") && r.request().method() === "GET" && r.ok() && !r.url().includes("doctorId"));
+    await open(page, "/booking", "patient");
+    const list = await listed;
+    const body = await list.text();
+    expect(body).toContain(id);
+    expect(body).not.toContain("Suspected angina");
+
+    const headers = { authorization: (await list.request().allHeaders()).authorization };
+    const profile = await page.request.get("http://127.0.0.1:3100/api/patient/data", { headers });
+    expect(profile.ok()).toBe(true);
+    expect(await profile.text()).not.toContain("Suspected angina");
+
+    let moved;
+    // The first of these days the clinician works.
+    for (let day = 41; day < 48; day++) {
+      const next = new Date(Date.now() + day * 86_400_000).toISOString().slice(0, 10);
+      moved = await page.request.patch("http://127.0.0.1:3100/api/appointments", {
+        headers,
+        data: { appointmentId: id, action: "reschedule", newScheduledAt: `${next}T04:30:00.000Z` },
+      });
+      if (moved.ok()) break;
+    }
+    expect(moved.ok(), await moved.text()).toBe(true);
+    expect(await moved.text()).not.toContain("Suspected angina");
+    const [row] = await (await page.request.get(`${DB}?id=eq.${id}`)).json();
+    expect(row.notes).toContain("Suspected angina");
+  } finally {
+    await page.request.delete(`${DB}?id=eq.${id}`);
+  }
+});
+
+test("a half-written cancel reason does not carry over to the next patient", async ({ page }) => {
+  await open(page, "/doctor/appointments", "doctor");
+  const details = page.getByRole("button", { name: "Details" });
+  const drawer = page.getByRole("dialog", { name: "Appointment details" });
+  const reason = drawer.getByLabel("Reason for cancelling (the patient will see this)");
+  // Only visits that can still be cancelled: other tests add finished ones to this doctor's list.
+  await page.getByRole("button", { name: /^Upcoming/ }).click();
+  await details.first().click();
+  await drawer.getByRole("button", { name: "Cancel", exact: true }).click();
+  await reason.fill("Meant for the first patient");
+  await drawer.getByRole("button", { name: "Close details" }).click();
+  await expect(drawer).toBeHidden();
+  await details.nth(1).click();
+  await expect(drawer).toBeVisible();
+  await expect(reason).toBeHidden();
+});
+
+test("an acknowledgement that could not be saved brings the emergency reading back", async ({ page }) => {
+  await page.route("**/api/doctor/triage-ack", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { success: true, keys: [] } })
+      : route.fulfill({ status: 500, json: { success: false } })
+  );
+  await open(page, "/doctor-portal", "doctor");
+  await page.getByRole("button", { name: "Acknowledge" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "could not be saved" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Acknowledge" })).toBeVisible();
+});

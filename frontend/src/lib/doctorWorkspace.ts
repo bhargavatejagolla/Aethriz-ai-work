@@ -212,6 +212,7 @@ export async function updateDoctorSettings(payload: {
   scheduleSlots?: string[];
   daysOff?: number[];
   reapply?: boolean;
+  acceptingBookings?: boolean;
 }): Promise<{ success: boolean; error?: string }> {
   const session = getSession();
   const token = await getAccessToken();
@@ -232,4 +233,32 @@ export async function updateDoctorSettings(payload: {
     success: Boolean(res.ok && json.success),
     error: json.error,
   };
+}
+
+/** Keys of the emergency readings this doctor has already acknowledged. */
+export async function fetchTriageAcks(): Promise<string[]> {
+  const token = await getAccessToken();
+  const res = await fetch("/api/doctor/triage-ack", {
+    cache: "no-store",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }).catch(() => null);
+  if (!res) return [];
+  const json = await res.json().catch(() => ({}));
+  return Array.isArray(json.keys) ? json.keys.filter((k: unknown) => typeof k === "string") : [];
+}
+
+/** Saves one acknowledgement. Returns false when the server did not record it. */
+export async function saveTriageAck(patientId: string, key: string): Promise<boolean> {
+  const token = await getAccessToken();
+  const res = await fetch("/api/doctor/triage-ack", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ patientId, key }),
+  }).catch(() => null);
+  if (!res) return false;
+  const json = await res.json().catch(() => ({}));
+  return Boolean(res.ok && json.success);
 }

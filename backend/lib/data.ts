@@ -53,6 +53,7 @@ export interface DoctorRecord {
   scheduleSlots: string[];
   daysOff: number[];
   isAvailable: boolean;
+  acceptingBookings?: boolean;
   hasVideo: boolean;
   hasClinic: boolean;
   verificationStatus: string;
@@ -235,7 +236,9 @@ export function formatDoctorRecord(doc: DoctorProfileRow): DoctorRecord {
       ? avail.scheduleSlots.map(String).filter(Boolean)
       : [],
     daysOff: Array.isArray(avail.daysOff) ? avail.daysOff.map(Number) : [],
-    isAvailable: avail.isAvailable !== false,
+    // The admin's pause and the clinician's own are kept apart, so neither can lift the other.
+    isAvailable: avail.isAvailable !== false && avail.doctorPaused !== true,
+    acceptingBookings: avail.doctorPaused !== true,
     hasVideo: true,
     hasClinic: Boolean(avail.clinicFee || avail.hospital),
     verificationStatus: doc.verification_status || "pending",

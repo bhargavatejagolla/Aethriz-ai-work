@@ -89,7 +89,7 @@ export default function PatientNavbar({ activeTab }: Props) {
     <header ref={headerRef} className="nav-sticky nav-shell z-40 w-full max-lg:!top-0 max-lg:!px-0">
       <nav
         aria-label={t("nav.main_navigation")}
-        className="relative max-w-[900px] mx-auto flex items-center justify-between gap-2 sm:gap-3 bg-white border-slate-200/80 max-lg:max-w-none max-lg:border-b max-lg:pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] max-lg:pb-2 max-lg:pl-4 max-lg:pr-2 sm:max-lg:px-6 lg:p-2 lg:pl-5 lg:rounded-full lg:border lg:shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
+        className="relative max-w-[900px] lg:max-w-[1000px] xl:max-w-[1120px] mx-auto flex items-center justify-between gap-2 sm:gap-3 bg-white border-slate-200/80 max-lg:max-w-none max-lg:border-b max-lg:pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] max-lg:pb-2 max-lg:pl-4 max-lg:pr-2 sm:max-lg:px-6 lg:p-2 lg:pl-5 lg:rounded-full lg:border lg:shadow-[0_4px_24px_rgba(29,31,34,0.04)]"
       >
         {/* Brand Logo & Name */}
         <Link href={user?.role ? getRoleHomePath(user.role) : "/dashboard"} className="tap flex items-center gap-2.5 group flex-shrink-0">

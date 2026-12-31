@@ -268,6 +268,10 @@ CREATE INDEX IF NOT EXISTS idx_website_dev_sms_logs_created_at ON website.dev_sm
 GRANT ALL ON ALL TABLES IN SCHEMA website TO postgres, service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA website TO postgres, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA website TO authenticated;
+-- Visit notes are read only by the website API; browsers get the other appointment columns.
+REVOKE SELECT ON website.appointments FROM authenticated;
+GRANT SELECT (id, patient_id, doctor_id, appointment_date, status, type, created_at, updated_at)
+  ON website.appointments TO authenticated;
 GRANT SELECT ON website.doctor_profiles, website.articles TO anon;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA website TO authenticated;
 
@@ -340,7 +344,11 @@ CREATE POLICY "Public views verified doctors"
 DROP POLICY IF EXISTS "Doctors insert own unverified profile" ON website.doctor_profiles;
 CREATE POLICY "Doctors insert own unverified profile"
   ON website.doctor_profiles FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = user_id AND verification_status = 'pending');
+  WITH CHECK (
+    auth.uid() = user_id
+    AND verification_status = 'pending'
+    AND EXISTS (SELECT 1 FROM website.users u WHERE u.id = auth.uid() AND u.role = 'doctor')
+  );
 
 DROP POLICY IF EXISTS "Doctors update own profile without self-verifying" ON website.doctor_profiles;
 CREATE POLICY "Doctors update own profile without self-verifying"

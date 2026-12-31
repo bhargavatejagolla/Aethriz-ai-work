@@ -1,4 +1,4 @@
-import { parseAppointmentNotes, serializeAppointmentNotes } from "../../frontend/src/lib/appointmentAttendance";
+import { parseAppointmentNotes, parseSlotLabel, serializeAppointmentNotes } from "../../frontend/src/lib/appointmentAttendance";
 
 const MINUTE = 60_000;
 export const SLOT_MINUTES = 30;
@@ -21,14 +21,51 @@ export function slotError(scheduledAt: string, now = Date.now(), daysOff: unknow
   return null;
 }
 
-/** Admin pause and the clinician's days off, read from the stored availability. */
+/** What the screens offer for a clinician who has not set their own times. */
+const STANDARD_SLOTS = [
+  "9:00 AM", "9:30 AM", "10:00 AM", "11:30 AM",
+  "1:00 PM", "2:30 PM", "3:00 PM", "4:30 PM",
+  "5:30 PM", "6:00 PM", "6:30 PM", "7:00 PM", "8:00 PM",
+];
+
+/** Returns why a patient cannot pick this time with this clinician, or null when it is one they offer. */
+export function offeredSlotError(scheduledAt: string, availability: unknown): string | null {
+  const own = (availability as { scheduleSlots?: unknown } | null)?.scheduleSlots;
+  const parse = (labels: unknown[]) => labels.map((l) => parseSlotLabel(String(l))).filter((s) => s !== null);
+  const custom = Array.isArray(own) ? parse(own) : [];
+  const offered = custom.length ? custom : parse(STANDARD_SLOTS);
+  const minuteOfDay = (Math.floor(Date.parse(scheduledAt) / MINUTE) + IST_OFFSET_MINUTES) % (24 * 60);
+  return offered.some((s) => s.hour * 60 + s.min === minuteOfDay)
+    ? null
+    : "This clinician does not offer that time. Please choose one of the listed times.";
+}
+
+/** A pause by the admin or the clinician, and the clinician's days off, read from the stored availability. */
 export function availabilityError(scheduledAt: string, availability: unknown, now = Date.now()): string | null {
   const stored = (availability && typeof availability === "object" ? availability : {}) as {
     isAvailable?: unknown;
+    doctorPaused?: unknown;
     daysOff?: unknown;
   };
-  if (stored.isAvailable === false) return "This clinician is not taking new bookings at the moment.";
+  if (stored.isAvailable === false || stored.doctorPaused === true) return "This clinician is not taking new bookings at the moment.";
   return slotError(scheduledAt, now, stored.daysOff);
+}
+
+const EARLY_FINISH = 5 * MINUTE;
+
+/** Returns why a doctor cannot move a visit to this status, or null when they can. */
+export function statusChangeError(
+  visit: { status: string; appointment_date: string },
+  next: string,
+  now = Date.now()
+): string | null {
+  if (next === visit.status) return null;
+  if (visit.status === "cancelled") return "This visit was cancelled. Please ask the patient to book again.";
+  if (visit.status === "completed") return "This visit is already completed.";
+  if (next === "completed" && Date.parse(visit.appointment_date) > now + EARLY_FINISH) {
+    return "This visit has not happened yet, so it cannot be marked completed.";
+  }
+  return null;
 }
 
 export function overlaps(scheduledAt: string, booked: Array<string | null>): boolean {

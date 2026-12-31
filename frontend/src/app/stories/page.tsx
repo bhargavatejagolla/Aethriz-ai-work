@@ -89,6 +89,14 @@ export default function HealthStoriesPage() {
         if (rawFollows) {
           setFollowedDoctors(JSON.parse(rawFollows) as Record<string, boolean>);
         }
+        const rawBookmarks = localStorage.getItem("aethriz_story_bookmarks");
+        if (rawBookmarks) {
+          setBookmarks(JSON.parse(rawBookmarks) as Record<string, boolean>);
+        }
+        const rawLikes = localStorage.getItem("aethriz_story_likes");
+        if (rawLikes) {
+          setStoryLikes(JSON.parse(rawLikes) as Record<string, number>);
+        }
         const rawCounts = localStorage.getItem("aethriz_doctor_follower_counts");
         if (rawCounts) {
           setDoctorFollowerCounts(JSON.parse(rawCounts) as Record<string, number>);
@@ -246,18 +254,28 @@ export default function HealthStoriesPage() {
     setTimeout(() => setToastMessage(null), 2800);
   };
 
+  /** Remembered on this device, so it is still there after a refresh. */
+  const keep = <T,>(key: string, value: T): T => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // ignore storage quota
+    }
+    return value;
+  };
+
   const toggleBookmark = (id: string, title: string) => {
     setBookmarks((prev) => {
       const next = !prev[id];
       triggerToast(next ? `Saved "${title}" to your reading list.` : `Removed "${title}" from reading list.`);
-      return { ...prev, [id]: next };
+      return keep("aethriz_story_bookmarks", { ...prev, [id]: next });
     });
   };
 
   const toggleLike = (id: string) => {
     setStoryLikes((prev) => {
       const current = prev[id] || 0;
-      return { ...prev, [id]: current + 1 };
+      return keep("aethriz_story_likes", { ...prev, [id]: current + 1 });
     });
     triggerToast("Thank you for supporting this member's journey!");
   };
@@ -377,6 +395,11 @@ export default function HealthStoriesPage() {
   const handleStoryPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 2_900_000 || !/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) {
+      triggerToast("Please choose a PNG, JPG, WEBP or GIF photo under 2.9 MB.");
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       setNewStoryPhoto(String(reader.result || ""));
@@ -734,13 +757,6 @@ export default function HealthStoriesPage() {
                     <article
                       key={article.id}
                       onClick={() => setActiveArticle(article)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-                        e.preventDefault();
-                        setActiveArticle(article);
-                      }}
                       className="py-6 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_136px] gap-4 sm:gap-5 items-start group cursor-pointer"
                     >
                       <div className="min-w-0 space-y-2.5">
@@ -766,7 +782,10 @@ export default function HealthStoriesPage() {
                         {/* Title & Excerpt */}
                         <div>
                           <h4 className="text-lg sm:text-xl font-bold text-[#1D1F22] leading-snug group-hover:text-[#E3202B] transition-colors">
-                            {article.title}
+                            {/* The keyboard way in: the card itself holds the bookmark button, so it cannot be one. */}
+                            <button type="button" className="text-left cursor-pointer">
+                              {article.title}
+                            </button>
                           </h4>
                           <p className="text-xs sm:text-sm text-[#586577] leading-relaxed line-clamp-2 mt-1">
                             {article.excerpt}

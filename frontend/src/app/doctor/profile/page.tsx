@@ -16,7 +16,8 @@ interface DoctorFullProfile {
   specialtyTag: string;
   headline: string;
   qualifications: string;
-  experienceYears: number;
+  /** The range or number of years as the doctor gave it, e.g. "8-12 years". */
+  experience: string;
   rating: number;
   reviewCount: number;
   hospitalName: string;
@@ -121,7 +122,8 @@ function DoctorProfileInner() {
           specialtyTag: d.specialization || "Specialist",
           headline: `${d.specialization || "Clinical Specialist"} · ${d.qualification || "Verified Clinician"}`,
           qualifications: `${d.qualification || "Qualification not listed"} · ${d.experienceLabel || `${d.experience || 0} years`}`,
-          experienceYears: Number(d.experience) || 0,
+          // A bare number or range still needs its unit.
+          experience: String(d.experienceLabel || d.experience || 0).replace(/^([\d\s+–-]+)$/, "$1 years"),
           rating: typeof d.rating === "number" ? d.rating : 0,
           reviewCount: typeof d.reviewCount === "number" ? d.reviewCount : 0,
           reviews: Array.isArray(d.reviews) ? d.reviews : [],
@@ -324,7 +326,7 @@ function DoctorProfileInner() {
                     <circle cx="12" cy="12" r="10" />
                     <polyline points="12 6 12 12 16 14" />
                   </svg>
-                  <span>{doctor.experienceYears}+ years experience</span>
+                  <span>{doctor.experience} experience</span>
                 </span>
 
                 <span className="px-3 py-1 rounded-full bg-[#F8FAFC] border border-slate-200/80 font-medium flex items-center gap-1.5">
@@ -438,7 +440,6 @@ function DoctorProfileInner() {
                   <h5 className="text-xs font-bold text-[#1D1F22]">Qualification</h5>
                   <p className="text-[11px] text-[#586577] mt-0.5 leading-snug">{doctor.medicalCollege}</p>
                 </div>
-$1
                 <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3">
                   <div className="w-7 h-7 rounded-lg bg-red-50 text-[#C8161F] flex items-center justify-center flex-shrink-0 mt-0.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">

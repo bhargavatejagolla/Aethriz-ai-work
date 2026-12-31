@@ -111,7 +111,8 @@ export default function DoctorMissedConsultPanel({
     }
   };
 
-  if (missedItems.length === 0 && joinableItems.length === 0 && !toast) {
+  // Joining removes the visit from these lists, so an open call has to keep the panel mounted.
+  if (missedItems.length === 0 && joinableItems.length === 0 && !toast && !activeCallAppt) {
     return null;
   }
 

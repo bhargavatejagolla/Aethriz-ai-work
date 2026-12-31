@@ -154,6 +154,8 @@ test("doctor navigation fits and every control works", async ({ page }) => {
 
 test("doctor opens details, records and reschedule; Escape closes one layer at a time", async ({ page }) => {
   await open(page, "/doctor/appointments", "doctor");
+  // Only visits that can still be moved: other tests add finished ones to this doctor's list.
+  await page.getByRole("button", { name: /^Upcoming/ }).click();
   await page.getByRole("button", { name: "Details" }).first().click();
   const drawer = page.getByRole("dialog", { name: "Appointment details" });
   await expect(drawer).toBeVisible();

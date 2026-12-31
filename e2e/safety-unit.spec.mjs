@@ -4,9 +4,9 @@ import { updateWithRetry } from "../backend/lib/updateWithRetry.ts";
 import { findConcept } from "../frontend/src/components/anatomy/findConcept.ts";
 import { expect, test } from "@playwright/test";
 import { keepVisitRecord, overlaps, slotError } from "../backend/lib/booking.ts";
-import { cancelReasonFrom, getJoinWindowState, parseAppointmentNotes, serializeAppointmentNotes, withCancelReason } from "../frontend/src/lib/appointmentAttendance.ts";
+import { cancelReasonFrom, getJoinWindowState, parseAppointmentNotes, serializeAppointmentNotes, notesForPatient, visitNotesFrom, withCancelReason, withVisitNotes } from "../frontend/src/lib/appointmentAttendance.ts";
 import { emergencyTriagePatient, triageAckKey } from "../frontend/src/lib/triageAlerts.ts";
-import { rateLimited } from "../backend/lib/rateLimit.ts";
+import { clientIp, guestLimited, rateLimited } from "../backend/lib/rateLimit.ts";
 import { isGenuineHook } from "../backend/lib/hookSignature.ts";
 import { concernsFor, matchesFilter, specialtyArea } from "../frontend/src/lib/specialtyArea.ts";
 import {
@@ -264,4 +264,45 @@ test("the triage card shows only emergency patients and stays hidden once acknow
   expect(emergencyTriagePatient(patients, new Set([triageAckKey(patients[2])]))).toBeNull();
   // A new emergency reading brings the card back even after an earlier acknowledgement.
   expect(emergencyTriagePatient([patient("er1", "Attention", "200/130")], new Set([triageAckKey(patients[2])]))?.id).toBe("er1");
+});
+
+test("doctor visit notes are stored apart from the booking note the patient sees", () => {
+  const booking = serializeAppointmentNotes("Consultation | Video consult", { patientJoinedAt: "2026-12-27T04:00:00Z" });
+  const saved = withVisitNotes(booking, "Advise rest and fluids");
+  expect(parseAppointmentNotes(saved).cleanNotes).toBe("Consultation | Video consult");
+  expect(visitNotesFrom(saved)).toBe("Advise rest and fluids");
+  expect(parseAppointmentNotes(saved).meta.patientJoinedAt).toBe("2026-12-27T04:00:00Z");
+  expect(visitNotesFrom(null)).toBe("");
+});
+
+test("notes sent to a patient leave out the doctor's visit notes and keep the rest", () => {
+  const stored = withCancelReason(withVisitNotes("Follow-up", "Suspected angina"), "Please rebook", "2026-12-27T03:00:00Z");
+  const sent = notesForPatient(stored);
+  expect(sent).not.toContain("angina");
+  expect(parseAppointmentNotes(sent).cleanNotes).toBe("Follow-up");
+  expect(cancelReasonFrom(sent)).toBe("Please rebook");
+  expect(notesForPatient(null)).toBe("");
+});
+
+test("an arrow typed in a note does not break the saved visit record", () => {
+  const saved = withVisitNotes(serializeAppointmentNotes("Follow-up", { patientJoinedAt: "2026-12-27T04:00:00Z" }), "BP 140 --> 120");
+  expect(visitNotesFrom(saved)).toBe("BP 140 --> 120");
+  expect(parseAppointmentNotes(saved).cleanNotes).toBe("Follow-up");
+  expect(parseAppointmentNotes(saved).meta.patientJoinedAt).toBe("2026-12-27T04:00:00Z");
+});
+
+test("the caller's address comes from the proxy, not from what the caller typed", () => {
+  const ip = (headers) => clientIp({ headers: new Headers(headers) });
+  expect(ip({ "x-forwarded-for": "1.1.1.1, 203.0.113.9" })).toBe("203.0.113.9");
+  expect(ip({ "x-forwarded-for": "1.1.1.1", "x-real-ip": "203.0.113.9" })).toBe("203.0.113.9");
+  expect(ip({ "x-real-ip": "1.1.1.1", "x-vercel-forwarded-for": "203.0.113.9" })).toBe("203.0.113.9");
+  expect(ip({})).toBe("unknown");
+});
+
+test("guests share an overall limit that new addresses cannot get round", () => {
+  const caller = (n) => ({ headers: new Headers({ "x-real-ip": `192.0.2.${n}` }) });
+  const results = [1, 2, 3, 4].map((n) => guestLimited("unit-overall", caller(n), 2, 3, 60_000));
+  expect(results).toEqual([false, false, false, true]);
+  const one = [1, 2, 3].map(() => guestLimited("unit-each", caller(9), 2, 100, 60_000));
+  expect(one).toEqual([false, false, true]);
 });

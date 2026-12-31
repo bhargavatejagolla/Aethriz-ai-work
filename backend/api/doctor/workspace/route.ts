@@ -1,4 +1,3 @@
-import { keepVisitRecord } from "@backend/lib/booking";
 import { vitalsSeverity } from "@backend/lib/safety";
 import { NextRequest, NextResponse } from "next/server";
 import { getErrorMessage } from "@backend/lib/supabase/config";
@@ -8,9 +7,12 @@ import {
   serializeAppointmentNotes,
   shouldAutoMarkRescheduled,
   withCancelReason,
+  withVisitNotes,
   RESCHEDULED_NOTIFICATION_MESSAGE,
 } from "@/lib/appointmentAttendance";
-import { processDueWaitingAlerts } from "@backend/lib/consultationNotifications";
+import { createConsultationNotification, processDueWaitingAlerts } from "@backend/lib/consultationNotifications";
+import { statusChangeError } from "@backend/lib/booking";
+import { MAX_VISIT_NOTE_CHARS } from "@backend/lib/fieldChecks";
 
 type AppointmentStatus = "pending" | "confirmed" | "completed" | "cancelled" | "rescheduled";
 
@@ -558,18 +560,39 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    if (typeof notes === "string" || cancelReason) {
+    // What the visit was before this change: needed to keep its notes and to tell the patient what changed.
+    let before: { status: string; notes: string | null; patient_id: string; appointment_date: string } | null = null;
+    const noLongerWaiting = () =>
+      NextResponse.json(
+        { success: false, error: "This request is no longer waiting for your answer. Please refresh the list." },
+        { status: 409 }
+      );
+
+    if (typeof notes === "string" && notes.length > MAX_VISIT_NOTE_CHARS) {
+      return NextResponse.json(
+        { success: false, error: `Visit notes can be at most ${MAX_VISIT_NOTE_CHARS} characters.` },
+        { status: 400 }
+      );
+    }
+
+    if (typeof notes === "string" || updates.status) {
       const { data: current, error: readErr } = await supabaseAdmin
         .from("appointments")
-        .select("notes")
+        .select("status, notes, patient_id, appointment_date")
         .eq("id", appointmentId)
         .in("doctor_id", doctorIds)
         .maybeSingle();
       if (readErr) {
         return NextResponse.json({ success: false, error: "Unable to save notes. Please try again." }, { status: 500 });
       }
+      before = current;
+      // Only a waiting request can be confirmed: the patient may have withdrawn it since the list was loaded.
+      if (updates.status === "confirmed" && current && current.status !== "pending") return noLongerWaiting();
+      const refused = current && updates.status ? statusChangeError(current, String(updates.status)) : null;
+      if (refused) return NextResponse.json({ success: false, error: refused }, { status: 409 });
       if (typeof notes === "string") {
-        updates.notes = keepVisitRecord(current?.notes ?? null, notes);
+        // Visit notes go in their own field; the booking note the patient reads is left alone.
+        updates.notes = withVisitNotes(current?.notes ?? null, notes);
       }
       if (cancelReason) {
         // The patient reads this on their booking page, so it is kept with the booking note.
@@ -581,18 +604,15 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    const { data: updated, error } = await supabaseAdmin
-      .from("appointments")
-      .update(updates)
-      .eq("id", appointmentId)
-      .in("doctor_id", doctorIds)
-      .select("id, status, notes, updated_at")
-      .maybeSingle();
+    let change = supabaseAdmin.from("appointments").update(updates).eq("id", appointmentId).in("doctor_id", doctorIds);
+    if (updates.status === "confirmed") change = change.eq("status", "pending");
+    const { data: updated, error } = await change.select("id, status, notes, updated_at").maybeSingle();
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
     if (!updated) {
+      if (updates.status === "confirmed" && before) return noLongerWaiting();
       return NextResponse.json(
         { success: false, error: "Appointment not found for this doctor." },
         { status: 404 }
@@ -610,6 +630,34 @@ export async function PATCH(req: NextRequest) {
       });
     } catch {
       // ignore if audit_logs unavailable
+    }
+
+    const answered = updates.status === "confirmed" || updates.status === "cancelled";
+    if (before && answered && updates.status !== before.status) {
+      const when = new Date(before.appointment_date).toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+        timeZone: "Asia/Kolkata",
+      });
+      const doctor = doctorProfile.name || "Your doctor";
+      const confirmed = updates.status === "confirmed";
+      const declined = !confirmed && before.status === "pending";
+      await createConsultationNotification(supabaseAdmin, {
+        appointmentId,
+        recipientUserId: before.patient_id,
+        recipientRole: "patient",
+        type: confirmed ? "appointment_confirmed" : "appointment_cancelled",
+        priority: confirmed ? "normal" : "high",
+        title: confirmed ? "Booking Confirmed" : declined ? "Booking Request Declined" : "Consultation Cancelled",
+        message: confirmed
+          ? `${doctor} confirmed your consultation on ${when}.`
+          : `${doctor} ${declined ? "could not accept" : "cancelled"} your consultation on ${when}.${cancelReason ? ` ${cancelReason}` : ""}`,
+        dedupeKey: `status:${appointmentId}:${updates.status}`,
+        actionUrl: "/booking",
+      }).catch(() => {});
     }
 
     return NextResponse.json({ success: true, appointment: updated });

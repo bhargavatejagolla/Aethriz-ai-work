@@ -87,9 +87,9 @@ function buildScheduledAtIso(isoDate: string, timeSlot: string): string {
   const ampm = match[3].toUpperCase();
   if (ampm === "PM" && hours !== 12) hours += 12;
   if (ampm === "AM" && hours === 12) hours = 0;
-  const d = new Date(`${isoDate}T00:00:00`);
-  d.setHours(hours, mins, 0, 0);
-  return d.toISOString();
+  // Clinic hours are India time, wherever the patient is booking from.
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return new Date(`${isoDate}T${pad(hours)}:${pad(mins)}:00+05:30`).toISOString();
 }
 
 const CALENDAR_DAYS: CalendarDay[] = buildUpcomingDays(7);

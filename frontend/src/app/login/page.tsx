@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
+import { hasSuspendedNotice, setSuspendedNotice, subscribeSuspendedNotice } from "@/lib/accountStatus";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -45,6 +46,9 @@ export default function LoginPage() {
     setResetMessage(error ? "login.reset_unavailable" : "login.reset_sent");
   };
   const [errorMsg, setErrorMsg] = useState("");
+  // Set when this tab has just been signed out because the account is suspended.
+  const suspended = useSyncExternalStore(subscribeSuspendedNotice, hasSuspendedNotice, () => false);
+  const shownError = errorMsg || (suspended ? t("login.e_banned") : "");
   const [successRole, setSuccessRole] = useState<string | null>(null);
 
   const handleSendLoginOtp = async () => {
@@ -110,6 +114,7 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+    setSuspendedNotice(false);
     setIsLoading(true);
 
     try {
@@ -138,7 +143,11 @@ export default function LoginPage() {
                 body: { action: "claim_trial" },
               }).catch(() => { });
 
-              const { user } = await fetchCurrentSession();
+              const { user, suspended } = await fetchCurrentSession();
+              if (suspended) {
+                setIsLoading(false);
+                return;
+              }
               const role =
                 user?.role ||
                 (data.user.user_metadata?.role as string) ||
@@ -246,25 +255,6 @@ export default function LoginPage() {
           return;
         }
 
-        // 3. Verify whether the email exists in our database so we give a clear prompt
-        try {
-          const checkRes = await fetch("/api/auth/check-email", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: cleanEmail }),
-          });
-          const checkData = await checkRes.json().catch(() => ({}));
-          if (checkRes.ok && !checkData?.exists) {
-            setErrorMsg(
-              t("login.e_no_email")
-            );
-            setIsLoading(false);
-            return;
-          }
-        } catch {
-          // Fall through to generic invalid credentials message
-        }
-
         setErrorMsg(t("login.e_password"));
         setIsLoading(false);
         return;
@@ -368,7 +358,11 @@ export default function LoginPage() {
               language: h?.language || "en",
             });
           } else {
-            const { user } = await fetchCurrentSession();
+            const { user, suspended } = await fetchCurrentSession();
+            if (suspended) {
+              setIsLoading(false);
+              return;
+            }
             if (user?.role === "doctor" || user?.role === "admin" || user?.role === "patient") {
               resolvedRole = user.role;
             }
@@ -649,9 +643,9 @@ export default function LoginPage() {
                 )}
 
                 {/* Error Banner */}
-                {errorMsg && (
+                {shownError && (
                   <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-600 font-medium animate-in fade-in">
-                    {errorMsg}
+                    {shownError}
                   </div>
                 )}
 

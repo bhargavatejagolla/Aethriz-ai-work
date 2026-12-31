@@ -1,5 +1,7 @@
 "use client";
 
+import { isPersonName, PERSON_NAME_ERROR } from "@/lib/nameRule";
+import { isAcceptablePassword } from "@/lib/passwordRule";
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -91,8 +93,12 @@ export default function DoctorRegisterPage() {
         setErrorMsg("Please fill in all clinical account credentials.");
         return;
       }
-      if (password.length < 6) {
-        setErrorMsg("Password must be at least 6 characters.");
+      if (!isPersonName(fullName)) {
+        setErrorMsg(PERSON_NAME_ERROR);
+        return;
+      }
+      if (!isAcceptablePassword(password)) {
+        setErrorMsg("Use 8+ characters with a number and a symbol.");
         return;
       }
 
@@ -618,12 +624,12 @@ export default function DoctorRegisterPage() {
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 1 of 4 · Clinician Registration
                     </span>
-                    <h2
+                    <h1
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
                       Join the AETHRIZ Medical Network.
-                    </h2>
+                    </h1>
                     <p className="text-sm text-[#586577]">
                       Deliver biomarker telemetry-informed care and AI diagnostic copilot support.
                     </p>
@@ -724,7 +730,7 @@ export default function DoctorRegisterPage() {
                         <div className={`rounded-full transition-all duration-300 ${strength >= 4 ? "bg-emerald-500" : "bg-slate-200"}`} />
                       </div>
                       <p className="text-[11px] text-[#586577] mt-1.5 flex items-center justify-between">
-                        <span>Use 8+ characters with uppercase, numbers and symbols.</span>
+                        <span>Use 8+ characters with a number and a symbol.</span>
                         <span className="font-medium text-[#1D1F22]">
                           {strength >= 4 ? "Compliant password" : strength >= 2 ? "Moderate" : strength === 1 ? "Basic" : ""}
                         </span>
@@ -741,12 +747,12 @@ export default function DoctorRegisterPage() {
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 2 of 4 · License & Practice
                     </span>
-                    <h2
+                    <h1
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
                       Medical registration & specialty.
-                    </h2>
+                    </h1>
                     <p className="text-sm text-[#586577]">
                       Verified practitioners gain instant access to patient electronic records and AI triage queues.
                     </p>
@@ -846,12 +852,12 @@ export default function DoctorRegisterPage() {
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       Step 3 of 4 · Telemedicine & Compliance
                     </span>
-                    <h2
+                    <h1
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
                       Consultation languages & bio.
-                    </h2>
+                    </h1>
                     <p className="text-sm text-[#586577]">
                       AETHRIZ pairs you with patients communicating in your chosen languages.
                     </p>
@@ -962,6 +968,7 @@ export default function DoctorRegisterPage() {
               {/* STEP 4: MOBILE OTP SECTION (SHARED COMPONENT) */}
               {currentStep === 4 && (
                 <MobileOtpSection
+                  headingAs="h1"
                   mobile={mobile}
                   otp={otp}
                   setOtp={setOtp}

@@ -9,8 +9,13 @@ const at = (days, hour = 10) => {
 const stamp = (days = -20) => ({ created_at: at(days), updated_at: at(days) });
 
 export const ACCOUNTS = {
-  patient: { id: uid(1), email: "patient@example.test", password: "e2e-patient-pass", role: "patient", name: "Venkatanarasimharajuvaripeta Subramaniam" },
+  patient: { id: uid(1), phone: "910000000000", email: "patient@example.test", password: "e2e-patient-pass", role: "patient", name: "Venkatanarasimharajuvaripeta Subramaniam" },
   doctor: { id: uid(2), email: "doctor@example.test", password: "e2e-doctor-pass", role: "doctor", name: "Dr. Anneliese Wolfeschlegelstein" },
+  // A patient nothing else uses, for tests that suspend an account.
+  sparePatient: { id: uid(405), email: "averylongpatientmailbox.number5@longdomain.example.test", password: "e2e-spare-pass", role: "patient", name: "Test Patient 6" },
+  leavingDoctor: { id: uid(203), email: "doctor3@example.test", password: "e2e-spare-pass", role: "doctor", name: "Dr. Test Clinician 4" },
+  // A second clinician, for tests that change a doctor's own settings.
+  spareDoctor: { id: uid(204), email: "spare.doctor@example.test", password: "e2e-spare-pass", role: "doctor", name: "Dr. Test Clinician 5" },
 };
 export const ADMIN = { email: "admin@example.test", password: "e2e-admin-pass" };
 

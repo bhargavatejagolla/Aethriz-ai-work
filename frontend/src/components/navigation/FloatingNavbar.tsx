@@ -37,7 +37,7 @@ export default function FloatingNavbar() {
 
   return (
     <header ref={headerRef} className="fixed nav-shell left-0 right-0 z-50 pointer-events-none">
-      <div className="max-w-[900px] mx-auto pointer-events-auto">
+      <div className="max-w-[900px] xl:max-w-[960px] mx-auto pointer-events-auto">
         <nav className="glass-floating-nav rounded-2xl sm:rounded-full px-4 sm:px-6 py-2.5 flex items-center justify-between border border-white/80 shadow-lg shadow-red-500/5">
           {/* Official AETHRIZ Logo & Brand (Emblem + ∧ ≡ T H R I Z Wordmark) */}
           <AethrizLogo
@@ -48,7 +48,7 @@ export default function FloatingNavbar() {
           />
 
           {/* Desktop Navigation Links */}
-          <div className="hidden lg:flex items-center gap-1 xl:gap-2 2xl:gap-3 text-[11px] xl:text-xs font-semibold text-gray-700">
+          <div className="hidden lg:flex items-center gap-1 xl:gap-2 text-[11px] xl:text-xs font-semibold text-gray-700">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
@@ -74,7 +74,7 @@ export default function FloatingNavbar() {
           <div className="hidden sm:flex items-center gap-2">
             <Link
               href="/health-analysis"
-              className="tap px-3.5 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-[#FF243F] font-bold text-xs border border-red-200/80 transition-all flex items-center gap-1.5"
+              className="tap whitespace-nowrap px-3.5 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-[#FF243F] font-bold text-xs border border-red-200/80 transition-all flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Free AI Scan</span>
@@ -107,7 +107,7 @@ export default function FloatingNavbar() {
             ) : (
               <Link
                 href="/login"
-                className="tap px-4 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                className="tap whitespace-nowrap px-4 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Log In</span>

@@ -1,5 +1,6 @@
 import { applyAccountLanguage, currentChoice } from "@/lib/languageAccount";
 import { getSupabaseClient, invokeEdgeFunction } from "./supabase/client";
+import { isSuspendedStatus, setSuspendedNotice } from "@/lib/accountStatus";
 
 export type UserRole = "patient" | "doctor" | "admin" | "nurse";
 
@@ -186,6 +187,8 @@ export async function logoutSession(): Promise<void> {
 interface CurrentSession {
   user: UserProfile | null;
   credits: ClientCreditStatus | null;
+  /** The account is suspended and has just been signed out. */
+  suspended?: boolean;
 }
 
 /** The request in progress, if any. Tied to its access token so a new sign-in never receives an older answer. */
@@ -265,7 +268,7 @@ async function loadCurrentSession(
 
     // Check role from website.users + doctor_profiles / patient API so doctor and patient fields load accurately
     const [{ data: dbUserRow }, docApiRes] = await Promise.all([
-      supabase.from("users").select("role, email").eq("id", user.id).maybeSingle(),
+      supabase.from("users").select("role, email, status").eq("id", user.id).maybeSingle(),
       fetch(`/api/doctor/profile?userId=${encodeURIComponent(user.id)}`, {
         headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
         cache: "no-store",
@@ -273,6 +276,14 @@ async function loadCurrentSession(
         .then((r) => r.json().catch(() => null))
         .catch(() => null),
     ]);
+
+    // The server refuses a suspended account everything, so staying signed in only shows broken pages.
+    if (isSuspendedStatus(dbUserRow?.status)) {
+      setSuspendedNotice(true);
+      await supabase.auth.signOut().catch(() => {});
+      clearSession();
+      return { user: null, credits: null, suspended: true };
+    }
 
     const isDoctor =
       dbUserRow?.role === "doctor" ||

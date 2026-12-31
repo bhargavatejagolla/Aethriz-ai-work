@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { isAcceptablePassword } from "@/lib/passwordRule";
 
 /** Set a new password: reached from the emailed reset link, or by someone already signed in. */
 export default function ResetPasswordPage() {
@@ -14,6 +15,10 @@ export default function ResetPasswordPage() {
     event.preventDefault();
     const client = getSupabaseClient();
     if (!client) return;
+    if (!isAcceptablePassword(password)) {
+      setNotice({ ok: false, text: "Use 8+ characters with a number and a symbol." });
+      return;
+    }
     setSaving(true);
     const { data } = await client.auth.getSession();
     const { error } = data.session

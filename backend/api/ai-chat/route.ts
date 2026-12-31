@@ -1,4 +1,4 @@
-import { clientIp, rateLimited } from "@backend/lib/rateLimit";
+import { guestLimited, rateLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { requireDoctor } from "@backend/lib/authGuard";
@@ -287,7 +287,7 @@ export async function POST(req: NextRequest) {
       if (body?.useAi !== true) {
         return NextResponse.json({ recommendedSpecialty: matchSpecialtyByRules(report), reason: null, source: "rules" });
       }
-      if (rateLimited(`ai-chat:${clientIp(req)}`, 60, 10 * 60_000)) {
+      if (guestLimited("ai-chat", req, 60, 600, 10 * 60_000)) {
         return NextResponse.json({ recommendedSpecialty: matchSpecialtyByRules(report), reason: null, source: "rules" }, { status: 429 });
       }
       const match = await askGeminiInLanguage({
@@ -367,7 +367,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ reply: EMERGENCY_REPLY, actionTips: [], language: "en", emergency: true });
     }
 
-    if (rateLimited(`ai-chat:${clientIp(req)}`, 60, 10 * 60_000)) {
+    if (guestLimited("ai-chat", req, 60, 600, 10 * 60_000)) {
       return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 429 });
     }
 

@@ -2,7 +2,10 @@ import { changesVerifiedIdentity, VERIFIED_IDENTITY_ERROR } from "@backend/lib/s
 import { validateReadings } from "@backend/lib/safety";
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthorizedAdminEmail } from "@backend/lib/adminAuth";
-import { requireAuthUser } from "@backend/lib/authGuard";
+import { extractBearerToken, requireAuthUser } from "@backend/lib/authGuard";
+import { isCurrentPassword, recentlyProvedIdentity } from "@backend/lib/credentialProof";
+import { isAcceptablePassword, MIN_PASSWORD_LENGTH } from "@/lib/passwordRule";
+import { rateLimited } from "@backend/lib/rateLimit";
 
 /**
  * Server-side Credential & Profile Sync Endpoint
@@ -103,12 +106,47 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "The email on this account cannot be changed here." }, { status: 403 });
     }
 
-    // 1. Update Supabase Auth user record with email, phone, password (if provided) & pre-confirm
     const cleanPhone = typeof phone === "string" ? phone.trim() : "";
     const e164Phone =
       cleanPhone && /^\+\d{10,15}$/.test(cleanPhone.replace(/\s+/g, ""))
         ? cleanPhone.replace(/\s+/g, "")
         : "";
+
+    // A number is only ever verified by the code sent to it, which puts it on the sign-in record.
+    const digits = (value: unknown) => String(value ?? "").replace(/\D/g, "");
+    if (cleanPhone && digits(cleanPhone) !== digits(auth.user.phone)) {
+      return NextResponse.json(
+        { success: false, error: "Verify this mobile number with a code before adding it to your account." },
+        { status: 403 }
+      );
+    }
+
+    // A new password needs a code sent within the last hour; a signed-in session alone is not enough.
+    let newPassword = typeof password === "string" ? password : "";
+    if (newPassword && !recentlyProvedIdentity(extractBearerToken(req))) {
+      if (rateLimited(`sync-password:${auth.userId}`, 10, 10 * 60_000)) {
+        return NextResponse.json(
+          { success: false, error: "Too many attempts. Please wait a few minutes." },
+          { status: 429 }
+        );
+      }
+      // Retrying sign-up sends the password that is already set, which changes nothing.
+      if (!currentEmail || !(await isCurrentPassword(currentEmail, newPassword))) {
+        return NextResponse.json(
+          { success: false, error: "To set a new password, first sign in with a code sent to your mobile." },
+          { status: 403 }
+        );
+      }
+      newPassword = "";
+    }
+    if (newPassword && !isAcceptablePassword(newPassword)) {
+      return NextResponse.json(
+        { success: false, error: `Use ${MIN_PASSWORD_LENGTH}+ characters with a number and a symbol.` },
+        { status: 400 }
+      );
+    }
+
+    // 1. Update the Supabase Auth user record with email and password (if provided)
 
     try {
       const metadataPayload: Record<string, unknown> = {
@@ -154,12 +192,8 @@ export async function POST(req: NextRequest) {
         email_confirm: true,
         user_metadata: metadataPayload,
       };
-      if (e164Phone) {
-        authPayload.phone = e164Phone;
-        authPayload.phone_confirm = true;
-      }
-      if (password && typeof password === "string") {
-        authPayload.password = password;
+      if (newPassword) {
+        authPayload.password = newPassword;
       }
 
       const { error: authUpdateErr } =
@@ -178,6 +212,13 @@ export async function POST(req: NextRequest) {
         { success: false, error: "Your email or password could not be saved. Please try again." },
         { status: 500 }
       );
+    }
+
+    // A deleted account can leave its row behind, holding this email. It goes only once the login service confirms that.
+    const { data: sameEmail } = await supabaseAdmin.from("users").select("id").eq("email", cleanEmail).neq("id", userId);
+    for (const row of sameEmail || []) {
+      const { error: lookupErr } = await supabaseAdmin.auth.admin.getUserById(row.id);
+      if (lookupErr?.status === 404) await supabaseAdmin.from("users").delete().eq("id", row.id);
     }
 
     // 2. Synchronize website.users row

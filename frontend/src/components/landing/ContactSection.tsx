@@ -14,6 +14,7 @@ const CONTACT_ERRORS: Record<string, MessageKey> = {
   RATE_LIMITED: "contact.e_limit",
   EMAIL_INVALID: "common.v_email",
   FIELDS_MISSING: "contact.e_missing",
+  NAME_INVALID: "common.v_name",
 };
 
 export default function ContactSection() {
@@ -63,9 +64,9 @@ export default function ContactSection() {
                 {t("contact.badge")}
               </span>
             </div>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#111318] tracking-tight mt-2">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#111318] tracking-tight mt-2">
               {t("contact.title")}
-            </h2>
+            </h1>
             <p className="text-xs sm:text-sm text-[#52627A] mt-1 font-medium leading-relaxed">
               {t("contact.lead")}
             </p>
@@ -220,6 +221,7 @@ export default function ContactSection() {
                     <input id="landing-contactsection-full-name"
                       type="text"
                       required
+                      maxLength={120}
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="e.g. Dr. Rajesh Sharma"
@@ -235,6 +237,7 @@ export default function ContactSection() {
                     <input id="landing-contactsection-email-address"
                       type="email"
                       required
+                      maxLength={254}
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="name@example.com"
@@ -251,6 +254,7 @@ export default function ContactSection() {
                     </label>
                     <input id="landing-contactsection-phone-number"
                       type="tel"
+                      maxLength={30}
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       placeholder="+91 98765 43210"
@@ -284,6 +288,7 @@ export default function ContactSection() {
                   <textarea id="landing-contactsection-message-details"
                     rows={4}
                     required
+                    maxLength={4000}
                     value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                     placeholder={t("contact.details_ph")}

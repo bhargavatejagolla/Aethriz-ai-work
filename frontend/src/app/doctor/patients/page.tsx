@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import DoctorNavbar from "@/components/navigation/DoctorNavbar";
 import PatientSummaryCard from "@/components/doctor/PatientSummaryCard";
 import { getSession } from "@/lib/auth";
+import { getLanguageName } from "@/lib/languages-shared";
 import {
   EMPTY_WORKSPACE,
   fetchDoctorWorkspace,
@@ -219,7 +220,7 @@ export default function DoctorPatientsPage() {
                             {[
                               p.age !== null ? `${p.age}y` : null,
                               p.gender || null,
-                              p.preferredLanguage || null,
+                              p.preferredLanguage ? getLanguageName(p.preferredLanguage) : null,
                             ]
                               .filter(Boolean)
                               .join(" · ") || "Profile synced"}
@@ -266,7 +267,7 @@ export default function DoctorPatientsPage() {
                         {[
                           selectedPatient.email || null,
                           selectedPatient.phone || null,
-                          selectedPatient.preferredLanguage || null,
+                          selectedPatient.preferredLanguage ? getLanguageName(selectedPatient.preferredLanguage) : null,
                         ]
                           .filter(Boolean)
                           .join(" · ")}

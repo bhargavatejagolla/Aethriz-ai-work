@@ -41,6 +41,7 @@ export interface AppointmentAttendanceMeta {
   missedBy?: MissedByRole;
   doctorReason?: string;
   cancelReason?: string;
+  visitNotes?: string;
   cancelledAt?: string;
   doctorNotifiedAt?: string;
   patientReason?: string;
@@ -327,6 +328,14 @@ export function sortSlotLabels(labels: string[]): string[] {
 
 const META_REGEX = /<!--AETHRIZ_META:(.*?)-->/;
 
+/**
+ * Text a person typed, made unable to pose as the hidden visit record, which begins with "<!--".
+ * Use it on anything from a browser before it goes into the notes.
+ */
+export function withoutHiddenMarkers(text: string): string {
+  return text.replace(/<!--/g, "<! --");
+}
+
 export function parseAppointmentNotes(rawNotes: string | null | undefined): {
   cleanNotes: string;
   meta: AppointmentAttendanceMeta;
@@ -364,7 +373,8 @@ export function serializeAppointmentNotes(
   const clean = (cleanNotes || "").replace(META_REGEX, "").trim();
   const hasKeys = Object.values(meta).some((v) => v !== undefined && v !== null && v !== "");
   if (!hasKeys) return clean;
-  const tag = `<!--AETHRIZ_META:${JSON.stringify(meta)}-->`;
+  // ">" is escaped so that "-->" typed in a note cannot end the hidden record early.
+  const tag = `<!--AETHRIZ_META:${JSON.stringify(meta).replace(/>/g, "\\u003e")}-->`;
   return clean ? `${clean}\n${tag}` : tag;
 }
 
@@ -459,4 +469,21 @@ export function withCancelReason(
 /** The doctor's cancel reason, or "" when none was given. */
 export function cancelReasonFrom(rawNotes: string | null | undefined): string {
   return (parseAppointmentNotes(rawNotes).meta.cancelReason || "").trim();
+}
+
+/** Saves the doctor's visit notes beside the booking note, which the patient sees. */
+export function withVisitNotes(rawNotes: string | null | undefined, visitNotes: string): string {
+  const { cleanNotes, meta } = parseAppointmentNotes(rawNotes);
+  return serializeAppointmentNotes(cleanNotes, { ...meta, visitNotes: visitNotes.trim() });
+}
+
+/** Booking notes as a patient may receive them: everything except the visit notes. */
+export function notesForPatient(rawNotes: string | null | undefined): string {
+  const { cleanNotes, meta } = parseAppointmentNotes(rawNotes);
+  return serializeAppointmentNotes(cleanNotes, { ...meta, visitNotes: undefined });
+}
+
+/** The doctor's visit notes for this booking, or "" when none were written. */
+export function visitNotesFrom(rawNotes: string | null | undefined): string {
+  return (parseAppointmentNotes(rawNotes).meta.visitNotes || "").trim();
 }

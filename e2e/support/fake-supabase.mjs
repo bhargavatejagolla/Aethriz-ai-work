@@ -11,7 +11,7 @@ let db = structuredClone(tables);
 
 const b64 = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
 const authUser = (a) => ({
-  id: a.id, aud: "authenticated", role: "authenticated", email: a.email,
+  id: a.id, aud: "authenticated", role: "authenticated", email: a.email, phone: a.phone || "",
   email_confirmed_at: "2026-01-01T00:00:00Z", app_metadata: {}, created_at: "2026-01-01T00:00:00Z",
   user_metadata: { full_name: a.name, role: a.role, anatomy_profile: "female", age_group: "adult" },
 });

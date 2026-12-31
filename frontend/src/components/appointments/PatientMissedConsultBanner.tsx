@@ -165,6 +165,7 @@ export default function PatientMissedConsultBanner({
   });
 
   const handleCancelConsult = async (apptId: string, doctorName: string) => {
+    if (!window.confirm(t("miss.cancel_ask", { doctor: doctorName }))) return;
     setSubmitting(true);
     try {
       const res = await fetch("/api/appointments", {
@@ -203,12 +204,19 @@ export default function PatientMissedConsultBanner({
     }
   };
 
+  /** The listed clinic time, India time, on the day `offset` days from `from`. */
+  const slotDate = (offset: number, slot: { hour: number; min: number }, from: number) => {
+    const day = new Date(from);
+    day.setDate(day.getDate() + offset);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return new Date(
+      `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T${pad(slot.hour)}:${pad(slot.min)}:00+05:30`
+    );
+  };
+
   const isSlotPast = (offset: number, slot: { hour: number; min: number }, at: number) => {
     if (offset > 0) return false;
-    const candidate = new Date(at);
-    candidate.setDate(candidate.getDate() + offset);
-    candidate.setHours(slot.hour, slot.min, 0, 0);
-    return candidate.getTime() <= at + 5 * 60 * 1000;
+    return slotDate(offset, slot, at).getTime() <= at + 5 * 60 * 1000;
   };
 
   const handleSendPatientReason = async () => {
@@ -255,9 +263,7 @@ export default function PatientMissedConsultBanner({
     setModalError("");
     setSubmitting(true);
     try {
-      const d = new Date();
-      d.setDate(d.getDate() + dayOffset);
-      d.setHours(slot.hour, slot.min, 0, 0);
+      const d = slotDate(dayOffset, slot, Date.now());
 
       const res = await fetch("/api/appointments", {
         method: "PATCH",
@@ -336,7 +342,8 @@ export default function PatientMissedConsultBanner({
                       : `${t("dash.upcoming")} — ${appt.doctorName}`}
                 </p>
                 <p className="text-[11px] text-[#545B61]">
-                  {meetingStarted && appt.type !== "offline" ? t("miss.started") : null}
+                  {formatDate(appt.scheduledAt, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                  {meetingStarted && appt.type !== "offline" ? ` · ${t("miss.started")}` : null}
                 </p>
               </div>
             </div>

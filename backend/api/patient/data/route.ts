@@ -6,6 +6,9 @@ import {
   requireAuthUser,
 } from "@backend/lib/authGuard";
 import { validateReadings } from "@backend/lib/safety";
+import { detailsError } from "@backend/lib/fieldChecks";
+import { isPersonName, PERSON_NAME_ERROR } from "@/lib/nameRule";
+import { notesForPatient } from "@/lib/appointmentAttendance";
 
 interface ParsedOtherDetails {
   diet?: string;
@@ -143,7 +146,7 @@ export async function GET(req: NextRequest) {
         appointmentDate: a.appointment_date,
         type: a.type || "online",
         status: a.status || "pending",
-        notes: a.notes || "",
+        notes: notesForPatient(a.notes),
         createdAt: a.created_at,
       };
     });
@@ -335,8 +338,20 @@ export async function PATCH(req: NextRequest) {
 
     const userId = auth.userId;
 
-    const invalid = validateReadings(body);
+    const invalid = detailsError(body) || validateReadings(body);
     if (invalid) return NextResponse.json({ success: false, error: invalid }, { status: 400 });
+
+    // A name already stored is left alone, so older accounts can still save their details.
+    const newName = typeof body.name === "string" ? body.name.trim() : "";
+    if (newName && !isPersonName(newName)) {
+      const [patient, profile] = await Promise.all([
+        supabaseAdmin.from("patients").select("full_name").eq("user_id", userId).maybeSingle(),
+        supabaseAdmin.from("user_profiles").select("name").eq("user_id", userId).maybeSingle(),
+      ]);
+      if (newName !== patient.data?.full_name && newName !== profile.data?.name) {
+        return NextResponse.json({ success: false, error: PERSON_NAME_ERROR }, { status: 400 });
+      }
+    }
 
     // Ensure parent website.users row exists
     const { data: existingUser } = await supabaseAdmin

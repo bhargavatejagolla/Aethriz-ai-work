@@ -1,4 +1,4 @@
-import { availabilityError, overlaps, slotError } from "@backend/lib/booking";
+import { availabilityError, offeredSlotError, overlaps, slotError } from "@backend/lib/booking";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { getErrorMessage } from "@backend/lib/supabase/config";
@@ -6,9 +6,11 @@ import { getDoctorProfileByUserId, requireAuthUser } from "@backend/lib/authGuar
 import { rateLimited } from "@backend/lib/rateLimit";
 import { isUuid, sanitizeMultilineText } from "@backend/lib/security";
 import {
+  notesForPatient,
   parseAppointmentNotes,
   serializeAppointmentNotes,
   shouldAutoMarkRescheduled,
+  withoutHiddenMarkers,
   RESCHEDULED_NOTIFICATION_MESSAGE,
 } from "@/lib/appointmentAttendance";
 import {
@@ -16,6 +18,11 @@ import {
   processDueWaitingAlerts,
   resolveNotificationsForAppointment,
 } from "@backend/lib/consultationNotifications";
+
+/** An updated booking as sent back to the browser, without the doctor's visit notes. */
+function withoutVisitNotes<T extends { notes?: string | null }>(row: T): T {
+  return { ...row, notes: notesForPatient(row.notes) };
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -158,7 +165,7 @@ export async function GET(req: NextRequest) {
           appointmentDate: a.appointment_date,
           type: a.type || "online",
           status: a.status,
-          notes: a.notes || "",
+          notes: notesForPatient(a.notes),
           createdAt: a.created_at,
         };
       }),
@@ -196,7 +203,6 @@ export async function POST(req: NextRequest) {
 
     const userId = auth.userId;
     const rawDoctorId = typeof body.doctorId === "string" ? body.doctorId.trim() : "";
-    const doctorName = typeof body.doctorName === "string" ? body.doctorName.trim() : "";
     const scheduledAt =
       typeof body.scheduledAt === "string" && body.scheduledAt.trim()
         ? body.scheduledAt.trim()
@@ -205,7 +211,7 @@ export async function POST(req: NextRequest) {
     if (badSlot) {
       return NextResponse.json({ success: false, error: badSlot }, { status: 400 });
     }
-    const notes = typeof body.notes === "string" ? sanitizeMultilineText(body.notes, 2000) : "";
+    const notes = typeof body.notes === "string" ? withoutHiddenMarkers(sanitizeMultilineText(body.notes, 2000)) : "";
 
     // Resolve UUID doctor_profiles.id and enforce verified status
     let resolvedDoctor: { id: string; verification_status: string | null; availability?: unknown } | null = null;
@@ -216,16 +222,6 @@ export async function POST(req: NextRequest) {
         .or(`id.eq.${rawDoctorId},user_id.eq.${rawDoctorId}`)
         .maybeSingle();
       if (docById?.id) resolvedDoctor = docById;
-    }
-
-    if (!resolvedDoctor && doctorName) {
-      const { data: docByName } = await supabaseAdmin
-        .from("doctor_profiles")
-        .select("id, verification_status, availability")
-        .ilike("name", doctorName)
-        .limit(1)
-        .maybeSingle();
-      if (docByName?.id) resolvedDoctor = docByName;
     }
 
     if (!resolvedDoctor?.id) {
@@ -244,7 +240,9 @@ export async function POST(req: NextRequest) {
 
     const resolvedDoctorId = resolvedDoctor.id;
 
-    const unavailable = availabilityError(scheduledAt, resolvedDoctor.availability);
+    const unavailable =
+      availabilityError(scheduledAt, resolvedDoctor.availability) ||
+      offeredSlotError(scheduledAt, resolvedDoctor.availability);
     if (unavailable) {
       return NextResponse.json({ success: false, error: unavailable }, { status: 409 });
     }
@@ -329,6 +327,28 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    // Every action has a list saying who may do it; anything else is refused before the visit is read.
+    const patientOnlyActions = new Set([
+      "join_patient",
+      "patient_leave_call",
+      "cancel",
+      "submit_feedback",
+      "patient_missed_reason",
+    ]);
+    const doctorOnlyActions = new Set([
+      "join_doctor",
+      "doctor_missed_reason",
+      "mark_patient_missed",
+      "doctor_end_call",
+      "doctor_end_meeting",
+      "doctor_request_reschedule",
+    ]);
+    const participantActions = new Set(["call_connected", "end_call", "reschedule"]);
+
+    if (![patientOnlyActions, doctorOnlyActions, participantActions].some((set) => set.has(action))) {
+      return NextResponse.json({ success: false, error: `Unsupported action: ${action}` }, { status: 400 });
+    }
+
     const { data: existing, error: fetchErr } = await supabaseAdmin
       .from("appointments")
       .select("id, patient_id, doctor_id, appointment_date, status, type, notes")
@@ -347,22 +367,6 @@ export async function PATCH(req: NextRequest) {
     const isAssignedVerifiedDoctor =
       doctorProfile?.verification_status === "verified" &&
       (existing.doctor_id === doctorProfile.id || existing.doctor_id === doctorProfile.user_id);
-
-    const patientOnlyActions = new Set([
-      "join_patient",
-      "cancel",
-      "submit_feedback",
-      "patient_missed_reason",
-    ]);
-    const doctorOnlyActions = new Set([
-      "join_doctor",
-      "doctor_missed_reason",
-      "mark_patient_missed",
-      "doctor_end_call",
-      "doctor_end_meeting",
-      "doctor_request_reschedule",
-    ]);
-    const participantActions = new Set(["call_connected", "end_call", "reschedule"]);
 
     if (patientOnlyActions.has(action) && !isAppointmentPatient) {
       return NextResponse.json(
@@ -439,7 +443,7 @@ export async function PATCH(req: NextRequest) {
       // Option 1: Temporary exit — keep consultation room open & allow doctor to rejoin
       if (existing.status === "completed" || existing.status === "cancelled") {
         return NextResponse.json(
-          { success: true, appointment: existing, alreadyFinalized: true }
+          { success: true, appointment: withoutVisitNotes(existing), alreadyFinalized: true }
         );
       }
       meta.doctorTemporarilyLeftAt = nowIso;
@@ -449,7 +453,7 @@ export async function PATCH(req: NextRequest) {
       if (existing.status === "completed") {
         return NextResponse.json({
           success: true,
-          appointment: existing,
+          appointment: withoutVisitNotes(existing),
           alreadyCompleted: true,
         });
       }
@@ -508,7 +512,7 @@ export async function PATCH(req: NextRequest) {
       if (existing.status === "reschedule_requested") {
         return NextResponse.json({
           success: true,
-          appointment: existing,
+          appointment: withoutVisitNotes(existing),
           alreadyRequested: true,
         });
       }
@@ -646,7 +650,7 @@ export async function PATCH(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        appointment: cancelled,
+        appointment: withoutVisitNotes(cancelled),
       });
     } else if (action === "reschedule") {
       const newScheduledAt =
@@ -668,7 +672,10 @@ export async function PATCH(req: NextRequest) {
         .or(`id.eq.${existing.doctor_id},user_id.eq.${existing.doctor_id}`)
         .maybeSingle();
       // A pause stops new bookings; existing visits can still move to a working day.
-      const dayOff = availabilityError(newScheduledAt, { ...(visitDoctor?.availability as object), isAvailable: true });
+      const dayOff =
+        availabilityError(newScheduledAt, { ...(visitDoctor?.availability as object), isAvailable: true, doctorPaused: false }) ||
+        // Patients pick from the clinician's listed times; the clinician may choose any time.
+        (isAppointmentPatient ? offeredSlotError(newScheduledAt, visitDoctor?.availability) : null);
       if (dayOff) {
         return NextResponse.json({ success: false, error: dayOff }, { status: 409 });
       }
@@ -691,6 +698,8 @@ export async function PATCH(req: NextRequest) {
         rescheduledFrom: existing.appointment_date,
         originalAppointmentId: meta.originalAppointmentId || existing.id,
         paymentReference: meta.paymentReference,
+        // The doctor's visit notes move with the visit.
+        visitNotes: meta.visitNotes,
         rescheduledMessage: RESCHEDULED_NOTIFICATION_MESSAGE,
       });
 
@@ -698,7 +707,8 @@ export async function PATCH(req: NextRequest) {
         .from("appointments")
         .update({
           appointment_date: newScheduledAt,
-          status: "confirmed",
+          // Moving a request the doctor has not answered does not answer it for them.
+          status: isAppointmentPatient && existing.status === "pending" ? "pending" : "confirmed",
           notes: nextNotes,
           updated_at: nowIso,
         })
@@ -764,7 +774,7 @@ export async function PATCH(req: NextRequest) {
         success: true,
         finePaidInr: 0,
         fineDueInr: 0,
-        appointment: updated,
+        appointment: withoutVisitNotes(updated),
       });
     } else {
       return NextResponse.json(
@@ -916,8 +926,8 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      appointment: updated,
-      meta,
+      appointment: withoutVisitNotes(updated),
+      meta: { ...meta, visitNotes: undefined },
     });
   } catch (err: unknown) {
     return NextResponse.json(

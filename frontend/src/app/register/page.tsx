@@ -1,5 +1,7 @@
 "use client";
 
+import { isPersonName } from "@/lib/nameRule";
+import { isAcceptablePassword } from "@/lib/passwordRule";
 import { ageGroupFor } from "@backend/lib/safety";
 import LanguagePicker from "@/components/i18n/LanguagePicker";
 import SafetyText from "@/components/i18n/SafetyText";
@@ -95,8 +97,16 @@ export default function RegisterPage() {
     setErrorMsg("");
 
     if (currentStep === 1) {
-      if (!fullName.trim() || !email.trim() || password.length < 6) {
+      if (!fullName.trim() || !email.trim() || !password) {
         setErrorMsg(t("reg.e_account"));
+        return;
+      }
+      if (!isPersonName(fullName)) {
+        setErrorMsg(t("common.v_name"));
+        return;
+      }
+      if (!isAcceptablePassword(password)) {
+        setErrorMsg(t("reg.pw_hint"));
         return;
       }
       if (mobile.replace(/\D/g, "").length < 10) {
@@ -533,12 +543,12 @@ export default function RegisterPage() {
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       {t("reg.step", { n: 1, total: 4 })}
                     </span>
-                    <h2
+                    <h1
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
                       {t("reg.create")}
-                    </h2>
+                    </h1>
                     <p className="text-sm text-[#586577]">
                       {t("reg.create_d")}
                     </p>
@@ -657,12 +667,12 @@ export default function RegisterPage() {
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       {t("reg.step", { n: 2, total: 4 })}
                     </span>
-                    <h2
+                    <h1
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
                       {t("reg.personalize")}
-                    </h2>
+                    </h1>
                     <p className="text-sm text-[#586577]">
                       {t("reg.personalize_d")}
                     </p>
@@ -865,12 +875,12 @@ export default function RegisterPage() {
                     <span className="text-xs font-mono font-bold tracking-[0.2em] text-[#C8161F] uppercase">
                       {t("reg.step", { n: 3, total: 4 })}
                     </span>
-                    <h2
+                    <h1
                       className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1F22] mt-1 mb-2"
                       style={{ fontFamily: "'Inter Tight', sans-serif" }}
                     >
                       {t("reg.choose")}
-                    </h2>
+                    </h1>
                     <p className="text-sm text-[#586577]">
                       {t("reg.choose_d")}
                     </p>
@@ -927,6 +937,7 @@ export default function RegisterPage() {
               {/* STEP 4: MOBILE OTP VERIFICATION */}
               {currentStep === 4 && (
                 <MobileOtpSection
+                  headingAs="h1"
                   mobile={mobile}
                   otp={otp}
                   setOtp={setOtp}

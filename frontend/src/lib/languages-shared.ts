@@ -83,3 +83,9 @@ export function normalizeLanguage(code: string | null | undefined): string {
   );
   return byLabel ? byLabel.code : "en";
 }
+
+/** The English name for a stored language, which may be a code ("hi") or already a name. */
+export function getLanguageName(value: string): string {
+  const wanted = value.trim().toLowerCase();
+  return SUPPORTED_LANGUAGES.find((l) => l.code === wanted)?.label ?? value;
+}

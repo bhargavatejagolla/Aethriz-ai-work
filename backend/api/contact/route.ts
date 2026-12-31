@@ -1,10 +1,12 @@
-import { clientIp, rateLimited } from "@backend/lib/rateLimit";
+import { guestLimited } from "@backend/lib/rateLimit";
+import { readForm, textFieldsError } from "@backend/lib/fieldChecks";
+import { isPersonName, PERSON_NAME_ERROR } from "@/lib/nameRule";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import { isValidEmail, sanitizeMultilineText, stripControlChars } from "@backend/lib/security";
 
 export async function POST(req: NextRequest) {
-  if (rateLimited(`contact:${clientIp(req)}`, 5, 10 * 60_000)) {
+  if (guestLimited("contact", req, 5, 60, 10 * 60_000)) {
     return NextResponse.json(
       { success: false, code: "RATE_LIMITED", error: "Too many messages. Please try again in a few minutes." },
       { status: 429 }
@@ -12,7 +14,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const body = await readForm(req);
+    const badFields = body ? textFieldsError(body, { name: 120, email: 254, phone: 30, subject: 160, message: 4000 }) : "The form could not be read.";
+    if (!body || badFields) {
+      return NextResponse.json({ success: false, code: "BAD_FIELDS", error: badFields }, { status: 400 });
+    }
+
     const name = stripControlChars(body?.name, 120);
     const email = stripControlChars(body?.email, 254).toLowerCase();
     const phone = stripControlChars(body?.phone, 30);
@@ -24,6 +31,10 @@ export async function POST(req: NextRequest) {
         { success: false, code: "FIELDS_MISSING", error: "Name, email, and message are required." },
         { status: 400 }
       );
+    }
+
+    if (!isPersonName(name)) {
+      return NextResponse.json({ success: false, code: "NAME_INVALID", error: PERSON_NAME_ERROR }, { status: 400 });
     }
 
     if (!isValidEmail(email)) {

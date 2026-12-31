@@ -1,10 +1,11 @@
-import { clientIp, rateLimited } from "@backend/lib/rateLimit";
+import { isUploadedImage } from "@backend/lib/fieldChecks";
+import { guestLimited } from "@backend/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@backend/lib/adminAuth";
 import {
   isUuid,
   sanitizeMultilineText,
-  sanitizeSafeHttpUrl,
+
   stripControlChars,
 } from "@backend/lib/security";
 
@@ -71,7 +72,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  if (rateLimited(`story:${clientIp(req)}`, 3, 10 * 60_000)) {
+  if (guestLimited("story", req, 3, 30, 10 * 60_000)) {
     return NextResponse.json({ success: false, error: "Too many submissions. Please try again later." }, { status: 429 });
   }
 
@@ -81,11 +82,12 @@ export async function POST(req: NextRequest) {
     const category = stripControlChars(body?.category || "General health", 80) || "General health";
     const content = sanitizeMultilineText(body?.content, 15000);
     const rawCoverImage = typeof body?.coverImage === "string" ? body.coverImage.trim() : "";
-    const coverImage = rawCoverImage ? sanitizeSafeHttpUrl(rawCoverImage) : null;
+    // An uploaded photo only: a link would make every reader's browser, the admin's included, call that server.
+    const coverImage = isUploadedImage(rawCoverImage) ? rawCoverImage : null;
 
     if (rawCoverImage && !coverImage) {
       return NextResponse.json(
-        { success: false, error: "Cover image URL must be a valid http(s) link." },
+        { success: false, error: "Please upload a PNG, JPG, WEBP or GIF photo under 3 MB." },
         { status: 400 }
       );
     }
