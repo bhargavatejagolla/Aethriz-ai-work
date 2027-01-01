@@ -91,9 +91,21 @@ export type AppointmentRow = {
   patient_id: string;
   doctor_id: string;
   appointment_date: string;
-  status: "pending" | "confirmed" | "completed" | "cancelled";
+  status:
+    | "pending"
+    | "confirmed"
+    | "waiting_for_doctor"
+    | "in_progress"
+    | "temporarily_disconnected"
+    | "reschedule_requested"
+    | "rescheduled"
+    | "completed"
+    | "cancelled";
   type: "online" | "offline";
   notes: string;
+  cancel_reason?: string | null;
+  cancelled_at?: string | null;
+  cancelled_by?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -255,6 +267,9 @@ export type WebsiteDatabase = {
           status?: AppointmentRow["status"];
           type?: AppointmentRow["type"];
           notes?: string;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };

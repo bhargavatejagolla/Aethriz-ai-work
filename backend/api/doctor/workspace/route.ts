@@ -13,8 +13,18 @@ import {
 import { createConsultationNotification, processDueWaitingAlerts } from "@backend/lib/consultationNotifications";
 import { statusChangeError } from "@backend/lib/booking";
 import { MAX_VISIT_NOTE_CHARS } from "@backend/lib/fieldChecks";
+import { stripControlChars } from "@backend/lib/security";
 
-type AppointmentStatus = "pending" | "confirmed" | "completed" | "cancelled" | "rescheduled";
+type AppointmentStatus =
+  | "pending"
+  | "confirmed"
+  | "waiting_for_doctor"
+  | "in_progress"
+  | "temporarily_disconnected"
+  | "reschedule_requested"
+  | "rescheduled"
+  | "completed"
+  | "cancelled";
 
 interface PatientRow {
   id: string;
@@ -220,6 +230,9 @@ export async function GET(req: NextRequest) {
               ? "offline"
               : "online",
           notes: String(a.notes || ""),
+          cancel_reason: typeof a.cancel_reason === "string" ? a.cancel_reason : null,
+          cancelled_at: typeof a.cancelled_at === "string" ? a.cancelled_at : null,
+          cancelled_by: typeof a.cancelled_by === "string" ? a.cancelled_by : null,
           created_at: String(a.created_at || ""),
           updated_at: String(a.updated_at || a.created_at || ""),
         };
@@ -397,6 +410,9 @@ export async function GET(req: NextRequest) {
         status: (a.status || "confirmed") as AppointmentStatus,
         type: (a.type === "offline" ? "offline" : "online") as "online" | "offline",
         notes: a.notes || "",
+        cancelReason: a.cancel_reason || undefined,
+        cancelledAt: a.cancelled_at || undefined,
+        cancelledBy: a.cancelled_by || undefined,
         createdAt: a.created_at,
         updatedAt: a.updated_at,
         patient: formattedPatient || {
@@ -523,8 +539,23 @@ export async function PATCH(req: NextRequest) {
     const appointmentId = typeof body.appointmentId === "string" ? body.appointmentId.trim() : "";
     const status = typeof body.status === "string" ? body.status.trim() : undefined;
     const notes = typeof body.notes === "string" ? body.notes : undefined;
+    if (body.cancelReason !== undefined && typeof body.cancelReason !== "string") {
+      return NextResponse.json(
+        { success: false, error: "Cancellation reason must be text." },
+        { status: 400 }
+      );
+    }
+    const rawCancelReason = typeof body.cancelReason === "string" ? body.cancelReason : "";
     const cancelReason =
-      status === "cancelled" && typeof body.cancelReason === "string" ? body.cancelReason.trim() : "";
+      status === "cancelled"
+        ? stripControlChars(rawCancelReason, rawCancelReason.length)
+        : "";
+    if (status === "cancelled" && cancelReason.length > 500) {
+      return NextResponse.json(
+        { success: false, error: "Cancellation reason can be at most 500 characters." },
+        { status: 400 }
+      );
+    }
     const explicitUserId = typeof body.userId === "string" ? body.userId.trim() : "";
 
     if (!appointmentId) {
@@ -590,23 +621,35 @@ export async function PATCH(req: NextRequest) {
       if (updates.status === "confirmed" && current && current.status !== "pending") return noLongerWaiting();
       const refused = current && updates.status ? statusChangeError(current, String(updates.status)) : null;
       if (refused) return NextResponse.json({ success: false, error: refused }, { status: 409 });
+      if (updates.status === "cancelled" && !cancelReason) {
+        return NextResponse.json(
+          { success: false, error: "Please provide a reason for cancelling." },
+          { status: 400 }
+        );
+      }
       if (typeof notes === "string") {
         // Visit notes go in their own field; the booking note the patient reads is left alone.
         updates.notes = withVisitNotes(current?.notes ?? null, notes);
       }
-      if (cancelReason) {
-        // The patient reads this on their booking page, so it is kept with the booking note.
+      if (updates.status === "cancelled") {
+        const cancelledAtIso = new Date().toISOString();
+        updates.cancel_reason = cancelReason;
+        updates.cancelled_at = cancelledAtIso;
+        updates.cancelled_by = userId;
+        // The patient reads this on their booking page, so it is kept with the booking note for backward compatibility.
         updates.notes = withCancelReason(
           (updates.notes as string | undefined) ?? current?.notes ?? null,
           cancelReason,
-          new Date().toISOString()
+          cancelledAtIso
         );
       }
     }
 
     let change = supabaseAdmin.from("appointments").update(updates).eq("id", appointmentId).in("doctor_id", doctorIds);
     if (updates.status === "confirmed") change = change.eq("status", "pending");
-    const { data: updated, error } = await change.select("id, status, notes, updated_at").maybeSingle();
+    const { data: updated, error } = await change
+      .select("id, status, notes, cancel_reason, cancelled_at, cancelled_by, updated_at")
+      .maybeSingle();
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });

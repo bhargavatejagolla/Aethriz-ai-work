@@ -227,6 +227,7 @@ function BookingPageContent() {
       type: string;
       status: string;
       notes: string;
+      cancelReason?: string;
     }>
   >([]);
   const [loadingMyBookings, setLoadingMyBookings] = useState(false);
@@ -562,9 +563,9 @@ function BookingPageContent() {
                                 {parseAppointmentNotes(b.notes).cleanNotes}
                               </p>
                             )}
-                            {b.status === "cancelled" && cancelReasonFrom(b.notes) && (
+                            {b.status === "cancelled" && cancelReasonFrom(b.notes, b.cancelReason) && (
                               <p className="text-[11px] font-medium text-[#C8161F]">
-                                Doctor&apos;s note: {cancelReasonFrom(b.notes)}
+                                Doctor&apos;s note: {cancelReasonFrom(b.notes, b.cancelReason)}
                               </p>
                             )}
                             {b.type !== "offline" && b.status !== "cancelled" && b.status !== "completed" && (() => {

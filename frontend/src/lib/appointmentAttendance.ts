@@ -466,9 +466,28 @@ export function withCancelReason(
   return serializeAppointmentNotes(cleanNotes, { ...meta, cancelReason: reason.trim(), cancelledAt });
 }
 
-/** The doctor's cancel reason, or "" when none was given. */
-export function cancelReasonFrom(rawNotes: string | null | undefined): string {
-  return (parseAppointmentNotes(rawNotes).meta.cancelReason || "").trim();
+/** The doctor's cancel reason from the dedicated column or legacy notes metadata, or "" when none was given. */
+export function cancelReasonFrom(
+  rawNotesOrRow:
+    | string
+    | null
+    | undefined
+    | {
+        notes?: string | null;
+        cancelReason?: string | null;
+        cancel_reason?: string | null;
+      },
+  directCancelReason?: string | null
+): string {
+  if (typeof directCancelReason === "string" && directCancelReason.trim()) {
+    return directCancelReason.trim();
+  }
+  if (rawNotesOrRow && typeof rawNotesOrRow === "object") {
+    const col = rawNotesOrRow.cancelReason ?? rawNotesOrRow.cancel_reason;
+    if (typeof col === "string" && col.trim()) return col.trim();
+    return (parseAppointmentNotes(rawNotesOrRow.notes).meta.cancelReason || "").trim();
+  }
+  return (parseAppointmentNotes(rawNotesOrRow).meta.cancelReason || "").trim();
 }
 
 /** Saves the doctor's visit notes beside the booking note, which the patient sees. */

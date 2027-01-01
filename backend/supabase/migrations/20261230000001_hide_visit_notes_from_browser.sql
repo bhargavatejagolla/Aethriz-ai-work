@@ -1,7 +1,7 @@
 -- NOT YET APPLIED. Before running:
 --   1. Confirm the mobile app does not read website.appointments.notes, or use select=* on that table,
 --      with a signed-in user's token. Either would start failing with "permission denied".
---   2. Also apply 20261224000001_website_access_lockdown.sql, which stops browsers writing visits.
+--   2. Also apply 20261224000003_website_access_lockdown.sql, which stops browsers writing visits.
 --
 -- appointments.notes holds the doctor's private visit notes and the call record next to the booking
 -- text, and the row policy let a patient read all of it. The website reads visits only through its own

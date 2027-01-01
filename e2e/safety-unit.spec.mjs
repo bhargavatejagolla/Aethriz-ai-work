@@ -251,6 +251,9 @@ test("the doctor's cancel note is saved with the booking and read back for the p
   const stored = serializeAppointmentNotes("Consultation | Video consult", { patientJoinedAt: "2026-12-27T04:00:00Z" });
   const saved = withCancelReason(stored, "Equipment fault, please rebook", "2026-12-27T03:00:00Z");
   expect(cancelReasonFrom(saved)).toBe("Equipment fault, please rebook");
+  expect(cancelReasonFrom(saved, "Column reason takes priority")).toBe("Column reason takes priority");
+  expect(cancelReasonFrom({ notes: saved, cancel_reason: "Dedicated DB column" })).toBe("Dedicated DB column");
+  expect(cancelReasonFrom({ notes: saved, cancel_reason: "   " })).toBe("Equipment fault, please rebook");
   expect(parseAppointmentNotes(saved).cleanNotes).toBe("Consultation | Video consult");
   expect(parseAppointmentNotes(saved).meta.patientJoinedAt).toBe("2026-12-27T04:00:00Z");
   expect(cancelReasonFrom(null)).toBe("");

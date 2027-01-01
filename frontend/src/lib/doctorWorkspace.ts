@@ -55,6 +55,9 @@ export interface WorkspaceAppointment {
   status: DoctorAppointmentStatus;
   type: "online" | "offline";
   notes: string;
+  cancelReason?: string;
+  cancelledAt?: string;
+  cancelledBy?: string;
   createdAt: string;
   updatedAt: string;
   patient: WorkspacePatient;

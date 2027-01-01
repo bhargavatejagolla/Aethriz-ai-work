@@ -184,10 +184,23 @@ CREATE TABLE IF NOT EXISTS website.appointments (
   doctor_id UUID NOT NULL,
   appointment_date TIMESTAMPTZ NOT NULL,
   status TEXT NOT NULL DEFAULT 'confirmed'
-    CHECK (status IN ('pending', 'confirmed', 'completed', 'cancelled')),
+    CHECK (status IN (
+      'pending',
+      'confirmed',
+      'waiting_for_doctor',
+      'in_progress',
+      'temporarily_disconnected',
+      'reschedule_requested',
+      'rescheduled',
+      'completed',
+      'cancelled'
+    )),
   type TEXT NOT NULL DEFAULT 'online'
     CHECK (type IN ('online', 'offline')),
   notes TEXT DEFAULT '',
+  cancel_reason TEXT,
+  cancelled_at TIMESTAMPTZ,
+  cancelled_by UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -270,7 +283,7 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA website TO postgres, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA website TO authenticated;
 -- Visit notes are read only by the website API; browsers get the other appointment columns.
 REVOKE SELECT ON website.appointments FROM authenticated;
-GRANT SELECT (id, patient_id, doctor_id, appointment_date, status, type, created_at, updated_at)
+GRANT SELECT (id, patient_id, doctor_id, appointment_date, status, type, cancel_reason, cancelled_at, cancelled_by, created_at, updated_at)
   ON website.appointments TO authenticated;
 GRANT SELECT ON website.doctor_profiles, website.articles TO anon;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA website TO authenticated;

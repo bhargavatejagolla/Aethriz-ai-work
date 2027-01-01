@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
 
     const { data: appts, error } = await supabaseAdmin
       .from("appointments")
-      .select("id, patient_id, doctor_id, appointment_date, status, type, notes, created_at")
+      .select("id, patient_id, doctor_id, appointment_date, status, type, notes, cancel_reason, cancelled_at, cancelled_by, created_at")
       .eq("patient_id", patientId)
       .order("appointment_date", { ascending: false });
 
@@ -166,6 +166,8 @@ export async function GET(req: NextRequest) {
           type: a.type || "online",
           status: a.status,
           notes: notesForPatient(a.notes),
+          cancelReason: typeof a.cancel_reason === "string" ? a.cancel_reason : undefined,
+          cancelledAt: typeof a.cancelled_at === "string" ? a.cancelled_at : undefined,
           createdAt: a.created_at,
         };
       }),
